@@ -8361,7 +8361,19 @@ export function App() {
                   </div>
                 )}
               </div>
-              <div className="hero-art">
+              <div
+                className="hero-art"
+                role="button"
+                tabIndex={0}
+                aria-label={`View story: ${featuredStory.title}`}
+                onClick={() => openStoryDetails(featuredStory)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    openStoryDetails(featuredStory)
+                  }
+                }}
+              >
                 <CoverImage src={featuredStory.cover} coverPath={featuredStory.coverPath} alt={featuredStory.title} eager width={800} height={1200} sizes="(max-width: 900px) 45vw, 420px" />
                 <div className="hero-art-glow" />
                 <div className="hero-art-shade" />
@@ -9953,6 +9965,15 @@ export function App() {
                 </strong>
 
                 <div className="player-top-actions">
+                  <button
+                    type="button"
+                    className="player-minimize"
+                    onClick={() => setFullPlayer(false)}
+                    aria-label="Minimize player"
+                    title="Minimize player"
+                  >
+                    −
+                  </button>
                   <button
                     type="button"
                     className="player-lock-toggle"
