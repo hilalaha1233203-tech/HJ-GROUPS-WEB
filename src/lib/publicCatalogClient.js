@@ -19,17 +19,24 @@ export function createPublicCatalogFetcher(options = {}) {
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
   let blockedUntil = 0;
 
-  return async function fetchPublicCatalog() {
-    if (now() < blockedUntil) throw new Error("PUBLIC_CATALOG_COOLDOWN");
+  return async function fetchPublicCatalog(requestOptions = {}) {
+    const fresh = requestOptions?.fresh === true;
+    if (!fresh && now() < blockedUntil) throw new Error("PUBLIC_CATALOG_COOLDOWN");
+
+    // Fresh reads are used immediately after admin writes. A unique query key
+    // bypasses the edge cache while no-store bypasses the browser HTTP cache.
+    const catalogUrl = fresh
+      ? "/api/public-catalog?refresh=" + encodeURIComponent(String(now()) + "-" + String(Math.floor(random() * 1e9)))
+      : "/api/public-catalog";
 
     let lastNetworkError;
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       let response;
       try {
-        response = await fetchImpl("/api/public-catalog", {
+        response = await fetchImpl(catalogUrl, {
           method: "GET",
           headers: { Accept: "application/json" },
-          cache: "default",
+          cache: fresh ? "no-store" : "default",
         });
       } catch (error) {
         lastNetworkError = error;
