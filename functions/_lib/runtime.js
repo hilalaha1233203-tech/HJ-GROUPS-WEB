@@ -111,7 +111,7 @@ export async function supabaseRequest(path, {
   params,
 } = {}) {
   const base = supabaseUrl().replace(/\/+$/, '');
-  const key = role === 'publishable' ? publishableKey() : serviceRoleKey();
+  const key = role === 'service' ? serviceRoleKey() : publishableKey();
   if (!base || !key) throw new Error('Supabase runtime credentials are not configured.');
 
   const url = new URL(base + path);

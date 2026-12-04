@@ -1,7 +1,9 @@
+const PUBLIC_CATALOG_R2_KEY = 'streaming-cache/public-catalog-v1.json';
+
 const TABLES = {
   stories: [
-    "id","title","genre","language","cover_url","cover_file_id","cover_path",
-    "description","access_type","status"
+    "id","title","genre","language","cover_url","cover_path",
+    "description","status"
   ],
   episodes: [
     "id","story_id","episode_number","number","title","type","telegram_message_id",
@@ -134,31 +136,70 @@ export async function onRequestGet(context) {
     const headers = baseHeaders();
     headers.set("X-HJ-Public-Catalog-Cache", "MISS");
 
-    const response = new Response(
-      JSON.stringify({
-        ok: true,
-        stories: Array.isArray(stories) ? stories : [],
-        episodes: Array.isArray(episodes) ? episodes : [],
-        books: Array.isArray(books) ? books : [],
-        videoStories: Array.isArray(videoStories) ? videoStories : [],
-        videoEpisodes: Array.isArray(videoEpisodes) ? videoEpisodes : [],
-      }),
-      { status: 200, headers },
-    );
-
-    context.waitUntil(cache.put(cacheKey, response.clone()));
+    const payload = {
+      ok: true,
+      stories: Array.isArray(stories) ? stories : [],
+      episodes: Array.isArray(episodes) ? episodes : [],
+      books: Array.isArray(books) ? books : [],
+      videoStories: Array.isArray(videoStories) ? videoStories : [],
+      videoEpisodes: Array.isArray(videoEpisodes) ? videoEpisodes : [],
+    };
+    const response = new Response(JSON.stringify(payload), { status: 200, headers });
+    const tasks = [cache.put(cacheKey, response.clone())];
+    if (context.env?.MEDIA_CACHE?.put) {
+      tasks.push(context.env.MEDIA_CACHE.put(PUBLIC_CATALOG_R2_KEY, JSON.stringify(payload), {
+        httpMetadata: {
+          contentType: 'application/json; charset=utf-8',
+          cacheControl: 'public, max-age=300',
+        },
+        customMetadata: {
+          kind: 'public-catalog-backup',
+          schemaVersion: '1',
+          savedAt: new Date().toISOString(),
+        },
+      }).catch(() => null));
+    }
+    context.waitUntil(Promise.all(tasks).catch(() => null));
     return response;
   } catch (error) {
+    const bucket = context.env?.MEDIA_CACHE;
+    if (bucket?.get) {
+      try {
+        const object = await bucket.get(PUBLIC_CATALOG_R2_KEY);
+        if (object) {
+          const stale = JSON.parse(await object.text());
+          if (
+            stale?.ok === true &&
+            Array.isArray(stale.stories) &&
+            Array.isArray(stale.episodes) &&
+            Array.isArray(stale.books) &&
+            Array.isArray(stale.videoStories) &&
+            Array.isArray(stale.videoEpisodes)
+          ) {
+            const staleHeaders = baseHeaders();
+            staleHeaders.set('X-HJ-Public-Catalog-Cache', 'STALE');
+            staleHeaders.set('X-HJ-Public-Catalog-Stale', 'true');
+            staleHeaders.set('Cache-Control', 'public, max-age=60, s-maxage=60');
+            staleHeaders.set('Warning', '110 - "Response is stale"');
+            const response = new Response(JSON.stringify(stale), { status: 200, headers: staleHeaders });
+            context.waitUntil(cache.put(cacheKey, response.clone()).catch(() => null));
+            return response;
+          }
+        }
+      } catch {
+        // A missing/corrupt R2 backup must not hide the original Supabase failure.
+      }
+    }
     return new Response(
       JSON.stringify({
-        error: "PUBLIC_CATALOG_UNAVAILABLE",
-        detail: String(error?.message || error).replace(/[\r\n]+/g, " ").slice(0, 180),
+        error: 'PUBLIC_CATALOG_UNAVAILABLE',
+        detail: String(error?.message || error).replace(/[\r\n]+/g, ' ').slice(0, 180),
       }),
       {
         status: 503,
         headers: new Headers({
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "no-store",
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
         }),
       },
     );

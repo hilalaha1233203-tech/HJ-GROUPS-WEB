@@ -2,6 +2,40 @@ const DEFAULT_SUPABASE_URL = 'https://yajkfglagnyvenddyvok.supabase.co';
 
 const THUMBNAIL_MAX_BYTES = 80 * 1024;
 const LARGE_MAX_BYTES = 2 * 1024 * 1024;
+const MAX_MULTIPART_BYTES = THUMBNAIL_MAX_BYTES + LARGE_MAX_BYTES + 64 * 1024;
+
+async function readBoundedFormData(request, maxBytes) {
+  const declaredLength = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) return { tooLarge: true };
+  if (!request.body) return { error: true };
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return { tooLarge: true };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { error: true };
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try {
+    return { form: await new Response(bytes, { headers: request.headers }).formData() };
+  } catch {
+    return { error: true };
+  }
+}
+
+
 
 function json(status, payload) {
   return new Response(JSON.stringify(payload), {
@@ -82,9 +116,10 @@ export async function onRequestPost(context) {
     return json(503, { error: 'Cover R2 bucket binding is missing', code: 'COVER_STORAGE_NOT_CONFIGURED' });
   }
 
-  let form;
-  try { form = await request.formData(); }
-  catch { return json(400, { error: 'Expected a multipart image upload' }); }
+  const parsed = await readBoundedFormData(request, MAX_MULTIPART_BYTES);
+  if (parsed.tooLarge) return json(413, { error: 'Cover upload request exceeds the allowed size', code: 'COVER_REQUEST_TOO_LARGE' });
+  if (parsed.error) return json(400, { error: 'Expected a valid bounded multipart image upload' });
+  const form = parsed.form;
 
   const thumbnailResult = await webpFile(form, 'thumbnail', THUMBNAIL_MAX_BYTES);
   if (thumbnailResult.error) return json(413, { error: thumbnailResult.error, code: 'INVALID_COVER_THUMBNAIL' });

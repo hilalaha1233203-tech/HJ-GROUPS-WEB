@@ -17,9 +17,10 @@ const cases=[
   ['POST','/api/push/subscribe',401],
   ['POST','/api/push/preferences',401],
   ['POST','/api/push/subscribe/remove',401],
-  ['POST','/api/tts',503],
-  ['POST','/api/edge-tts',503],
-  ['POST','/api/sarvam-tts',503],
+  // TTS endpoints must reject anonymous callers before provider/config checks.
+  ['POST','/api/tts',401],
+  ['POST','/api/edge-tts',401],
+  ['POST','/api/sarvam-tts',401],
   ['GET','/api/ads/entitlements',401],
   ['POST','/api/ads/start',401],
   ['POST','/api/ads/complete',401],
