@@ -1659,7 +1659,11 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
         )
         showToast('Episode updated successfully')
       } else {
-        await onAddEpisode(episodeStoryId, data)
+        const result = await onAddEpisode(episodeStoryId, data)
+        if (result?.status === 'duplicate') {
+          showToast('This Telegram audio is already added to this story.', 'error')
+          return
+        }
         showToast('Episode added successfully')
       }
       resetEpisodeForm()

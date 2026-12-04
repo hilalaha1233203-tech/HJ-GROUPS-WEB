@@ -2119,9 +2119,11 @@ export function App() {
       }
 
       try {
-        await refreshTelegramContent()
-      } catch {
-        // Database write succeeded; Realtime or the next reload will refresh the UI.
+        // Episode writes must bypass the 5-minute edge/browser catalog cache.
+        await refreshTelegramContent({ fresh: true })
+      } catch (error) {
+        // Preserve the successful database write; a later page refresh can retry.
+        console.warn('Episode saved; fresh catalog refresh deferred:', error)
       }
 
       return { status: 'imported' }
