@@ -18,6 +18,7 @@ import { applyAppearanceToDocument } from './lib/appearance.js'
 import PaymentModal from './components/PaymentModal'
 import PasswordInput from './components/PasswordInput'
 import WebPushPrompt from './components/WebPushPrompt'
+import CoverImage from './components/CoverImage.jsx'
 import { syncStoryLibrary } from './lib/webPush'
 
 import {
@@ -99,7 +100,7 @@ const DEFAULT_ACCOUNT_SETTINGS = Object.freeze({
   sleepTimer: 0,
   audioVolume: 1,
   audioSpeed: 1,
-  audioAutoplay: true,
+  audioAutoplay: false,
   audioRememberPosition: true,
   videoVolume: 1,
   videoSpeed: 1,
@@ -578,41 +579,41 @@ const installEdgeTtsSpeechBridge = () => {
 
     const rate = Math.max(0.5, Math.min(2, Number(utterance.rate) || 1))
     const pitch = Number(utterance.pitch) || 0
-    const endpoint = '/api/tts'
+    const endpoint = String(import.meta.env.VITE_TTS_API_URL || '/api/tts')
     const key = JSON.stringify([endpoint, text, voice, rate, pitch])
 
     if (cache.has(key)) return cache.get(key)
 
     const requestAudio = async () => {
-      const { data: { session } = {} } = await supabase.auth.getSession()
-      const headers = { 'Content-Type': 'application/json' }
-      if (session?.access_token) headers.Authorization = 'Bearer ' + session.access_token
-      const response = await fetch('/api/tts', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          text,
-          voice,
-          rate,
-          pitch,
-          pace: isTamil(text) ? Math.min(Math.max(rate * 0.92, 0.65), 1.35) : rate,
-          language_code: isTamil(text) ? 'ta-IN' : 'en-IN',
-          temperature: isTamil(text) ? 0.35 : 0.6,
-        }),
-      })
+      let lastError = null
 
-      if (!response.ok) {
-        let payload = {}
-        try { payload = await response.json() } catch {}
-        const error = new Error(payload?.error || ('TTS ' + response.status))
-        error.code = payload?.code || 'TTS_REQUEST_FAILED'
-        throw error
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, voice, rate, pitch, provider: 'auto', speaker: 'ratan', pace: isTamil(text) ? Math.min(Math.max(rate * 0.92, 0.65), 1.35) : rate, language_code: isTamil(text) ? 'ta-IN' : 'en-IN', temperature: isTamil(text) ? 0.35 : 0.6 }),
+          })
+
+          if (!response.ok) {
+            let detail = ''
+            try {
+              const payload = await response.json()
+              detail = payload?.detail || payload?.error || ''
+            } catch {}
+            throw new Error(detail || ('Edge TTS ' + response.status))
+          }
+
+          return await response.blob()
+        } catch (error) {
+          lastError = error
+          if (attempt === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 700))
+          }
+        }
       }
-      const blob = await response.blob()
-      if (!blob.size || !String(blob.type || '').toLowerCase().includes('audio')) {
-        throw Object.assign(new Error('TTS returned invalid audio.'), { code: 'TTS_INVALID_AUDIO' })
-      }
-      return blob
+
+      throw lastError || new Error('Microsoft Edge Neural TTS request failed')
     }
 
     const promise = requestAudio()
@@ -725,7 +726,7 @@ const installEdgeTtsSpeechBridge = () => {
         if (token !== run) return
         audio.onerror?.()
       })
-    }).catch(async (error) => {
+    }).catch((error) => {
       if (token !== run) return
 
       window.__hjEdgeTtsAudioElement = null
@@ -733,35 +734,9 @@ const installEdgeTtsSpeechBridge = () => {
       window.__hjEdgeTtsPending = false
       window.__hjNativeSpeaking = false
 
-      // Browser voice lists can populate asynchronously after page load.
-      const hasTamilVoice = () => (synthesis.getVoices?.() || [])
-        .some((item) => /^(ta)(?:[-_]|$)/i.test(String(item.lang || '')))
-      if (isTamil(text) && !hasTamilVoice()) {
-        await new Promise((resolve) => {
-          let finished = false
-          const finish = () => {
-            if (finished) return
-            finished = true
-            try { synthesis.removeEventListener('voiceschanged', finish) } catch {}
-            resolve()
-          }
-          try { synthesis.addEventListener('voiceschanged', finish, { once: true }) } catch {}
-          setTimeout(finish, 800)
-        })
-      }
-
-      if (isTamil(text) && !hasTamilVoice()) {
-        try {
-          utterance.onerror?.({
-            type: 'error',
-            error: 'no-tamil-voice',
-            message: 'No Tamil voice is available on this device and online TTS is unavailable.',
-          })
-        } catch {}
-        return
-      }
-
-      // One online attempt only; fall back to the user's installed device voice.
+      // Final local fallback: let the browser's installed Tamil/English
+      // voice finish this chunk instead of skipping it when online TTS is
+      // temporarily unavailable.
       try {
         originalSpeak(utterance)
       } catch {
@@ -863,7 +838,6 @@ export function App() {
   const speechChunkRetryRef = useRef(0)
   const speechRunRef = useRef(0)
   const speechVoiceRef = useRef(null)
-  const [ttsFallbackUnavailable, setTtsFallbackUnavailable] = useState(false)
 
   const pendingAutoReadRef = useRef(false)
   const readAloudRef = useRef(() => { })
@@ -877,7 +851,6 @@ export function App() {
       const tamilVoices = voices.filter((voice) => /^(ta)(?:[-_]|$)/i.test(String(voice.lang || '')))
       const tamilIndia = tamilVoices.find((voice) => /^(ta)(?:[-_]IN)/i.test(String(voice.lang || '')))
       speechVoiceRef.current = tamilIndia || tamilVoices.find((voice) => voice.localService) || tamilVoices[0] || null
-      if (tamilVoices.length) setTtsFallbackUnavailable(false)
     }
     chooseVoice()
     window.speechSynthesis.addEventListener?.('voiceschanged', chooseVoice)
@@ -4727,7 +4700,7 @@ export function App() {
 
       const shouldAutoplayNext = currentEpisode?.type === 'video'
         ? accountSettings.videoAutoplay
-        : accountSettings.audioAutoplay
+        : false
 
       if (shouldAutoplayNext) {
         nextEpisode()
@@ -5662,15 +5635,6 @@ export function App() {
             return
           }
 
-          if (event?.error === 'no-tamil-voice') {
-            speechRunRef.current += 1
-            setIsReading(false)
-            setTtsFallbackUnavailable(true)
-            setReadAloudLabel('Tamil voice unavailable on this device. Enable online TTS or install a Tamil voice.')
-            clearReadAloudHighlight()
-            return
-          }
-
           if (event?.error !== 'audio-failed' && event?.error !== 'tts-failed') {
             console.warn(
               'Speech synthesis error:',
@@ -5782,8 +5746,6 @@ export function App() {
         stopReadAloud()
         return
       }
-
-      setTtsFallbackUnavailable(false)
 
       if (
         !readerBook ||
@@ -8094,7 +8056,7 @@ export function App() {
           <audio
             ref={audioRef}
             src={currentMediaSrc || undefined}
-            preload={accountSettings.dataSaver ? 'metadata' : 'auto'}
+            preload="none"
             onLoadedMetadata={
               handleLoadedMetadata
             }
@@ -8294,10 +8256,8 @@ export function App() {
                         )
                       }}
                     >
-                      <img
-                        src={
-                          story.cover
-                        }
+                      <CoverImage
+                        src={story.cover} coverPath={story.coverPath}
                         alt=""
                       />
 
@@ -8370,7 +8330,7 @@ export function App() {
                 )}
               </div>
               <div className="hero-art">
-                <img src={featuredStory.cover} alt={featuredStory.title} />
+                <CoverImage src={featuredStory.cover} coverPath={featuredStory.coverPath} alt={featuredStory.title} eager width={800} height={1200} sizes="(max-width: 900px) 45vw, 420px" />
                 <div className="hero-art-glow" />
                 <div className="hero-art-shade" />
                 <div className="hero-art-caption">
@@ -8467,10 +8427,8 @@ export function App() {
                     }
                   >
                     <div className="story-image">
-                      <img
-                        src={
-                          story.cover
-                        }
+                      <CoverImage
+                        src={story.cover} coverPath={story.coverPath}
                         alt={
                           story.title
                         }
@@ -8679,10 +8637,8 @@ export function App() {
 
             <div className="story-details-content">
               <div className="story-details-cover">
-                <img
-                  src={
-                    selectedStory.cover
-                  }
+                <CoverImage
+                  src={selectedStory.cover} coverPath={selectedStory.coverPath}
                   alt={
                     selectedStory.title
                   }
@@ -8987,10 +8943,8 @@ export function App() {
 
             <div className="story-details-content">
               <div className="story-details-cover">
-                <img
-                  src={
-                    selectedBook.cover
-                  }
+                <CoverImage
+                  src={selectedBook.cover} coverPath={selectedBook.coverPath}
                   alt={
                     selectedBook.title
                   }
@@ -9112,10 +9066,8 @@ export function App() {
 
             <div className="story-details-content">
               <div className="story-details-cover">
-                <img
-                  src={
-                    selectedVideo.cover
-                  }
+                <CoverImage
+                  src={selectedVideo.cover} coverPath={selectedVideo.coverPath}
                   alt={
                     selectedVideo.title
                   }
@@ -9308,7 +9260,7 @@ export function App() {
                       {accessLabel(book, { isAdmin }).toUpperCase()}
                     </span>
                     <div className="media-catalog-cover">
-                      <img src={book.cover} alt={book.title} />
+                      <CoverImage src={book.cover} coverPath={book.coverPath} alt={book.title} />
                       <span className="content-status-badge">{contentStatusLabel(book.status)}</span>
                     </div>
                     <strong>{book.title}</strong>
@@ -9383,7 +9335,7 @@ export function App() {
                       {accessLabel(story, { isAdmin }).toUpperCase()}
                     </span>
                     <div className="media-catalog-cover">
-                      <img src={story.cover} alt={story.title} />
+                      <CoverImage src={story.cover} coverPath={story.coverPath} alt={story.title} />
                       <span className="content-status-badge">{contentStatusLabel(story.status)}</span>
                       <span className="media-catalog-play">▶</span>
                     </div>
@@ -9483,7 +9435,7 @@ export function App() {
                             className="story-image"
                             onClick={() => openStoryDetails(story)}
                           >
-                            <img src={story.cover} alt={story.title} />
+                            <CoverImage src={story.cover} coverPath={story.coverPath} alt={story.title} />
                             <div className="story-overlay" />
                             <span className="story-status">Saved</span>
                             <button
@@ -9534,7 +9486,7 @@ export function App() {
                         onClick={() => openReaderForBook(book)}
                       >
                         <span className="library-card-type">BOOK</span>
-                        <img src={book.cover} alt={book.title} />
+                        <CoverImage src={book.cover} coverPath={book.coverPath} alt={book.title} />
                         <strong>{book.title}</strong>
                         <small>{book.author || book.category || 'Book'}</small>
                       </button>
@@ -9583,7 +9535,7 @@ export function App() {
                         <span className="library-card-type">
                           {accessLabel(video, { isAdmin }).toUpperCase()}
                         </span>
-                        <img src={video.cover} alt={video.title} />
+                        <CoverImage src={video.cover} coverPath={video.coverPath} alt={video.title} />
                         <strong>{video.title}</strong>
                         <small>{video.category || 'Video Story'}</small>
                       </button>
@@ -9664,7 +9616,7 @@ export function App() {
                       className="story-image"
                       onClick={() => openStoryDetails(item)}
                     >
-                      <img src={item.cover} alt={item.title} />
+                      <CoverImage src={item.cover} coverPath={item.coverPath} alt={item.title} />
                       <div className="story-badge vip">
                         {resolveAccessType(item).includes('premium') ? 'Premium' : 'VIP'}
                       </div>
@@ -9791,10 +9743,8 @@ export function App() {
             : readerOpen
         ) && (
           <div className="mini-player">
-            <img
-              src={
-                nowPlaying.cover
-              }
+            <CoverImage
+              src={nowPlaying.cover} coverPath={nowPlaying.coverPath}
               alt=""
               className="mini-cover"
               onClick={
@@ -10022,11 +9972,9 @@ export function App() {
                       }}
                     />
                   ) : (
-                    <img
+                    <CoverImage
                       className="player-cover-large"
-                      src={
-                        currentStory.cover
-                      }
+                      src={currentStory.cover} coverPath={currentStory.coverPath}
                       alt=""
                     />
                   )}
@@ -10421,10 +10369,8 @@ export function App() {
                         ).toUpperCase()}
                       </span>
 
-                      <img
-                        src={
-                          book.cover
-                        }
+                      <CoverImage
+                        src={book.cover} coverPath={book.coverPath}
                         alt={
                           book.title
                         }
@@ -10538,10 +10484,8 @@ export function App() {
                         ).toUpperCase()}
                       </span>
 
-                      <img
-                        src={
-                          story.cover
-                        }
+                      <CoverImage
+                        src={story.cover} coverPath={story.coverPath}
                         alt={
                           story.title
                         }
@@ -10818,8 +10762,8 @@ export function App() {
                         )
                       }
                     >
-                      <option value="ta-IN-PallaviNeural">Pallavi (female preference)</option>
-                      <option value="ta-IN-ValluvarNeural">Valluvar (male preference)</option>
+                      <option value="ta-IN-PallaviNeural">Pallavi</option>
+                      <option value="ta-IN-ValluvarNeural">Valluvar</option>
                     </select>
                   </label>
 
@@ -10834,11 +10778,10 @@ export function App() {
                         )
                       }
                     >
-                      <option value="en-IN-NeerjaNeural">Neerja (female preference)</option>
-                      <option value="en-IN-PrabhatNeural">Prabhat (male preference)</option>
+                      <option value="en-IN-NeerjaNeural">Neerja</option>
+                      <option value="en-IN-PrabhatNeural">Prabhat</option>
                     </select>
                   </label>
-                  <p className="account-settings-note">Voice names are preferences: Azure uses the named neural voice; Google and Sarvam use the closest supported female/male voice; device fallback uses a matching installed voice when available.</p>
                 </div>
               )}
 
@@ -11143,7 +11086,7 @@ export function App() {
                   type="button"
                   className="reader-read-aloud-bottom"
                   onClick={readAloud}
-                  disabled={readerLocked || ttsFallbackUnavailable}
+                  disabled={readerLocked}
                   aria-label={isReading ? 'Stop Read Aloud' : 'Start Read Aloud'}
                 >
                   {isReading ? '⏹ Stop Read Aloud' : '🔊 Read Aloud'}
@@ -11377,7 +11320,6 @@ export function App() {
                         type="button"
                         className="reader-mini-play"
                         onClick={readAloud}
-                        disabled={ttsFallbackUnavailable}
                         aria-label={isReading ? 'Stop Read Aloud' : 'Start Read Aloud'}
                       >
                         {isReading ? '❚❚' : '▶'}

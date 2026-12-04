@@ -3,7 +3,7 @@ import { supabase } from '../supabase'
 // The streaming service is deployed separately on Cloudflare Workers.
 import { STREAMING_SERVER_URL } from './streamingUrl'
 import { normalizeContentStatus } from './contentStatus.js'
-import { optimizeImageUrl } from './storageUpload.js'
+import { resolveAudioEpisodeUrl } from './audioUrlPolicy.js'
 
 export function fileUrlFromId(fileId, mediaType = 'audio') {
   if (!fileId) return ''
@@ -35,9 +35,19 @@ function normalizeStories(storyRows, episodeRows) {
       importKey !== canonicalImportKey
     )
 
-    const src = messageId && STREAMING_SERVER_URL
+    const streamUrl = messageId && STREAMING_SERVER_URL
       ? `${STREAMING_SERVER_URL}/${mediaType}/message/${encodeURIComponent(messageId)}`
-      : ((ep.audio_url && ep.audio_url.includes('example.com')) ? null : (ep.audio_url || fileUrlFromId(ep.file_id, mediaType) || null))
+      : ''
+    const storedAudioUrl = ep.audio_url && ep.audio_url.includes('example.com') ? null : ep.audio_url
+    const fallbackUrl = fileUrlFromId(ep.file_id, mediaType) || null
+    const src = mediaType === 'audio'
+      ? resolveAudioEpisodeUrl({
+        streamUrl,
+        fileUrl: ep.file_url,
+        audioUrl: storedAudioUrl,
+        fallbackUrl,
+      })
+      : (streamUrl || storedAudioUrl || fallbackUrl)
 
     list.push({
       id: ep.id,
@@ -46,7 +56,7 @@ function normalizeStories(storyRows, episodeRows) {
       type: mediaType,
       telegram_message_id: messageId || null,
       isTelegramDuplicate,
-      src: ep.file_url || src,
+      src: mediaType === 'audio' ? src : (ep.file_url || src),
       filePath: ep.file_path || '',
       language: ep.language || 'Tamil',
       available: ep.available !== undefined ? ep.available : true,
@@ -61,7 +71,7 @@ function normalizeStories(storyRows, episodeRows) {
     title: story.title,
     genre: story.genre,
     language: story.language || 'Tamil',
-    cover: optimizeImageUrl(story.cover_url || fileUrlFromId(story.cover_file_id, 'image')),
+    cover: story.cover_url || fileUrlFromId(story.cover_file_id, 'image'),
     coverPath: story.cover_path || '',
     description: story.description || '',
     accessType: story.access_type,
@@ -79,7 +89,7 @@ function normalizeBooks(bookRows) {
     type: book.type,
     category: book.category,
     language: book.language || 'Tamil',
-    cover: optimizeImageUrl(book.cover_url || fileUrlFromId(book.cover_file_id, 'image')),
+    cover: book.cover_url || fileUrlFromId(book.cover_file_id, 'image'),
     coverPath: book.cover_path || '',
     file: book.file_url || (book.telegram_message_id && STREAMING_SERVER_URL
       ? `${STREAMING_SERVER_URL}/document/message/${encodeURIComponent(book.telegram_message_id)}`
@@ -127,7 +137,7 @@ function normalizeVideoStories(videoStoryRows, videoEpisodeRows) {
     title: video.title,
     category: video.category,
     language: video.language || 'Tamil',
-    cover: optimizeImageUrl(video.cover_url || fileUrlFromId(video.cover_file_id, 'image')),
+    cover: video.cover_url || fileUrlFromId(video.cover_file_id, 'image'),
     coverPath: video.cover_path || '',
     telegram_message_id: video.telegram_message_id || null,
     accessType: video.access_type,

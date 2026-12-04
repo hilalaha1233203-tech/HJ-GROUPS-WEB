@@ -864,124 +864,264 @@ Current status:
 Safety and phase gates:
 - PR #9 remains unmerged; no production Pages settings, Supabase data, Voroa, Telegram session/media, or Episode Analytics were changed by this patch.
 - All newly added upstream/backend calls are represented in mocked tests only until a controlled preview/live verification is approved.
+## 19. Phase 5U — Cover image egress migration (2026-10-12)
+
+### VERIFIED — read-only Supabase Storage snapshot
+
+Project: `yajkfglagnyvenddyvok`.
+All SQL queries in this audit were SELECT/read-only. No production database writes, Storage uploads, or Storage removals were run.
+
+Bucket summary from `storage.objects` and `storage.buckets`:
+
+| Bucket | Objects | Stored size | Use / decision |
+|---|---:|---:|---|
+| `story-covers` | 13 | 12.95 MiB (about 13,581,971 bytes) | Cover source bucket; this is the only bucket in scope for cover migration |
+| `audio` | 2 | 44.18 MiB | Media content, explicitly out of scope; not downloaded or changed |
+| Total for these buckets | 15 | about 57.13 MiB | Stored size is not egress usage |
+
+The 13 cover objects listed and measured by the read-only query are recorded in `tools/cover-source/README.md`. Four current `public.stories.cover_url` values wrap four larger PNG cover URLs (the original-image total is about 10.33 MiB). `public.stories` had 4 rows at the time of this query; `public.books` and `public.video_stories` had 0 rows. No data column was modified.
+
+Decision qualification: 12.95 MiB of stored cover objects does not establish that covers caused the Supabase 42.5 GB cached-egress quota. In the queried 24-hour `2026-10-11T10:20:00Z` to `2026-10-12T10:20:00Z` window, `edge_logs` had 8,113 rows but no rows matched `/storage/v1/object` or `story-covers`; `storage_logs` had 3 rows and none evidenced image downloads. This query window does not prove that no cover traffic occurred. The same `edge_logs` query window contained 3,991 GETs to `/rest/v1/episodes` returning 402, 3,980 GETs to `/rest/v1/web_push_dispatch_state` returning 402, and 43 `/realtime/v1/websocket` GETs returning 402. These are candidate troubleshooting areas, not evidence that those failed requests caused 42.5 GB. Historical cached object traffic, other media/buckets, other API payloads, Realtime and traffic outside the log window remain unmeasured.
+
+### VERIFIED — code changes on the stacked Phase 5U branch / PR
+
+PR: https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/pull/10
+Branch: `phase5u-cover-assets-20261012`.
+Base branch is the still-open Phase 2 PR branch `phase2/containerless-pages-migration-20261008`. The Phase 5U branch was reconciled with PR #9 latest head `4dd122eb655023c0ae064acae47b130f94c51229` by merge commit `81b3864f65e0276638a94299658e331fb106f75d`. PR #9 is still open and unmerged. PR #10 remains draft and unmerged.
+
+Implemented on the PR branch:
+- Shared `src/components/CoverImage.jsx` + `src/lib/coverAssets.js` resolve known source URLs against the static manifest, unwrap old `wsrv.nl` URLs, use responsive `srcSet`/`sizes`, lazy-load catalogue covers (eager-load the hero), and fall back to the direct original URL and then a local SVG placeholder.
+- Replaced all 16 `src/App.jsx` cover render sites and all remaining cover preview tags in `src/AdminPanel.jsx`; the current inspection found 0 direct story/book/video cover `<img>` expressions remaining in `src/AdminPanel.jsx`.
+- Removed the external `wsrv.nl` transformation from `src/lib/storageUpload.js` and removed catalog URL rewriting through that transformation in `src/lib/telegramContent.js`.
+- Added immutable cache headers for static `/covers/*` and a short cache for `/cover-manifest.json` in `public/_headers`.
+- Added offline `scripts/optimize-covers.py` to make SHA-256 content-hashed 400px/800px WebP variants, preserve aspect ratio/orientation/transparency, target thumbnails <=80 KiB and large images <=2 MiB, and update both source and public manifests. The script refuses to generate output until all 13 expected originals are present and prints per-file measurements. Downloaded originals are gitignored.
+- Added GET/HEAD `/api/covers/{hash}-400.webp` and `-800.webp` restricted to validated hashed WebP keys, and authenticated `/api/admin/covers/upload` for new uploads into a separate `COVERS_BUCKET` binding. The route only uses a public Supabase Auth key to validate `app_metadata.role=admin`; no service-role key is sent to the browser. The interim Pages route responds with immutable cache headers and does not proxy to Supabase Storage.
+- New cover uploads are converted in-browser to WebP before POSTing the two variants. Only `bucket === 'story-covers'` uses the new path; existing audio/book/video-file upload behavior was not redirected.
+- Added unit tests for manifest hits/misses, legacy URL unwrapping, fallback/placeholder, safe hashed-key routing, cache headers, admin authorization, mocked R2 variant writes and invalid custom-domain rejection.
+
+CI evidence: Quality Check #1081 (`38239348824`) on commit `d904fb9d9482587b01bc8ba9953260ac593be970` completed SUCCESS. Lint, production build, Pages route smoke, Python script syntax and source/security checks passed. Test log reported `# pass 152`, `# fail 0`. This does not constitute real browser playback, real asset conversion, real R2 upload, or deployed Preview verification.
+
+### VERIFIED — Cloudflare configuration safety
+
+- Dedicated R2 bucket `hj-groups-covers` was created on 2026-10-12 and is separate from existing `hj-groups-media`; the cover bucket still has no uploaded cover objects.
+- Pages project `hj-groups-web` Preview configuration has `COVERS_BUCKET -> hj-groups-covers`; production R2 binding remains empty. A read-after-write project config comparison confirmed Production's full deployment config object was unchanged by the Preview-only binding change. Existing Production environment keys and `HJ_WEB_BACKEND_URL` remain unchanged.
+- No custom DNS zone/domain is present in the connected Cloudflare account. Do not use `r2.dev` for production; Cloudflare documents it as rate-limited. Until a user-owned custom domain is configured, new covers use the safe interim Pages Function path `/api/covers/*`. This incurs a Worker/Pages Function request per image miss/request and must be assessed against Free-tier request limits.
+
+### NOT VERIFIED — existing cover binaries, egress savings, real upload and deployment
+
+- `src/lib/cover-manifest.json` and `public/cover-manifest.json` currently contain an empty `covers` object. The 13 source images could not be downloaded or read by the current execution environment because outbound DNS resolution to Supabase failed; no conversion was run and no generated `.webp` files are in the repository. Do not claim that the existing covers have been migrated or optimized yet.
+- Real image bytes and cold/warm measurements on the home page and a story page: NOT VERIFIED. No browser Network capture, `curl`/`curl -I` output, deployed cache hit or real response byte count was available. Code/CI test output is not a substitute for those measurements.
+- Real preview render on mobile and desktop, fallback against a real broken URL, immutable HTTP response headers, and actual R2 admin upload: NOT VERIFIED. Tests mocked R2 and fetch.
+- A new Pages deployment for `phase5u-cover-assets-20261012` is NOT VERIFIED. The Cloudflare deployment list only contains older Phase 2 previews (including `22bec75a`, commit `fda6f6d17d96669f1f8d5182cea1d16742c99d0e`); that URL is stale and must not be represented as the Phase 5U preview. PR #10 remains draft.
+- Actual post-conversion byte savings and actual egress reduction: NOT VERIFIED until the user-provided originals are converted and real page bytes measured.
+
+### Exact next steps / promotion gate
+
+1. From Supabase Dashboard for project `yajkfglagnyvenddyvok`, go to Storage → Files → `story-covers` → `stories`, download only the 13 files listed in `tools/cover-source/README.md`, preserving filenames into `tools/cover-source/stories/`. Do not download the `audio` bucket. If quota blocks download, resolve access through the dashboard after quota/API recovery; do not run a Storage delete or change the production DB.
+2. On Windows PowerShell at the repo root, run `py -m pip install --user Pillow` then `py scripts/optimize-covers.py`. Review the printed original and output bytes for each file. Commit only `public/covers/*.webp` plus the two generated manifests to this branch; never commit originals. Re-check Pages asset count (<20,000) and every asset (<25 MiB). The expected 26 WebP variants are not present until this step succeeds.
+3. Wait for Quality Check on the updated PR head to finish. Cloudflare Dashboard → Workers & Pages → `hj-groups-web` → Deployments/Builds: verify a deployment whose branch is `phase5u-cover-assets-20261012` and whose commit SHA equals the current PR #10 head. If missing, check Settings → Builds → Git integration/preview deployment automation (`all`) and trigger/retry only the new Phase 5U branch deployment. Do not reuse the stale Phase 2 Preview URL as evidence.
+4. Open the real Phase 5U Preview on desktop and mobile. Test manifest hit (one of the four real PNG covers), manifest miss (a URL not in manifest still tries its direct original), intentionally broken URL (placeholder), story-detail page and home list. In Chrome DevTools Network with cache disabled, record all image URL/status/Transferred+Resource size on cold load, then reload with cache enabled and record warm transfer. Use a separate fresh browser/session if needed; do not guess bytes. Compare home vs story page with screenshots/network output.
+5. Check `curl -I https://<preview-host>/covers/<real-hash>-800.webp` for `200`, `image/webp`, `Cache-Control: public, max-age=31536000, immutable`, and the same URL again for cache behaviour; check `GET` + `HEAD`/404. Do not issue a test cover upload until authenticated Preview upload is explicitly tested in the browser with an approved image. Verify it creates only two objects in the separate `hj-groups-covers` bucket and returns no Supabase Storage URL.
+6. The current account has no custom domain/zone. To switch new cover uploads to direct R2 delivery, first configure a user-owned domain in Cloudflare, then R2 → `hj-groups-covers` → Settings → Custom Domains → connect `covers.<your-domain>` and wait for active. Only then set the Preview-only `COVER_PUBLIC_BASE_URL=https://covers.<your-domain>` and test again. Do not use `r2.dev` for production. Keep Production settings unchanged until the user approves a separate production cutover.
+7. Only after existing static assets are generated, current-head CI passes, a real Phase 5U Preview is deployed and the user accepts all tests should PR #10 be changed from draft and reviewed. Do not merge PR #10 or PR #9, and do not promote Production without explicit user approval.
+
+Safety ledger: NO production database writes; NO Storage object uploads/deletes; NO production Pages setting changes; NO Episode Analytics changes; NO Telegram session/media changes; NO `hj-groups-media` binding changes. Preview-only `COVERS_BUCKET` binding and separate bucket creation are the only Cloudflare configuration/resource changes in this phase.
+
+## 20. Phase 5U latest-head verification and audio request guard (2026-10-13)
+
+### VERIFIED — PR and Preview control-plane evidence
+
+Repository: `hilalaha1233203-tech/HJ-GROUPS-WEB`  
+PR: https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/pull/10  
+Branch: `phase5u-cover-assets-20261012`  
+Code-bearing verification head before this status-only commit: `789a1380ebc8cd1e636a1e05782c70fa2c6b3fe7`
+
+- PR #10 remains **OPEN / DRAFT / UNMERGED**, stacked on the still-unmerged Phase 2 branch. Do not merge #10 before #9.
+- Cloudflare Pages project `hj-groups-web` reports the Git repository source enabled, preview deployment setting `all`, and preview branch include pattern `*`.
+- A Preview deployment exists for the exact code-bearing head above:
+  - Deployment ID: `849ff315-ec49-4bfb-9037-dec69b60a0c7`
+  - Preview URL: https://849ff315.hj-groups-web.pages.dev
+  - Branch alias returned by Cloudflare: https://phase5u-cover-assets-2026101.hj-groups-web.pages.dev
+  - Cloudflare deployment check: SUCCESS at 2026-10-13 05:37:08 UTC.
+  - Build log: Vite `✓ built in 905ms`; Wrangler compiled the Functions Worker successfully; Cloudflare reported `Success: Your site was deployed!`.
+- This is a real Pages deployment/build record, not evidence that page images, live storage, HTTP headers, or authenticated upload were tested.
+- The same Cloudflare check query returned no separate GitHub Actions Quality Check run for the latest SHA. The earlier Quality Check #1082 belongs to the prior commit `d75e6f85f9b9135046556ec50f182cc33071ed62` and must not be reported as tests for the current head. Latest-head full test suite / new source guards: **NOT VERIFIED**. Manually run Actions → Quality Check → Run workflow → select `phase5u-cover-assets-20261012`. The cover asset gate is expected to fail until the actual 26 generated files are committed.
+
+### VERIFIED — committed cover inventory on the code-bearing head
+
+A read-only Git tree query for `789a1380ebc8cd1e636a1e05782c70fa2c6b3fe7` returned 209 tree entries and:
+
+- `public/covers/*.webp`: **0 files**.
+- `tools/cover-source/stories/*`: **0 tracked original binaries**.
+- `src/lib/cover-manifest.json`: `{"version":1,"covers":{}}`.
+- `public/cover-manifest.json`: `{"version":1,"covers":{}}`.
+- `.gitignore` excludes downloaded source originals under `tools/cover-source/*` (while retaining the README and `.gitkeep`).
+
+Therefore the 13 originals have **not** yet been converted/committed in this branch. It is NOT VERIFIED that the requested 26 WebP files, per-file measurements, or 13-source manifest exist. The updated `scripts/verify-cover-assets.mjs` now checks the exact 13 filenames, identical manifests, 26 referenced WebP files, no unreferenced WebP files, thumbnail <=80 KiB, large variant <=2 MiB, Pages <=25 MiB/file, Free-plan <=20,000 files, and no tracked source originals. Its expected file list was checked against `tools/cover-source/README.md`. The guard cannot pass while the manifests/assets remain empty.
+
+Official Cloudflare limits checked 2026-10-13:
+- Pages Free: maximum 20,000 files per site; individual site asset <=25 MiB: https://developers.cloudflare.com/pages/platform/limits/
+- Pages Function requests count against the Workers Free shared limit of 100,000 requests/day; requests that are served as static assets without invoking Functions are free/unlimited: https://developers.cloudflare.com/pages/functions/pricing/
+- Production R2 delivery should use a user-owned custom domain; `r2.dev` is rate-limited and intended for development: https://developers.cloudflare.com/r2/buckets/public-buckets/
+
+### IMPLEMENTED IN BRANCH — source URL and audio-load protections (test execution NOT VERIFIED)
+
+Code-bearing commits:
+- `77f6ad69ff356ecbadd2b66eb4d8e3b4efca786f` — audio URL selection/preload change and source guards.
+- `789a1380ebc8cd1e636a1e05782c70fa2c6b3fe7` — exact 13-path cover inventory correction in the verification script.
+
+Changes:
+- Existing episode `<audio>` now sets `preload="none"`; default `audioAutoplay` is false. The separate video player is unchanged. TTS uses a different generated Blob audio path after a TTS request; that is not either of the two Supabase Storage audio objects.
+- `src/lib/telegramContent.js` now prioritizes the Cloudflare Streaming Worker route when an episode has a Telegram message ID. Audio source selection refuses to fall back to a Supabase Storage object URL; an asset without a verified Cloudflare/non-Supabase source can therefore fail playback rather than silently re-download from Storage. This is intentional safety behavior, not a claim that every legacy audio asset is now routable.
+- `public/hj-push-sw.js` contains Web Push event handling only; no audio fetch/preload behavior was found. `index.html` has no audio preload/prefetch link. No hard-coded request for either of the two unknown `audio` object keys was found. The exact two stored filenames and their catalogue references remain **NOT VERIFIED** because no production DB query or Storage object download was authorized/performed.
+- The generic `uploadFileToBucket('audio', ...)` path in `src/lib/storageUpload.js` still uses Supabase Storage for new uploads and asks for `cacheControl: '3600'` (one hour). This is a remaining migration blocker for any audio uploads that do not have an established Worker/R2 route; do not use that path for new public audio until a Cloudflare destination and URL/metadata contract are verified and approved.
+- New `scripts/check-cover-source-urls.mjs` scans runtime source for hard-coded Supabase Storage object URLs and fails on `wsrv.nl` references except the single documented legacy URL un-wrapper in `src/lib/coverAssets.js`. It also prevents Supabase URLs in manifest `src`/`srcSet` and allows the original story-cover URL only as a matching `originalUrl` fallback. The new scripts/tests were committed, but their execution on the latest head is **NOT VERIFIED** until Quality Check is run.
+
+### NOT VERIFIED — HTTP headers, browser and egress measurements
+
+The execution environment could not resolve these hostnames when attempting `curl -I`: the current Preview, production Pages hostname, and the Supabase hostname. This records a DNS limitation of that execution environment; it does not prove the public sites are down.
+
+- Latest-preview HTTP `Cache-Control`, `Content-Type`, `Content-Length`, 404 behavior and cache-hit headers: **NOT VERIFIED**.
+- Actual manifest hit/miss and broken-image placeholder in the deployed browser: **NOT VERIFIED**. Unit fixtures exist, but were not executed against a real manifest or deployed browser.
+- Cold/warm image transfer bytes on home and a story page, desktop/mobile rendering, real authenticated admin upload producing exactly two variants in `hj-groups-covers`: **NOT VERIFIED**.
+- Live audio-object `Cache-Control`/size, Supabase image/audio request referers, bot/hotlink traffic, cache-miss counts and reason for the reported ~700 downloads: **NOT VERIFIED / UNCONFIRMED**. The generator's empty manifest means old cover URLs are presently manifest misses and can use the original-URL fallback, which is a concrete route for continued Supabase requests; it does not prove this caused all reported downloads. The previous log window's repeated HTTP 402 catalog/push-state requests evidence an API retry/poll problem, not proof of Storage object traffic. `storageUpload.js`'s one-hour cache-control value applies to uploads created through that code path only; it is not evidence for the response headers of the two existing objects. Service-worker audio fetches and prefetch links were not found.
+- Production Pages settings, live Supabase rows/objects, and bucket publicity were not changed. No DB query, Storage write/delete, R2 upload, or production promotion was performed.
+
+#### Owner HTTP checks (run from PowerShell on a network that resolves the domains)
+
+For the current Preview manifest and health endpoint:
+```powershell
+curl.exe -sS -I "https://849ff315.hj-groups-web.pages.dev/cover-manifest.json"
+curl.exe -sS -I "https://849ff315.hj-groups-web.pages.dev/health"
+```
+
+For one existing cover:
+```powershell
+curl.exe -sS -I "https://yajkfglagnyvenddyvok.supabase.co/storage/v1/object/public/story-covers/stories/1788411106863-file_0000000014e882068f423cd2bef840db.png"
+```
+
+For each audio file, first copy its exact object key from Supabase Dashboard → Storage → Files → `audio` (do not guess the keys), then:
+```powershell
+$audioUrl = "https://yajkfglagnyvenddyvok.supabase.co/storage/v1/object/public/audio/<EXACT-OBJECT-PATH>"
+curl.exe -sS -I $audioUrl
+```
+Record `Cache-Control`, `Content-Type`, `Content-Length`, `ETag` and any cache status header. For a converted cover, also test `curl.exe -sS -I "https://<current-preview-host>/covers/<real-sha256>-800.webp"`; the 26 files must actually exist first. Open the Preview in a logged-out desktop/mobile browser to compare cold-load/warm-reload Network transferred bytes for home and one story page. Never claim measurements without saving the actual outputs.
+
+#### Preview admin-upload checklist (requires owner login; NOT VERIFIED)
+
+1. Sign in as an admin in the current PR Preview and use one non-sensitive test cover image.
+2. Confirm upload returns success and exactly two objects appear in the separate `hj-groups-covers` bucket: `*-400.webp` <=80 KiB and `*-800.webp` <=2 MiB.
+3. Confirm both objects use `image/webp` and `public, max-age=31536000, immutable`, and returned URLs do not point to `supabase.co/storage`.
+4. Do not perform this test against Production; do not delete any original Storage object.
+
+### Interim Function-request cost and future R2 custom domain
+
+- `/api/covers/*` uses a Pages Function and therefore shares the Workers Free allowance of 100,000 requests/day. Budget each request that reaches Function runtime as a counted request until deployed traffic measurements prove otherwise. By contrast `/covers/*` static assets do not invoke Functions and are free under the Pages static-asset rule. The no-domain interim route is therefore for Preview/controlled use; after existing cover WebPs are generated, the preferred route is static `/covers/` for those assets.
+- After obtaining a user-owned domain and adding it as a Cloudflare zone in the same Cloudflare account: R2 → `hj-groups-covers` → Settings → Custom Domains → Add → enter `covers.<your-domain>` → Connect Domain → wait for Active. Then set/test `COVER_PUBLIC_BASE_URL=https://covers.<your-domain>` in Preview only. Verify real GET/HEAD, MIME, immutable cache headers and upload output before any Production change. Do not use `r2.dev` for production.
+- Production bucket settings and the `audio` bucket must remain unchanged until paths are tested and the owner explicitly approves the exact change.
+
+### PREPARED ONLY — reversible Supabase Storage privacy plan (DO NOT APPLY)
+
+Apply only after the corresponding Cloudflare path is verified with real public traffic and owner gives an exact `APPROVED: ...` instruction.
+
+1. Save the current settings and policies for `story-covers` and `audio`. Verify every catalogue cover resolves from the manifest/static `/covers/` or approved R2 path, and every public audio item resolves through the Cloudflare Worker/R2 route with Range/HEAD behavior where applicable. Verify the two legacy audio objects are accounted for individually.
+2. For `story-covers` only, switch the bucket to Private in the Supabase Storage dashboard; remove/disable only public-read access that makes its objects public. Do not delete or rewrite objects/rows. Test all pages, admin upload, and cover fallback behavior.
+3. Keep `audio` public until every legacy audio reference and new-upload path is proven to work through Cloudflare. Then, in a separate owner-approved step, make `audio` private and retest each item and seek/range behavior.
+4. Expected breakage if done too early: direct `stories.cover_url`/legacy Supabase URLs, old clients, third-party hotlinks, and any audio source with no Worker/R2 mapping can start returning authorization errors. An empty manifest would send cover requests to the legacy original URL fallback and those requests will break after making `story-covers` private.
+5. Rollback: in Supabase dashboard restore the original bucket Public setting and the saved public-read policy exactly as before; verify old direct links again. Do not delete objects. Rollback does not require DB writes.
+
+Safety ledger for this checkpoint: no Episode Analytics changes; no production DB writes; no Supabase Storage object upload/delete; no Telegram session/media changes; no production Pages configuration change; no R2 upload; no merge or Production promotion.
+
+#### Follow-on audio autoplay enforcement (2026-10-13)
+
+Code commit: `1e2905e8c45d7a95973846661e30d2fed52cbf53`.
+
+- The audio player no longer auto-advances to another episode, even if an old local/cloud setting still contains `audioAutoplay: true`. The Account Settings default is aligned to false and the old audio auto-next checkbox is replaced by a clear bandwidth note.
+- Video autoplay behavior/settings remain unchanged.
+- Manual source diff confirms this change is limited to the audio ended-handler and its account-settings presentation. Cloudflare Pages check returned **Deploy successful** for source commit `1e2905e8c45d7a95973846661e30d2fed52cbf53`, Preview `https://0d3f661f.hj-groups-web.pages.dev`, deployment ID `0d3f661f-eca5-49b3-b041-8b36c3bd6f04`. Its build log recorded `✓ built in 812ms`, `Compiled Worker successfully`, and `Success: Your site was deployed!`. This proves build/deploy only; real browser playback remains NOT VERIFIED. Production was not promoted.
+
+#### Latest code-bearing Preview evidence (2026-10-13)
+
+- Cloudflare confirmed deployment of audio preload/auto-next code commit `1e2905e8c45d7a95973846661e30d2fed52cbf53`: `0d3f661f-eca5-49b3-b041-8b36c3bd6f04`, URL https://0d3f661f.hj-groups-web.pages.dev, successful build log at 2026-10-13 05:40 UTC.
+- An intermediate status-only commit `84813dbc603d69b100e0e33fff67f010830fdeb2` was deployed at `f9bff42a-f977-46d4-bf81-7ac9d5bf1f64`. The next status-record commit `f7a9751211660f7a6cf7b50b69ce8c09cb990452` was also deployed successfully: deployment `8ffc3442-3ff9-43c8-a7a6-818480c940a0`, URL https://8ffc3442.hj-groups-web.pages.dev, Cloudflare check SUCCESS. That status-only Preview does not add missing cover assets.
+- No GitHub Actions Quality Check run was recorded for these latest code commits. Cloudflare's build is not a replacement for lint/unit/source-guard/asset-gate tests. Run the branch's Quality Check manually; the cover gate should block merge while the required 26 WebP files and manifests are absent.
+
+#### Official limit confirmation refresh (2026-10-13)
+
+Cloudflare's official documentation search was re-run for this checkpoint:
+- Pages Free: **20,000 files per site**, individual asset **25 MiB** — https://developers.cloudflare.com/pages/platform/limits/ (documentation marked last updated 2026-09-05).
+- Pages Functions count against Workers plan requests; Workers Free daily request limit is **100,000**, resetting at midnight UTC. Requests served as static assets without invoking a Function are free/unlimited — https://developers.cloudflare.com/pages/functions/pricing/ (last updated 2026-09-08) and https://developers.cloudflare.com/workers/platform/limits/.
+- R2's `r2.dev` public development URL is rate-limited and is not intended for production. Production delivery should use a custom domain on a zone in the same Cloudflare account — https://developers.cloudflare.com/r2/buckets/public-buckets/ (last updated 2026-09-25).
+
+These are official service-plan limits, not guarantees of free use forever. Cloudflare usage and product terms may change; re-check the account dashboard before production cutover.
 
 
-## 19. Phase 2 TTS/Web Push decision patch — final runtime qualification (2026-10-13)
 
-This section supersedes earlier TTS capability statements in Sections 16–18 where the earlier provider viability was still untested. It records branch/CI/probe evidence separately from Preview, production and device testing.
+## 21. Four active story covers — quota-limited workflow (2026-10-13)
 
-### Git / CI evidence
+Owner confirmed that the current HJ story catalog has four stories and the four associated local original covers are available under `tools/cover-source/stories/`. Supabase displayed: "Your projects are unable to serve requests as your organization has used up its quota"; direct public object requests returned HTTP 402. Dashboard access and additional Storage downloads are therefore BLOCKED by the current organization quota.
 
-- Target: PR #9 branch `phase2/containerless-pages-migration-20261008`; PR #9 remains OPEN, UNMERGED, based on `main`.
-- Current code/test head: `8c8d6db78ce59a64909d8a43e794220944510d2f`.
-- Quality Check **#1111**, run ID `38347457234`, completed **SUCCESS** on this code/test head. Lint reported 0 errors and 2 existing React Hook warnings; production build and all 143 unit tests passed (143 passed / 0 failed). Migration filenames, startup exports, Pages routes manifest, no-container production-path guard, Pages route smoke, frontend secret scan, auth/settings sanity, appearance/security-monitoring sanity and final source sanity also passed. Run: https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/38347457234
-- Real outbound Edge TTS probe **#22**, run ID `38347457259`, completed **SUCCESS as a negative viability test**. dependency audit, lint, production build, unit tests, migration filenames, startup exports, Pages routes manifest, no-container production-path guard, Pages route smoke, frontend secret scan, auth/settings sanity, appearance/security-monitoring sanity and final source sanity. Run: https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/38347108998
-  Actual negative probe output:
-  `{"classification":"not_viable_current_workers_handshake","httpStatus":502,"ok":false,"code":"EDGE_TTS_HANDSHAKE_FAILED","upstreamStatus":403,"bytes":0,"voice":"ta-IN-PallaviNeural","runtime":"wrangler-dev-local-workers-runtime"}`
-  The Microsoft consumer endpoint rejected the handshake with HTTP 403, and no audio bytes were returned. Run: https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/38347457259
-- Quality Check/negative-probe evidence above verifies CI and the probe on the code head. It does not verify an actual Cloudflare Pages Preview, production route, or device speech voices.
+For this batch, Phase 5U's cover generator and verifier were narrowed from the previous 13-object bucket inventory to the four currently active cover originals:
+- `1790866658189-Epic-Fantasy-Warriors_-75M-Plays.png`
+- `1790951665948-Cinematic-King_-H7-Groups-Boss-Poster.png`
+- `1790951925575-Mythic-Cobra-Fortress-Heroes.png`
+- `1790952513979-Warrior-of-the-Golden-Battlefield.png`
 
-### TTS behavior implemented on the PR #9 branch
+The expected output is four manifest source paths and eight hashed WebP files (400px + 800px per cover). The remaining nine objects from the earlier inventory have not been fetched, altered, or deleted; this checkpoint does not claim they are absent from Storage. Originals remain local and must not be committed.
 
-- `POST /api/tts` requires a signed-in Supabase user, validates text, and defaults to `TTS_MAX_CHARS=2000` (hard code ceiling 10,000 characters).
-- Daily per-user quota defaults to `TTS_DAILY_LIMIT=30`. The counter uses conditional reads/writes in the existing `MEDIA_CACHE` R2 binding under `tts-usage/`, so quota tracking adds no PostgREST table or row reads/writes. Each TTS request still performs the necessary Supabase Auth user-validation call; the R2 approach avoids additional database egress for a quota table but does not mean zero Supabase requests. R2 operations are still metered.
-- Audio key: SHA-256 of the normalized text, chosen voice and format; object prefix `tts/`. HIT returns cached MP3; MISS tries each configured provider once, validates MP3, writes to R2 and responds. Cached/ranged audio advertises `audio/mpeg`, `Content-Length`, `Accept-Ranges`, 206 + `Content-Range`, and 416 for invalid ranges.
-- Provider secret names recognized by code: `SARVAM_API_KEY`, `GOOGLE_CLOUD_TTS_API_KEY`, and paired `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION`. Provider calls have no automatic retry loop; each configured provider is attempted at most once per request.
-- Existing saved voice choices are preserved. UI labels clarify Pallavi/Neerja as female and Valluvar/Prabhat as male preferences. Sarvam maps those preferences to its supported `priya`/`ratan` speakers; Google maps to the supported Standard-A/Standard-B voice for the selected language; Azure uses the selected neural voice name. These mappings are unit-tested, not live-audio-tested.
-- **Edge TTS is NOT VIABLE on the tested handshake and is disabled by a code-level viability gate** (`EDGE_TTS_WORKERS_VIABLE=false)). Setting `EDGE_TTS_ENABLED=true` cannot override this gate. `/health` reports the result honestly; no optional provider key is reported as configured unless that secret is present.
-- `/api/edge-tts` intentionally returns a structured `503 EDGE_TTS_NOT_MIGRATED` response; the frontend does not call it. The frontend makes one `/api/tts` request and, when it fails, falls back to device `speechSynthesis`, checks the installed voice list (including `voiceschanged`), chunks long text, and disables Read Aloud with a clear message when no Tamil voice becomes available.
-- Browser fallback behavior is unit/source-tested. Availability/quality on Android Chrome, iOS Safari, Windows and macOS is **NOT VERIFIED**; use the manual matrix below.
-- Microsoft Edge Read Aloud endpoint is an unofficial consumer endpoint, not a verified supported developer TTS API. The observed 403 and any future endpoint/terms/throttling changes are operational and Terms-of-Service risks. This is a risk note, not legal advice.
+The four local filenames were confirmed, optimized, built and validated on 2026-10-13. The eight generated WebP assets and both manifests were committed and pushed to the Phase 5U PR branch; evidence and exact byte measurements are recorded in Section 22 below. Remaining work is full GitHub Quality Check execution, Preview/browser checks, and status sync to the local worktree. Do not commit source originals or unrelated `package-lock.json` changes. No Supabase database/Storage writes, no source object deletions, no Episode Analytics changes, no PR merge, and no production promotion were performed.
 
-### Temporary R2 retention — required dashboard configuration, NOT applied/verified here
+## 22. Four-cover optimization committed and Preview deployed (2026-10-13)
 
-Use the existing R2 bucket already intended for `MEDIA_CACHE` (the existing media bucket, not a new bucket). Create **prefix-scoped** lifecycle rules only:
-- `tts/` → delete after **604800 seconds (7 days)**.
-- `tts-usage/` → delete after **172800 seconds (2 days)**, so daily counters don't accumulate.
-- Preserve existing `streaming-cache/` lifecycle policy (currently recorded separately as 172800 seconds / 2 days). Do not apply an empty-prefix/all-bucket expiration rule, because that could delete streaming cache objects outside this feature.
+### VERIFIED — local output supplied by owner
 
-These are recommended design settings, **NOT VERIFIED in the live R2 dashboard**. Exact user action:
-1. Cloudflare Dashboard → R2 → the existing media bucket bound as `MEDIA_CACHE` → Settings/Lifecycle rules.
-2. Add the two prefix-only delete rules above, without replacing/removing the existing `streaming-cache/` rule.
-3. Confirm the displayed rule list contains all existing and new rules; keep a screenshot for evidence.
-4. Cloudflare docs say lifecycle deletion is typically completed within 24 hours of the expiration time, not instantly: https://developers.cloudflare.com/r2/buckets/object-lifecycles/
-5. R2's current published monthly included Standard usage is 10 GB-month storage, 1 million Class A operations and 10 million Class B operations; egress is free, but storage/operations remain metered and the free tier is not unlimited or guaranteed forever. Re-check current plan/billing: https://developers.cloudflare.com/r2/pricing/
+Local isolated worktree: `E:\HILAL @ SIS PLN\PRODUCTS\HJ-GROUPS-WEB-PHASE5U`  
+Local branch: `phase5u-covers-quota-20261013`  
+Remote PR branch: `phase5u-cover-assets-20261012`  
+Asset commit pushed: `b94fffb7b3be93431645bbb91679d9946435a2a4`
 
-### Required environment variable and binding names
+The owner supplied PowerShell output proving:
+- The optimizer processed four local originals at 1254×1254, creating one 400w and one 800w WebP for each.
+- Total input bytes: **10,829,851**. Total eight WebP output bytes: **795,560**. Reduction: **10,034,291 bytes (~92.66%)**.
+- 400w thumbnail byte sizes: 48,388; 38,548; 44,172; 45,424 — all below the 80 KiB target.
+- 800w image byte sizes: 175,784; 130,272; 157,482; 155,490 — all below the 2 MiB target.
+- Manifest reports 24 lookup entries for 4 source objects. Both manifests were staged with the eight WebP files.
+- `npm run build`: PASS, Vite 8.2.2, built in 857 ms, 21 files in dist including 8 WebP. Vite emitted non-blocking warnings about a mixed static/dynamic import and a large JS chunk.
+- `npm run check:cover-assets`: PASS — 4 active source covers, matching manifests, 8 optimized assets, no originals tracked, Pages file/count limits satisfied.
+- `npm run check:cover-source-urls`: PASS — no hard-coded Supabase Storage object URLs in runtime code outside documented fallback rules.
+- `npm run lint`: exit 0; 0 errors, 2 warnings for existing `openPlayer` and `openStoryDetails` React hook dependencies in `src/App.jsx` (lines 4439, 4915). This checkpoint did not alter those unrelated functions.
+- `npm ci` completed under Node v24.19.0 but emitted EBADENGINE because `package.json` expects Node 22.x. Future CI verification should use Node 22.x. It also reported 2 high-severity audit findings; `npm audit fix` was not run.
+- `git diff --cached --check` and staged diff checks passed. Exactly 10 files were staged: 8 `public/covers/*.webp`, `public/cover-manifest.json`, and `src/lib/cover-manifest.json`. No original images or package-lock file were committed.
+- Commit `b94fffb7b3be93431645bbb91679d9946435a2a4` was pushed successfully to the existing PR head branch. Owner's post-push `git status --short --branch` showed a clean worktree.
 
-Set the names below separately in **Cloudflare Pages → hj-groups-web → Settings → Variables and Secrets → Preview** and **Production** as appropriate. Values are not included here. Preview and Production do not automatically share environment configuration.
+### VERIFIED — GitHub and Cloudflare control-plane evidence
 
-| Name | Type / required state | Purpose / safety |
-|---|---|---|
-| `MEDIA_CACHE` | R2 binding; required for /api/tts | Bind the existing media R2 bucket; no new bucket. Bind in both Preview and Production if each environment is meant to use TTS. |
-| `SUPABASE_URL` | non-secret variable; required | HJ Web Supabase project URL for server-side authenticated TTS. |
-| `SUPABASE_SERVICE_ROLE_KEY` | **secret**; required for current server-side auth helper | Must remain server-side only; never use a `VITE_` prefix, never print the value, and never expose it to the browser build. |
-| `CORS_ALLOWED_ORIGINS` | non-secret comma-separated origin list; set per environment | Include the exact Pages Preview origin(s) used for testing and the production origin. Don't guess a preview hostname; copy it from the deployed Preview. |
-| `TTS_MAX_CHARS` | optional integer; default 2000, code ceiling 10000 | Per-request text cap. |
-| `TTS_DAILY_LIMIT` | optional integer; default 30 | Per-user daily request cap; valid configured range 1–1000. |
-| `EDGE_TTS_ENABLED` | optional flag; keep `false` for now | Current negative viability gate disables Edge regardless of the env value. Do not use this flag to claim Edge is working. |
-| `SARVAM_API_KEY` | optional **secret** | Only enables Sarvam if the owner configures a key and accepts the usage/pricing conditions. |
-| `GOOGLE_CLOUD_TTS_API_KEY` | optional **secret** | Only enables Google Cloud TTS if a key is supplied and Google Cloud billing/quotas are accepted. |
-| `AZURE_SPEECH_KEY` | optional **secret** | Must be paired with `AZURE_SPEECH_REGION`. |
-| `AZURE_SPEECH_REGION` | optional non-secret variable | Region matching the Azure Speech resource; must be paired with the key. |
-| `WEB_PUSH_VAPID_PUBLIC_KEY` | optional public variable for push config/status | Public key only. It does **not** enable sending; delivery remains deferred. Do not create/change VAPID keys automatically. |
+PR #10: https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/pull/10 — **OPEN / DRAFT / UNMERGED**, still stacked on PR #9. Do not merge #10 before #9.
 
-Keep the existing frontend build variables as already configured:
-- `VITE_SUPABASE_URL` — public project URL.
-- `VITE_HJ_CLIENT_KEY` (or the existing supported public publishable/anon key alias) — public browser client key only, never a service-role key.
-- `VITE_STREAMING_SERVER_URL` — existing deployed streaming Worker URL.
+- GitHub PR head SHA: `b94fffb7b3be93431645bbb91679d9946435a2a4`.
+- GitHub commit checks for that SHA:
+  - Cloudflare Pages: **success**, https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/runs/115239735545
+  - Supabase Preview: **skipped**, https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/runs/115239513249
+  - No separate full Quality Check run was present on that SHA at the time of this check.
+- Cloudflare Pages Preview deployment for the exact asset commit:
+  - Deployment ID: `b2719257-6a84-4c98-b91a-2b2519a202d5`
+  - URL: https://b2719257.hj-groups-web.pages.dev
+  - Environment: preview; stage: success; branch: `phase5u-cover-assets-20261012`.
+- This is deployment control-plane evidence, not a substitute for live browser and HTTP header tests.
 
-Optional provider settings are **not required** for browser speech fallback. If none of the online providers has been deliberately configured, `/api/tts` returns a structured error and the frontend falls back to the device voice. Do not create or add a secret just to make the health flag appear green.
+### NOT VERIFIED / pending
 
-### Official provider cost / limit check (not a promise of free service)
+- Full GitHub Quality Check (test suite, lint/route smoke, secret scan, new asset gate on the remote PR head) remains **NOT VERIFIED**. Manually run Actions → Quality Check → Run workflow, select `phase5u-cover-assets-20261012`, and capture the result: https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions
+- Public HTTP HEAD/GET responses for all 8 WebP assets, immutable cache headers, content type/length, broken-image placeholder behavior, cold/warm home/story byte measurements, mobile/desktop browser verification, and authenticated R2 admin upload remain **NOT VERIFIED**.
+- The previously attempted nine extra public Storage downloads returned HTTP 402 because Supabase organization quota had been exhausted. They are outside the owner's stated four-active-story scope; no repeated retry, object mutation or object deletion was performed in this phase. The previous 13-object inventory does not prove that all 13 stories are active.
+- PR branch's Pages Preview is not Production. No Production promotion, database write, Storage write/deletion, R2 upload, Telegram session/media change, or Episode Analytics change occurred.
 
-- **Sarvam Bulbul v3:** current official docs advertise ₹100 signup credits, then ₹30 per 10,000 characters; Bulbul v3 Starter is limited to 30 requests/minute. Credits are limited; usage after exhaustion is billable. Sources: https://docs.sarvam.ai/api/getting-started/pricing and https://docs.sarvam.ai/api/getting-started/ratelimits
-- **Google Cloud Text-to-Speech:** official pricing lists a monthly free usage allowance for Standard voices (up to 4 million characters in the currently published pricing table) and bills usage after the allowance. A billing account must be enabled, and charges can apply beyond free usage. Verify current SKU, billing account, budget alerts and quota before enabling: https://cloud.google.com/text-to-speech/pricing
-- **Azure Speech:** official pricing currently lists the F0 neural TTS allowance as 0.5 million characters/month; the official quota page lists F0 standard-voice real-time TTS at 20 transactions per 60 seconds and max 10 minutes generated audio per request. This is a capped allowance, not unlimited use; review current regional resource pricing and budget before enabling: https://azure.microsoft.com/en-us/pricing/details/speech/ and https://learn.microsoft.com/en-us/azure/ai-services/speech-service/speech-services-quotas-and-limits
-- Cloudflare Workers/R2, Supabase plan/egress, provider billing, rate limits and GitHub Actions allowances are separate limit systems. Check each dashboard; no “free forever” or unlimited claim is made.
+### Local follow-up after the status-only commit
 
-### Optional later idea — not implemented
+If this status update advances the remote PR branch after the owner's asset commit, sync only the isolated worktree using:
+```powershell
+git fetch origin phase5u-cover-assets-20261012
+git merge --ff-only origin/phase5u-cover-assets-20261012
+```
+Do not run this from the original `main` worktree. Keep the four source originals local-only.
 
-A future, separately scoped manual `workflow_dispatch` in `HJ-GROUPS-OF-FILES` could pre-generate TTS only for fixed story text chosen by the owner. It must be an opt-in maintenance job, use explicit provider keys/usage caps, report cost/usage, and remain independent of HJ Web/streaming runtime. No workflow or HJ-GROUPS-OF-FILES source was changed for this idea; it is documentation only.
-
-### Web Push — explicitly deferred
-
-- Admin notification UI states delivery is not available yet and its send button is disabled; no fake sent count is displayed.
-- `POST /api/admin/notifications/send` retains explicit `503 WEB_PUSH_SEND_NOT_MIGRATED`.
-- Subscription/preferences route source and mocked tests are present, but live persistence is **NOT VERIFIED** while Supabase API access is quota-restricted.
-- No real notification, live subscription write, VAPID key creation/change, production DB change or preview/production setting change was made here.
-
-### Regression / acceptance matrix — Phase 2 TTS + Web Push decision patch
-
-| Test surface | Result | Evidence / remaining caveat |
-|---|---|---|
-| Quality Check | VERIFIED PASS | Run #1111 / `38347457234`; lint (0 errors, 2 existing React Hook warnings), production build, 143 unit tests passed / 0 failed, route smoke, source guard and secret scan passed on code/test head `8c8d6db78ce59a64909d8a43e794220944510d2f`. |
-| Real Edge WebSocket probe | VERIFIED NOT VIABLE on tested runtime path | Run #22 / `38347457259`: 502 `EDGE_TTS_HANDSHAKE_FAILED`, upstream 403, 0 audio bytes. CI passed because it correctly classified this expected negative outcome. |
-| Edge production provider | DISABLED | `EDGE_TTS_WORKERS_VIABLE=false`; explicit config cannot override the evidence-based gate. |
-| `/api/tts` auth/limits/provider errors | VERIFIED at unit/source level | Tests cover auth rejection, configurable char cap, one-attempt provider failure, R2 usage quota, cache hit/miss and Range. Live Pages Preview is NOT VERIFIED. |
-| TTS cache key normalization | VERIFIED at unit level | Same normalized text + voice + MP3 format reuses one `tts/<sha256>.mp3` key. |
-| Cached audio Range/206/416 headers | VERIFIED at unit level | Live browser/Preview range test is still needed. |
-| Browser `speechSynthesis` fallback | VERIFIED at source/unit level | Device voice availability and audible output are NOT VERIFIED on Android Chrome, iOS Safari, Windows or macOS. |
-| `/health` provider flags | VERIFIED at unit/source level | Reports cache binding and configured provider names only; a secret being present does not prove the provider can generate audio. Live Preview response NOT VERIFIED. |
-| Web Push admin send | VERIFIED deferred state at source/unit level | UI disabled; API explicit `503 WEB_PUSH_SEND_NOT_MIGRATED`; real delivery intentionally not attempted. |
-| Web Push subscription/preferences | NOT VERIFIED live | Tests are mocked; re-test after Supabase quota/access recovers. |
-| Episode Analytics | UNCHANGED BY THIS PATCH | No Episode Analytics files/routes/migrations were intentionally modified. |
-| R2 lifecycle & Pages env | NOT VERIFIED — user action | Add prefix-only lifecycle rules and inspect Preview/Production bindings as described above. |
-| Preview browser regression | NOT VERIFIED — user action | Requires a real Pages Preview deployment after Pages Git integration is reconnected; do not merge until owner approval. |
-
-### Manual Preview and browser checklist (owner action)
-
-After the Supabase quota restriction is lifted and Pages Preview deployment is available:
-1. Confirm Preview has `MEDIA_CACHE`, server-only `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL` and the correct Preview origin in `CORS_ALLOWED_ORIGINS`. Do not paste secret values into chat or screenshots.
-2. Signed out → trigger Read Aloud: expect the structured auth failure then native device fallback if a Tamil voice is installed; no repeated online retries. Signed in → test a short Tamil paragraph; with no optional provider configured, expect fallback, not a fake online-audio success.
-3. With an approved provider secret configured, test first TTS MISS, repeat identical text HIT, normalized whitespace reuse, Range request 206 and invalid range 416. Check `/health` flags without exposing secret values.
-4. Check the Admin Notification Center: the send button remains disabled and the UI clearly says delivery is not available yet. Verify subscribe/preferences only when Supabase accepts requests; never send a real notification for this acceptance test.
-5. Test Tamil fallback voices on Android Chrome, iOS Safari, Windows and macOS; note whether `getVoices()` is populated immediately or after `voiceschanged`, and confirm the button is disabled with a clear message where no Tamil voice exists.
-6. In DevTools Network, filter `/api/tts`; verify only one online request per Read Aloud invocation, structured failure codes, and no browser-visible secret values. Save sanitized request/response headers and console output as evidence.
-
-### Safety outcome
-
-- PR #9 stays open and unmerged until the owner tests and approves Preview. PR #12 remains a separate draft stacked on PR #9; do not merge it independently or merge any PR automatically.
-- `main`, production Pages settings, R2 lifecycle settings, Supabase data/schema, Voroa, Telegram session/media and Episode Analytics were not changed by this phase.
-- No real provider key was added; no provider is claimed to have completed live synthesis; no notification was sent.
-- Remaining gates are: apply/verify prefix lifecycle rules, configure bindings/variables in Preview and Production with owner approval, run Preview and device tests, and obtain owner approval before merge/cutover.
