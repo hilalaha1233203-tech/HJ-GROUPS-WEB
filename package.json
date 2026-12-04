@@ -11,7 +11,9 @@
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:report": "playwright show-report",
-    "test:pages": "node scripts/test-pages-routes.mjs"
+    "test:pages": "node scripts/test-pages-routes.mjs",
+    "check:cover-assets": "node scripts/verify-cover-assets.mjs",
+    "check:cover-source-urls": "node scripts/check-cover-source-urls.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.4",
@@ -19,7 +21,7 @@
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-pdf": "^10.5.0",
-    "ws": "8.21.3",
+    "ws": "8.23.1",
     "web-push": "^3.6.7"
   },
   "devDependencies": {
