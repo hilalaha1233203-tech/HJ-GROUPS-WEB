@@ -1,5 +1,36 @@
 # HJ GROUPS — Migration Status / Review Patch
 
+## 2026-12-04 production continuation update
+
+### Code and deployment state — verified
+- Phase 2 PR #9 merged to `main`; Phase 5U PR #10, Phase 5V PR #11, and Catalog/TTS PR #13 are all merged.
+- Final main commit at this checkpoint: `e21e06d15ab1bf4d1855bc296811c8e9ea73d59e`.
+- Cloudflare Pages Production deployment: `fbab8ff5`, status SUCCESS. Production environment now has `VITE_HJ_CLIENT_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CORS_ALLOWED_ORIGINS`, `EDGE_TTS_ENABLED=false`, plus `COVERS_BUCKET=hj-groups-covers` and `MEDIA_CACHE=hj-groups-media` R2 bindings.
+- HJ Telegram Streaming PR #9 merged into Worker main. Worker script `hj-telegram-streaming` deployed to 100% traffic. Existing secret bindings were preserved. Added/verified public vars `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `MEDIA_INDEX_SUPABASE_URL`, `HJ_WEB_BASE_URL`, `CORS_ALLOWED_ORIGINS`, and `STORAGE_CHAT_ID=-1004394820141`; `MEDIA_CACHE` remains bound to `hj-groups-media`.
+- R2 lifecycle rule corrected: TTS cache prefix is now exactly `tts/` (the previous prefix had a leading tab). Existing media, streaming-cache and tts-usage expiration policies were retained.
+
+### Supabase production changes — verified
+- HJ Web project: `yajkfglagnyvenddyvok`.
+- HJ Files project `tvnxwzrergujgvzvvlim` restored to `ACTIVE_HEALTHY` for independent maintenance/index reads; the website and Worker do not call HJ Files at runtime.
+- Applied migration `20261204031024_streaming_media_upload_idempotency`: nullable SHA-256 column, 64-hex validation constraint, and partial unique index for non-NULL upload group parts.
+- Applied migration `20261204031511_phase5v_dispatch_state_lockdown`: revoked `anon`, `authenticated`, and `public` grants on `web_push_dispatch_state`; RLS remains enabled.
+- Both migration versions appear in the live Supabase migration history. The SHA-256 column/index and server-only dispatch grants were queried after application.
+- HJ Files `public.telegram_media_index` contains 24 audio index rows. Telegram message ID 21 (the HJ Web Episode 1 source) has a matching audio index record, size approximately 10.8 MB, below the Bot API 20 MB download ceiling. The Worker legacy-index fallback is configured to query HJ Files Supabase with the existing Worker secret binding and exact storage chat ID.
+- HJ Web `public.streaming_media_sources` currently has 0 rows. No bulk migration of the approximately 950 episodes was performed. Of the 24 existing HJ Files audio index records, 3 exceed the Bot API 20 MB download ceiling and require individually reviewed derivative/chunk handling if they are to be streamed.
+
+### Remaining NOT VERIFIED / blockers
+- Episode 1 playback is NOT VERIFIED end-to-end. The Worker is deployed and the source index row/configuration exist, but a live Worker GET/HEAD/Range response and actual browser audio playback could not be executed from the connected control-plane tools in this session.
+- All 950 episodes are NOT VERIFIED. Only 24 existing HJ Files audio index rows are available; no bulk mapping is allowed. Unindexed episodes cannot be assumed playable.
+- Pages Production still does NOT have the server-only `SUPABASE_SERVICE_ROLE_KEY` secret. Its value is not readable through the connected tools, so it was not copied or fabricated. Any Pages Function requiring service-role access may remain unavailable until the secret is configured in Pages.
+- No official TTS provider key is configured. `EDGE_TTS_ENABLED=false` is intentional; production TTS remains unavailable until an official provider is configured.
+- The Supabase GitHub Preview check reports: `Remote migration versions not found in local migrations directory.` The live migration history contains older versions/names not represented one-to-one by the current repo migration filenames. This history drift is documented and was not papered over with empty migrations or by changing Episode Analytics migrations.
+- The first Playwright run after merge executed before the new Production environment variables were picked up. Its trace confirmed `VITE_HJ_CLIENT_KEY` was missing at that time, causing the blank app shell; the key and R2 bindings were then configured and a successful Production deployment was created. A fresh Playwright run against that updated deployment is required before the site health check can be marked PASS.
+- Leaked Password Protection remains a Supabase Auth warning; it was not enabled because it changes password acceptance behavior and needs a separate rollout decision.
+
+### Preservation checks
+- Voroa was not modified and remains the rollback website.
+- No Telegram session regeneration, original Telegram media deletion, original Supabase Storage object deletion, Episode Analytics changes, or approximately-950-row bulk mapping/migration was performed.
+
 Date: 2026-12-03
 Code verification checkpoint: `a291d482dea21d4b890019f15422fccd2faf4f9e`
 Status-document commit: this file's current commit
