@@ -148,8 +148,8 @@ function normalizeVideoStories(videoStoryRows, videoEpisodeRows) {
 }
 
 
-export async function fetchTelegramContent() {
-  const payload = await fetchPublicCatalog()
+export async function fetchTelegramContent(options = {}) {
+  const payload = await fetchPublicCatalog(options)
   return {
     stories: normalizeStories(payload.stories || [], payload.episodes || []),
     books: normalizeBooks(payload.books || []),
