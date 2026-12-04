@@ -66,7 +66,7 @@ export function resolveCoverImage(rawSource, sourcePath = '', sourceManifest = m
       return {
         src: entry.src,
         srcSet: String(entry.srcSet || relativeVariantSet(entry.src)),
-        fallbackSrc: String(entry.originalUrl || source),
+        fallbackSrc: '',
         width: Number(entry.width) || 400,
         height: Number(entry.height) || 600,
         mapped: true,
@@ -86,7 +86,7 @@ export function resolveCoverImage(rawSource, sourcePath = '', sourceManifest = m
   }
 
   return {
-    src: source || COVER_PLACEHOLDER,
+    src: COVER_PLACEHOLDER,
     srcSet: '',
     fallbackSrc: '',
     width: 400,

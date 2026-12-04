@@ -735,12 +735,14 @@ main {
 
 .story-details-cover img {
   width: 100%;
-
+  max-width: 100%;
+  max-height: 70vh;
+  height: auto;
   display: block;
-
-  aspect-ratio: 0.72;
-
-  object-fit: cover;
+  margin-inline: auto;
+  aspect-ratio: auto;
+  object-fit: contain;
+  object-position: center;
 }
 
 .story-details-info {
@@ -1288,11 +1290,12 @@ main {
 
 .player-cover-large {
   width: min(390px, 80vw);
-
-  aspect-ratio: 1;
-
-  object-fit: cover;
-
+  max-width: 100%;
+  max-height: 65vh;
+  height: auto;
+  aspect-ratio: auto;
+  object-fit: contain;
+  object-position: center;
   border-radius: 20px;
 }
 

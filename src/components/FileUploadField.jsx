@@ -8,7 +8,7 @@ function FileUploadField({
   bucket,
   folder,
   value,
-  onUploaded, // (url, path) => void
+  onUploaded, // (url, path, uploadMetadata) => void
   onUploadingChange, // (bool) => void
   accept,
 }) {
@@ -35,8 +35,8 @@ function FileUploadField({
     setFileName(file.name)
 
     try {
-      const { url, path } = await uploadFileToBucket(bucket, folder, file)
-      onUploaded(url, path)
+      const uploaded = await uploadFileToBucket(bucket, folder, file)
+      onUploaded(uploaded.url, uploaded.path, uploaded)
     } catch (err) {
       setError(err?.message || 'Upload failed. Please try again.')
     } finally {
@@ -48,6 +48,7 @@ function FileUploadField({
 
   return (
     <div className="file-upload-field">
+      <>
       <button
         type="button"
         className="file-upload-button"
@@ -77,6 +78,7 @@ function FileUploadField({
       )}
 
       {error && <div className="file-upload-status error">{error}</div>}
+      </>
 
       {!uploading && kind === 'image' && value && (
         <CoverImage src={value} alt="preview" className="file-upload-preview" width={120} height={160} sizes="120px" eager style={{ width: '120px', height: '160px', objectFit: 'cover', display: 'block', marginTop: '10px', borderRadius: '4px' }} />

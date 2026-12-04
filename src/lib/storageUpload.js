@@ -1,4 +1,6 @@
 import { supabase } from '../supabase'
+import { assertUploadDestinationAllowed } from './uploadPolicy.js'
+import { STREAMING_SERVER_URL } from './streamingUrl.js'
 
 export function getFileExtension(
   filename
@@ -103,12 +105,93 @@ export async function uploadCoverToR2(file) {
   }
 }
 
+const TELEGRAM_UPLOAD_PART_BYTES = 19 * 1024 * 1024
+const TELEGRAM_UPLOAD_MAX_PARTS = 20
+
+async function uploadTelegramMedia(file, mediaKind) {
+  if (!file || !['audio', 'video'].includes(mediaKind)) throw new Error('Choose a valid audio or video file.')
+  const maxBytes = TELEGRAM_UPLOAD_PART_BYTES * TELEGRAM_UPLOAD_MAX_PARTS
+  if (!file.size || file.size > maxBytes) throw new Error('Media exceeds the supported Telegram chunk-upload size.')
+  const allowed = mediaKind === 'audio'
+    ? new Set(['mp3', 'm4a', 'wav', 'aac', 'ogg', 'flac'])
+    : new Set(['mp4', 'webm', 'mov', 'm4v'])
+  const extension = getFileExtension(file.name)
+  if (!allowed.has(extension)) throw new Error('Unsupported ' + mediaKind + ' file type: ' + extension)
+
+  const { data, error } = await supabase.auth.getSession()
+  if (error) throw new Error('Could not verify the admin session for Telegram upload.')
+  const token = data?.session?.access_token
+  if (!token) throw new Error('Please sign in again before uploading media.')
+
+  const partCount = Math.ceil(file.size / TELEGRAM_UPLOAD_PART_BYTES)
+  const sourceGroup = crypto.randomUUID()
+  let originalMessageId = ''
+  let result = null
+
+  for (let partIndex = 0; partIndex < partCount; partIndex += 1) {
+    const start = partIndex * TELEGRAM_UPLOAD_PART_BYTES
+    const end = Math.min(file.size, start + TELEGRAM_UPLOAD_PART_BYTES)
+    const part = file.slice(start, end, file.type || 'application/octet-stream')
+    const form = new FormData()
+    form.append('file', part, file.name)
+    form.append('media_kind', mediaKind)
+    form.append('content_kind', mediaKind)
+    form.append('source_group', sourceGroup)
+    form.append('part_index', String(partIndex))
+    form.append('part_count', String(partCount))
+    form.append('assembled_file_size', String(file.size))
+    form.append('file_name', file.name)
+    form.append('mime_type', file.type || 'application/octet-stream')
+    if (originalMessageId) form.append('original_telegram_message_id', originalMessageId)
+
+    let payload = null
+    let response = null
+    let lastError = null
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        response = await fetch(STREAMING_SERVER_URL + '/admin/media/upload', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + token },
+          body: form,
+          cache: 'no-store',
+        })
+        payload = await response.json().catch(() => ({}))
+      } catch (error) {
+        lastError = error
+        if (attempt === 2) throw new Error('Upload part ' + (partIndex + 1) + '/' + partCount + ' failed: ' + String(error?.message || error), { cause: error })
+        continue
+      }
+      if (response.ok) break
+      lastError = new Error(payload?.detail || payload?.error || 'Telegram upload failed (HTTP ' + response.status + ').')
+      if (response.status < 500 || attempt === 2) {
+        throw new Error('Upload part ' + (partIndex + 1) + '/' + partCount + ' failed: ' + lastError.message)
+      }
+    }
+    if (!response?.ok || !payload?.telegramMessageId || !payload?.url) {
+      throw lastError || new Error('Telegram upload returned an invalid mapping response.')
+    }
+    originalMessageId = String(payload.telegramMessageId)
+    result = payload
+  }
+
+  return {
+    url: result.url,
+    originalUrl: result.url,
+    path: 'telegram:' + originalMessageId,
+    telegramMessageId: Number(originalMessageId),
+    sourceGroup,
+    partCount,
+  }
+}
+
 export async function uploadFileToBucket(
   bucket,
   folder,
   file
 ) {
   if (bucket === 'story-covers') return uploadCoverToR2(file);
+  if (bucket === 'audio' || bucket === 'video') return uploadTelegramMedia(file, bucket);
+  assertUploadDestinationAllowed(bucket);
 
   if (!file) {
     throw new Error(

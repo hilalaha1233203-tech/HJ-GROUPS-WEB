@@ -728,8 +728,18 @@ export default function AdminContentV2({mode, stories, books, videoStories, admi
       <input required placeholder={episodeMode?'Episode title':book?'Book title':type==='videos'?'Video story title':'Story title'} value={title} onChange={e=>setTitle(e.target.value)}/>
       {!episodeMode && <><textarea placeholder="Description (optional)" value={description} onChange={e=>setDescription(e.target.value)}/><label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{LANGUAGES.map(x=><option key={x}>{x}</option>)}</select></label><label>Genre / Category<select value={genre[0]||''} onChange={e=>setGenre([e.target.value])}>{(type==='audio'?GENRES:type==='books'?BOOK_GENRES:VIDEO_GENRES).map(x=><option key={x}>{x}</option>)}</select></label><label>Status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="ongoing">Ongoing</option><option value="completed">Completed</option><option value="draft">Draft</option></select></label></>}
       {book && <><input placeholder="Author (optional)" value={author} onChange={e=>setAuthor(e.target.value)}/><select value={bookType} onChange={e=>setBookType(e.target.value)}><option value="pdf">PDF</option><option value="epub">EPUB</option></select></>}
+      {episodeMode && <FileUploadField
+        label={type==='videos'?'Upload Video to Telegram':'Upload Audio to Telegram'}
+        kind={type==='videos'?'video':'audio'}
+        bucket={type==='videos'?'video':'audio'}
+        folder={String(parentId || '')}
+        value={src}
+        accept={type==='videos'?'video/*,.mp4,.webm,.mov,.m4v':'audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac'}
+        onUploaded={(url,...uploadArgs)=>{const meta=uploadArgs[1];setSrc(url);setTelegramUrl(String(meta?.telegramMessageId || ''))}}
+        onUploadingChange={setCoverUploading}
+      />}
       {!episodeMode && <FileUploadField label={cover?'✓ Cover uploaded — replace':'Choose Cover Image'} kind="image" bucket="story-covers" folder={book?'books':type==='videos'?'video-stories':'stories'} value={cover} accept="image/*" onUploaded={u=>setCover(u)} onUploadingChange={setCoverUploading}/>}
-      {(book || episodeMode) && <input placeholder={book?'File URL / Telegram document URL':'Audio/Video URL or Telegram message URL'} value={book?file:(telegramUrl||src)} onChange={e=>{const value=e.target.value;if(book)setFile(value);else{setTelegramUrl(value);setSrc(value)}}}/>}
+      {(book || episodeMode) && <input placeholder={book?'File URL / Telegram document URL':'Telegram message ID / URL (or upload a file above)'} value={book?file:(telegramUrl||src)} onChange={e=>{const value=e.target.value;if(book)setFile(value);else{setTelegramUrl(value);setSrc(value)}}}/>}
       <Access value={accessType} onChange={setAccessType}/>
       <button className="admin-submit" disabled={coverUploading}>{editing?'✓ Save':'＋ Create'}</button>
       {editing && <button type="button" className="admin-cancel" onClick={()=>{setEdit(null);setSelectedId('')}}>Cancel</button>}
