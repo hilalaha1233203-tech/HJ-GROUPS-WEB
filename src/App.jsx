@@ -1763,7 +1763,34 @@ export function App() {
       throw result.error
     }
 
-    return result.data
+    // Reflect the committed row immediately so Admin does not depend on a
+    // possibly cached public-catalog response to display a newly created story.
+    const createdStory = result.data
+    const createdStoryId = `tg-story-${createdStory.id}`
+    setTelegramStories((current) => [
+      ...current.filter((item) => item.id !== createdStoryId),
+      {
+        id: createdStoryId,
+        title: createdStory.title || story.title,
+        genre: createdStory.genre || story.genre || 'Fantasy',
+        language: createdStory.language || story.language || 'Tamil',
+        cover: createdStory.cover_url || story.cover || '',
+        coverPath: createdStory.cover_path || story.coverPath || '',
+        description: createdStory.description || story.description || '',
+        accessType: createdStory.access_type || story.accessType || 'free',
+        status: normalizeContentStatus(createdStory.status || story.status),
+        episodes: [],
+      },
+    ])
+
+    // Use a unique URL so Cloudflare's 5-minute catalog cache cannot return
+    // a snapshot from before this insert. A refresh failure must not undo the
+    // successful insert or remove the optimistic Admin-list entry.
+    await refreshTelegramContent({ fresh: true }).catch((error) => {
+      console.warn('New story saved; public catalog refresh deferred:', error)
+    })
+
+    return createdStory
   }
 
   const updateStory = async (storyId, updates) => {
@@ -2302,8 +2329,8 @@ export function App() {
     return null
   }
 
-  const refreshTelegramContent = async () => {
-    const data = await fetchTelegramContent()
+  const refreshTelegramContent = async (options = {}) => {
+    const data = await fetchTelegramContent(options)
     setTelegramStories(data.stories)
     setTelegramBooks(data.books)
     setTelegramVideoStories(data.videoStories)
