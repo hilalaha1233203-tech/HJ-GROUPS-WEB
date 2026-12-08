@@ -188,8 +188,8 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
         }
       } else {
         const state = category === 'audio'
-          ? await getFreshEpisodeImportState(parent.id, messageIds)
-          : await getFreshVideoEpisodeImportState(parent.id, messageIds)
+          ? await getFreshEpisodeImportState(parent.id, messageIds, source)
+          : await getFreshVideoEpisodeImportState(parent.id, messageIds, source)
 
         let nextEpisode = Number(state.maxNumber) || 0
         const existingMessageIds = new Set(state.existingMessageIds)
