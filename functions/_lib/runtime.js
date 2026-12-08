@@ -285,13 +285,13 @@ export async function getContentRecord(contentType, contentId) {
   let select;
   if (contentType === 'audio') {
     table = 'episodes';
-    select = 'id,episode_number,number,story_id,access_type,available,type,title,telegram_message_id,telegram_source_peer_id,telegram_source_access_hash';
+    select = 'id,episode_number,number,story_id,access_type,available,type,title,telegram_message_id,telegram_source_peer_id';
   } else if (contentType === 'video') {
     table = 'video_episodes';
-    select = 'id,number,video_story_id,access_type,available,type,title,telegram_message_id,telegram_source_peer_id,telegram_source_access_hash';
+    select = 'id,number,video_story_id,access_type,available,type,title,telegram_message_id,telegram_source_peer_id';
   } else {
     table = 'books';
-    select = 'id,access_type,available,title,telegram_message_id,telegram_source_peer_id,telegram_source_access_hash';
+    select = 'id,access_type,available,title,telegram_message_id,telegram_source_peer_id';
   }
 
   const rows = await supabaseJson('/rest/v1/' + table, {
