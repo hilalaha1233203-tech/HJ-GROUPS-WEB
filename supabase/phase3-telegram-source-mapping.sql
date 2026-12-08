@@ -23,6 +23,13 @@ create index if not exists video_episodes_telegram_source_lookup_idx
   on public.video_episodes (telegram_source_peer_id, telegram_message_id)
   where telegram_source_peer_id is not null and telegram_message_id is not null;
 
+create index if not exists books_telegram_source_lookup_idx
+  on public.books (telegram_source_peer_id, telegram_message_id)
+  where telegram_source_peer_id is not null and telegram_message_id is not null;
+
+create index if not exists books_volumes_source_mapping_idx
+  on public.books using gin (volumes jsonb_path_ops);
+
 -- Old message-only unique indexes incorrectly prevent the same Telegram message
 -- number from existing in two different source channels. Keep episode-number
 -- uniqueness; replace only message identity with channel-peer + message ID.
