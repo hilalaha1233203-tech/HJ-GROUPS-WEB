@@ -1832,7 +1832,7 @@ export function App() {
 
     if (supabaseId !== null) {
       const messageId = episode.telegram_message_id ? Number(episode.telegram_message_id) : null
-      const sourceChannel = String(episode.telegram_source_channel || '').trim()
+      const sourcePeerId = String(episode.telegram_source_peer_id || '').trim()
       const telegramImportKey = Number.isFinite(messageId)
         ? `${supabaseId}:${String(episode.telegram_source_peer_id || '').trim()}:${messageId}`
         : null
@@ -1878,14 +1878,14 @@ export function App() {
           .select('id,story_id,telegram_message_id')
           .eq('story_id', supabaseId)
           .eq('telegram_message_id', messageId)
-        if (sourceChannel) duplicateQuery = duplicateQuery.eq('telegram_source_channel', sourceChannel)
+        if (sourcePeerId) duplicateQuery = duplicateQuery.eq('telegram_source_peer_id', sourcePeerId)
         const duplicateByMessage = await duplicateQuery.limit(1).maybeSingle()
 
         if (duplicateByMessage.error) {
           const message = String(duplicateByMessage.error.message || '')
           const schemaMismatch =
             /column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205/i.test(message)
-          if (!schemaMismatch || sourceChannel) throw duplicateByMessage.error
+          if (!schemaMismatch || sourcePeerId) throw duplicateByMessage.error
         } else if (duplicateByMessage.data?.id) {
           return { status: 'duplicate', id: duplicateByMessage.data.id }
         }
@@ -2582,7 +2582,7 @@ export function App() {
     if (supabaseId !== null) {
       const messageId = episode.telegram_message_id ? Number(episode.telegram_message_id) : null
       const streamUrl = Number.isFinite(messageId)
-        ? `${STREAMING_SERVER_URL}/video/message/${encodeURIComponent(messageId)}${episode.telegram_source_channel ? `?source=${encodeURIComponent(episode.telegram_source_channel)}` : ''}`
+        ? `${STREAMING_SERVER_URL}/video/message/${encodeURIComponent(messageId)}${episode.telegram_source_peer_id ? `?source_peer_id=${encodeURIComponent(episode.telegram_source_peer_id)}` : ''}`
         : (episode.src || null)
 
       const row = {
@@ -2594,6 +2594,7 @@ export function App() {
         file_path: episode.filePath || '',
         telegram_message_id: Number.isFinite(messageId) ? messageId : null,
         telegram_source_channel: Number.isFinite(messageId) ? String(episode.telegram_source_channel || '') : null,
+        telegram_source_peer_id: Number.isFinite(messageId) ? String(episode.telegram_source_peer_id || '') : null,
         access_type: serializeAccessType(episode.accessType),
         available: episode.available !== false,
       }
