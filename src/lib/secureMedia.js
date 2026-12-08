@@ -111,7 +111,7 @@ export async function resolveMediaSource(item) {
   }
 
   if (!isProtected(item)) {
-    return `${STREAMING_SERVER_URL}/${type}/message/${encodeURIComponent(messageId)}`
+    return `${STREAMING_SERVER_URL}/${type}/message/${encodeURIComponent(messageId)}${sourceQuery}`
   }
 
   const { data: { session } = {} } = await supabase.auth.getSession()
