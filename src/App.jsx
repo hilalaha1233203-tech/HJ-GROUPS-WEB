@@ -1833,7 +1833,7 @@ export function App() {
     if (supabaseId !== null) {
       const messageId = episode.telegram_message_id ? Number(episode.telegram_message_id) : null
       const telegramImportKey = Number.isFinite(messageId)
-        ? `${supabaseId}:${messageId}`
+        ? `${supabaseId}:${String(episode.telegram_source_channel || '').trim().toLowerCase()}:${messageId}`
         : null
       const streamUrl = Number.isFinite(messageId)
         ? `${STREAMING_SERVER_URL}/audio/message/${encodeURIComponent(messageId)}${episode.telegram_source_channel ? `?source=${encodeURIComponent(episode.telegram_source_channel)}` : ''}`
