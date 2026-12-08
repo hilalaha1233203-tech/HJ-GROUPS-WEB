@@ -1,23 +1,46 @@
--- Phase 3: preserve the Telegram channel that owns each imported message.
--- Apply during the approved pre-production database migration window.
--- Existing rows remain NULL and keep their current playback behaviour.
+-- Phase 3: immutable Telegram origin identity.
+-- source_peer_id is the canonical Telegram channel peer (for example -100...).
+-- source_channel is retained only as the human-entered/display reference.
+-- This migration is intentionally NOT applied automatically to Production.
 
 alter table if exists public.episodes
-  add column if not exists telegram_source_channel text;
+  add column if not exists telegram_source_channel text,
+  add column if not exists telegram_source_peer_id text;
 
 alter table if exists public.video_episodes
-  add column if not exists telegram_source_channel text;
+  add column if not exists telegram_source_channel text,
+  add column if not exists telegram_source_peer_id text;
 
 create index if not exists episodes_telegram_source_lookup_idx
-  on public.episodes (telegram_source_channel, telegram_message_id)
-  where telegram_source_channel is not null and telegram_message_id is not null;
+  on public.episodes (telegram_source_peer_id, telegram_message_id)
+  where telegram_source_peer_id is not null and telegram_message_id is not null;
 
 create index if not exists video_episodes_telegram_source_lookup_idx
-  on public.video_episodes (telegram_source_channel, telegram_message_id)
-  where telegram_source_channel is not null and telegram_message_id is not null;
+  on public.video_episodes (telegram_source_peer_id, telegram_message_id)
+  where telegram_source_peer_id is not null and telegram_message_id is not null;
+
+-- Old message-only unique indexes incorrectly prevent the same Telegram message
+-- number from existing in two different source channels. Keep episode-number
+-- uniqueness; replace only message identity with channel-peer + message ID.
+drop index if exists public.episodes_story_telegram_message_unique;
+drop index if exists public.video_episodes_story_telegram_message_unique;
+
+create unique index if not exists episodes_story_source_peer_message_unique
+  on public.episodes (story_id, telegram_source_peer_id, telegram_message_id)
+  where telegram_source_peer_id is not null and telegram_message_id is not null;
+
+create unique index if not exists video_episodes_story_source_peer_message_unique
+  on public.video_episodes (video_story_id, telegram_source_peer_id, telegram_message_id)
+  where telegram_source_peer_id is not null and telegram_message_id is not null;
 
 comment on column public.episodes.telegram_source_channel is
-  'Immutable Telegram channel reference captured at import time; never overwritten when the active scan channel changes.';
+  'Original channel link/username captured at import time for admin reference; never rewritten by changing the active scan channel.';
+
+comment on column public.episodes.telegram_source_peer_id is
+  'Canonical immutable Telegram channel peer ID captured during scan; playback identity is peer ID + message ID.';
 
 comment on column public.video_episodes.telegram_source_channel is
-  'Immutable Telegram channel reference captured at import time; never overwritten when the active scan channel changes.';
+  'Original channel link/username captured at import time for admin reference; never rewritten by changing the active scan channel.';
+
+comment on column public.video_episodes.telegram_source_peer_id is
+  'Canonical immutable Telegram channel peer ID captured during scan; playback identity is peer ID + message ID.';
