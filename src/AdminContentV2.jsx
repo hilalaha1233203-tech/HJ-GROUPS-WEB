@@ -198,7 +198,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                 {
                   number: nextVolume,
                   title,
-                  file: STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId) + '?source_peer_id=' + encodeURIComponent(sourcePeerId) + '&source_access_hash=' + encodeURIComponent(sourceAccessHash),
+                  file: STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId) + '?source_peer_id=' + encodeURIComponent(sourcePeerId),
                   filePath: 'tg-document:' + messageId,
                   telegramMessageId: messageId,
                   telegramSourceChannel: source,
