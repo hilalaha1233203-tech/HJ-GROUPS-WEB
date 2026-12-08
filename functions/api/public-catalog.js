@@ -140,6 +140,7 @@ export async function onRequestGet(context) {
       ok: true,
       stories: Array.isArray(stories) ? stories : [],
       episodes: Array.isArray(episodes) ? episodes : [],
+      // Telegram access hashes are account-session scoped; keep them out of public and R2-cached catalog payloads.
       books: Array.isArray(books) ? books.map((book) => ({
         ...book,
         volumes: (Array.isArray(book.volumes) ? book.volumes : []).map((volume) => {
