@@ -1993,6 +1993,10 @@ export function App() {
         const schemaMismatch =
           /column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205|relation .* does not exist/i.test(message)
 
+        if (schemaMismatch && episode.telegram_source_channel) {
+          throw new Error('Telegram source mapping column is not installed. Apply the Phase 3 Telegram source mapping migration before importing channel episodes.')
+        }
+
         if (!schemaMismatch) {
           console.error('Supabase episode insert error:', {
             code: result.error.code,
@@ -2598,6 +2602,10 @@ export function App() {
         const message = String(result.error.message || '')
         const isSchemaMismatch =
           /column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205|relation .* does not exist/i.test(message)
+
+        if (isSchemaMismatch && episode.telegram_source_channel) {
+          throw new Error('Telegram source mapping column is not installed. Apply the Phase 3 Telegram source mapping migration before importing channel episodes.')
+        }
 
         if (!isSchemaMismatch || !Number.isFinite(messageId)) {
           console.error('Supabase video episode insert error:', {
