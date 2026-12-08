@@ -291,7 +291,7 @@ export async function getContentRecord(contentType, contentId) {
     select = 'id,number,video_story_id,access_type,available,type,title,telegram_message_id,telegram_source_peer_id';
   } else {
     table = 'books';
-    select = 'id,access_type,available,title,telegram_message_id';
+    select = 'id,access_type,available,title,telegram_message_id,telegram_source_peer_id';
   }
 
   const rows = await supabaseJson('/rest/v1/' + table, {
