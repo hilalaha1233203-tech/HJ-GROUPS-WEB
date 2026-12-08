@@ -167,7 +167,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                 {
                   number: nextVolume,
                   title,
-                  file: STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId),
+                  file: STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId) + '?source=' + encodeURIComponent(source),
                   filePath: 'tg-document:' + messageId,
                   telegramMessageId: messageId,
                   telegramSourceChannel: source,
@@ -180,6 +180,8 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
               title,
               file: STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId),
               filePath: 'tg-document:' + messageId,
+              telegramMessageId: messageId,
+              telegramSourceChannel: source,
               type: /\.epub$/i.test(String(message.fileName || '')) ? 'epub' : 'pdf',
             })
             existing.add(messageId)
