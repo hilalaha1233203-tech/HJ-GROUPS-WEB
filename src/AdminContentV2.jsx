@@ -251,6 +251,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                   src: '',
                   telegram_message_id: messageId,
                   telegram_source_channel: source,
+                  telegram_source_peer_id: sourcePeerId,
                   available: true,
                   accessType: ['free'],
                 })
