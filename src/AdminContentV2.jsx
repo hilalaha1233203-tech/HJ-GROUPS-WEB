@@ -4,7 +4,7 @@ import FileUploadField from './components/FileUploadField'
 import { resolveAccessType } from './lib/accessControl'
 import { normalizeContentStatus } from './lib/contentStatus.js'
 import { normalizeGenreSelection, serializeGenreSelection } from './lib/genreSelection.js'
-import { fetchTelegramMessages, STREAMING_SERVER_URL } from './lib/streamingUrl'
+import { fetchTelegramChannelMessages, STREAMING_SERVER_URL } from './lib/streamingUrl'
 import { supabase } from './supabase'
 
 const GENRES = ['Fantasy','Action','Adventure','Romance','Mystery','Thriller','Sci-Fi','Horror','Comedy','Drama','Historical','Mythology','Crime','Supernatural','System','Isekai','Cultivation']
@@ -60,9 +60,19 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
       const { data: { session } = {} } = await supabase.auth.getSession()
       if (!session?.access_token) throw new Error('Admin session is unavailable.')
 
-      const params = new URLSearchParams({ type: sourceType, limit: '100' })
+      const { data: settingsRow, error: settingsError } = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('id', 'hj_admin_settings')
+        .maybeSingle()
+      if (settingsError) throw settingsError
+      const savedSource = String(settingsRow?.value?.telegram?.sourceChannel || '').trim()
+      if (!savedSource) throw new Error('Set and save the Active Scan Channel in Admin → Management & Settings first.')
+      setSource(savedSource)
+
+      const params = new URLSearchParams({ type: sourceType, limit: '100', source: savedSource })
       if (append && nextOffsetId) params.set('offset_id', String(nextOffsetId))
-      const res = await fetchTelegramMessages(params.toString(), {
+      const res = await fetchTelegramChannelMessages(params.toString(), {
         headers: { Authorization: 'Bearer ' + session.access_token },
         cache: 'no-store',
       })
@@ -258,7 +268,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
       ? <label>Target Story<select value={parentId} onChange={e => setParentId(e.target.value)}><option value="">Select Story</option>{parents.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
       : <label>Target Book<select value={parentId} onChange={e => setParentId(e.target.value)}><option value="">Select Book</option>{parents.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>}
 
-    <input placeholder="Telegram source/channel (server configured)" value={source} onChange={e => setSource(e.target.value)} />
+    <div className="admin-v2-hint">Active Telegram channel: <strong>{source || 'Loaded from Management & Settings when you scan'}</strong></div>
 
     <div className="admin-v2-import-toolbar">
       <button type="button" className="admin-submit" onClick={() => scan()} disabled={loading || importing}>{loading ? '🔄 Scanning…' : '🔄 Scan Telegram'}</button>
