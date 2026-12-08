@@ -1837,7 +1837,7 @@ export function App() {
         ? `${supabaseId}:${String(episode.telegram_source_peer_id || '').trim()}:${messageId}`
         : null
       const streamUrl = Number.isFinite(messageId)
-        ? `${STREAMING_SERVER_URL}/audio/message/${encodeURIComponent(messageId)}${episode.telegram_source_peer_id ? `?source_peer_id=${encodeURIComponent(episode.telegram_source_peer_id)}&source_access_hash=${encodeURIComponent(episode.telegram_source_access_hash || '')}` : ''}`
+        ? `${STREAMING_SERVER_URL}/audio/message/${encodeURIComponent(messageId)}${episode.telegram_source_peer_id ? `?source_peer_id=${encodeURIComponent(episode.telegram_source_peer_id)}` : ''}`
         : (episode.src || null)
 
       const accessType = episode.accessType || 'free'
