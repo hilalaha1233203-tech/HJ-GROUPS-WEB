@@ -124,6 +124,17 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
     const missingPeer = ordered.find((message) => !/^-100\d+$/.test(String(message.sourcePeerId || '')))
     if (missingPeer) return toast('Telegram scan did not return a stable channel ID. Refresh the scan before importing; no episodes were added.', 'error')
 
+    const { data: activeSettings, error: activeSettingsError } = await supabase
+      .from('app_settings')
+      .select('value')
+      .eq('id', 'hj_admin_settings')
+      .maybeSingle()
+    if (activeSettingsError) throw activeSettingsError
+    const currentActiveSource = String(activeSettings?.value?.telegram?.sourceChannel || '').trim()
+    if (!currentActiveSource || currentActiveSource !== source) {
+      return toast('The saved Active Scan Channel changed after this scan. Scan the currently saved channel before importing.', 'error')
+    }
+
     const messageIds = ordered.map((m) => Number(m.messageId))
     const sourcePeerId = String(ordered[0].sourcePeerId)
     if (ordered.some((message) => String(message.sourcePeerId) !== sourcePeerId)) return toast('Selected items contain more than one Telegram channel. Scan one channel at a time.', 'error')
