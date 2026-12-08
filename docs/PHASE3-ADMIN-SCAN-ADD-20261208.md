@@ -93,3 +93,6 @@ Phase 3 can proceed with contract design, mocked adapter, UI wiring, and automat
 - Real MTProto login/session, live channel scan, selected import, and playback are not yet verified.
 - Confirm Channel 1 import, change Management Settings to Channel 2, import another episode, then play both channels' episodes and verify identical message IDs cannot collide.
 - Apply the migration before deploying the updated public catalog/player code; it is not applied to Production.
+
+- Each imported media item also stores Telegram's account-scoped channel access hash. Audio/video use the private `telegram_source_access_hash` columns; Books store `telegramSourceAccessHash` inside the volume JSON. The public catalog removes these values; the browser receives only the canonical peer ID.
+- Worker playback looks up the matching peer + message row, reads the access hash server-side, and resolves an explicit `Api.InputPeerChannel`. Changing the active channel cannot rewrite this mapping.
