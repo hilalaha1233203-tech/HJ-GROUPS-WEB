@@ -1,7 +1,7 @@
 # Phase 3 — Admin Scan + Add
 
 Date: 2026-12-08  
-Status: **UI + SOURCE-MAPPING IMPLEMENTED ON REVIEW BRANCH; LIVE TELEGRAM SCAN / SOURCE-AWARE PLAYBACK NOT VERIFIED.**
+Status: **ADMIN CHANNEL SETTINGS + IMMUTABLE PEER MAPPING + PLAYER RESOLUTION IMPLEMENTED; LIVE TELEGRAM VERIFICATION PENDING.**
 
 ## User workflow requirement
 
@@ -76,3 +76,20 @@ Phase 3 can proceed with contract design, mocked adapter, UI wiring, and automat
 - The Worker returns `MTPROTO_SOURCE_MAPPING_NOT_READY` for channel-pinned playback rather than risking a wrong-source match. Actual Channel 1 playback after switching settings to Channel 2 is therefore **NOT VERIFIED / NOT YET IMPLEMENTED**.
 - Apply the SQL migration only in the approved pre-production window, then test source persistence and same-message-ID collisions across two channels.
 - No live channel scan, real import, or source-aware playback is claimed by this branch.
+
+## Current Phase 3 implementation
+
+- Admin Management & Settings persists the active scan channel reference in `app_settings.hj_admin_settings.value.telegram.sourceChannel`.
+- Scan uses that saved source. A changed source blocks pagination/import of stale scan results.
+- Worker scan responses provide canonical `sourcePeerId`; selected imports require a valid `-100...` peer ID.
+- Audio/video episode rows store both the human-readable original channel reference and immutable `telegram_source_peer_id`. Import identity and duplicate checks use story + peer ID + message ID.
+- Book volumes store `telegramSourceChannel`, `telegramSourcePeerId`, and `telegramMessageId` in their existing `volumes` JSON array.
+- Public catalog and player resolvers preserve source peer IDs. Protected tickets also carry the peer ID.
+- Added a non-applied SQL migration to add peer/channel columns, lookup indexes, drop message-only unique indexes, and create channel + message composite uniqueness. Apply only after review in pre-production.
+- Existing legacy episodes with no source peer mapping retain the previous indexed playback route; their original channel cannot be inferred safely and requires an explicit backfill plan.
+
+## Runtime verification still required
+
+- Real MTProto login/session, live channel scan, selected import, and playback are not yet verified.
+- Confirm Channel 1 import, change Management Settings to Channel 2, import another episode, then play both channels' episodes and verify identical message IDs cannot collide.
+- Apply the migration before deploying the updated public catalog/player code; it is not applied to Production.
