@@ -26,8 +26,9 @@ function normalizeStories(storyRows, episodeRows) {
     const messageId = ep.telegram_message_id
     const mediaType = ep.type === 'video' ? 'video' : 'audio'
     const importKey = String(ep.telegram_import_key || '').trim()
+    const sourcePeerId = String(ep.telegram_source_peer_id || '').trim()
     const canonicalImportKey = messageId
-      ? String(ep.story_id) + ':' + String(messageId)
+      ? (sourcePeerId ? String(ep.story_id) + ':' + sourcePeerId + ':' + String(messageId) : String(ep.story_id) + ':' + String(messageId))
       : ''
     const isTelegramDuplicate = Boolean(
       messageId &&
@@ -36,7 +37,6 @@ function normalizeStories(storyRows, episodeRows) {
       importKey !== canonicalImportKey
     )
 
-    const sourcePeerId = String(ep.telegram_source_peer_id || '').trim()
     const sourceQuery = sourcePeerId ? `?source_peer_id=${encodeURIComponent(sourcePeerId)}` : ''
     const streamUrl = messageId && STREAMING_SERVER_URL
       ? `${STREAMING_SERVER_URL}/${mediaType}/message/${encodeURIComponent(messageId)}${sourceQuery}`
@@ -97,7 +97,7 @@ function normalizeBooks(bookRows) {
     cover: book.cover_url || fileUrlFromId(book.cover_file_id, 'image'),
     coverPath: book.cover_path || '',
     file: book.file_url || (book.telegram_message_id && STREAMING_SERVER_URL
-      ? `${STREAMING_SERVER_URL}/document/message/${encodeURIComponent(book.telegram_message_id)}`
+      ? `${STREAMING_SERVER_URL}/document/message/${encodeURIComponent(book.telegram_message_id)}${book.telegram_source_peer_id ? '?source_peer_id=' + encodeURIComponent(book.telegram_source_peer_id) : ''}`
       : (String(book.file_id || '').startsWith('tg-document:')
         ? `${STREAMING_SERVER_URL}/document/message/${encodeURIComponent(String(book.file_id).slice('tg-document:'.length))}`
         : fileUrlFromId(book.file_id, 'document'))),
