@@ -5,7 +5,8 @@
 
 alter table if exists public.episodes
   add column if not exists telegram_source_channel text,
-  add column if not exists telegram_source_peer_id text;
+  add column if not exists telegram_source_peer_id text,
+  add column if not exists telegram_source_access_hash text;
 
 alter table if exists public.video_episodes
   add column if not exists telegram_source_channel text,
@@ -50,14 +51,23 @@ comment on column public.episodes.telegram_source_channel is
 comment on column public.episodes.telegram_source_peer_id is
   'Canonical immutable Telegram channel peer ID captured during scan; playback identity is peer ID + message ID.';
 
+comment on column public.episodes.telegram_source_access_hash is
+  'Account-session-scoped Telegram channel access hash required to resolve the peer after Worker isolate restarts.';
+
 comment on column public.video_episodes.telegram_source_channel is
   'Original channel link/username captured at import time for admin reference; never rewritten by changing the active scan channel.';
 
 comment on column public.video_episodes.telegram_source_peer_id is
   'Canonical immutable Telegram channel peer ID captured during scan; playback identity is peer ID + message ID.';
 
+comment on column public.video_episodes.telegram_source_access_hash is
+  'Account-session-scoped Telegram channel access hash required to resolve the peer after Worker isolate restarts.';
+
 comment on column public.books.telegram_source_channel is
   'Original Telegram channel reference for a book main file; individual volumes retain their own immutable source metadata in the volumes JSON array.';
 
 comment on column public.books.telegram_source_peer_id is
   'Canonical Telegram channel peer ID for a book main file; individual volumes retain their own immutable source metadata in the volumes JSON array.';
+
+comment on column public.books.telegram_source_access_hash is
+  'Account-session-scoped Telegram access hash for a book main file; individual volumes retain their own source access hash in the volumes JSON array.';
