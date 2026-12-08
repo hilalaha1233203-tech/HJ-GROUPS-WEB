@@ -30,11 +30,11 @@ const getContentId = (item, contentType) => {
   return null
 }
 
-const getSourcePeerId = (item) => String(item?.telegram_source_peer_id || '').trim()
+const getSourcePeerId = (item) => String(item?.telegram_source_peer_id || item?.telegramSourcePeerId || '').trim()
 
 const sourceQueryFor = (item) => {
   const peerId = getSourcePeerId(item)
-  if (item?.telegram_source_channel && !peerId) {
+  if ((item?.telegram_source_channel || item?.telegramSourceChannel) && !peerId) {
     throw new Error('This Telegram episode has a channel mapping but no canonical channel ID. Re-scan and re-import it before playback.')
   }
   return peerId ? '?source_peer_id=' + encodeURIComponent(peerId) : ''
@@ -158,7 +158,7 @@ export async function resolveBookSource(book, { previewOnly = false } = {}) {
 
   await assertServerAccess(book, 'book', contentId, false)
 
-  if (!isProtectedBook) return STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId)
+  if (!isProtectedBook) return STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId) + sourceQuery
 
   const { data: { session } = {} } = await supabase.auth.getSession()
   if (!session?.access_token) throw new Error('Please sign in to access premium books.')
