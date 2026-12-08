@@ -76,14 +76,19 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
         headers: { Authorization: 'Bearer ' + session.access_token },
         cache: 'no-store',
       })
-      if (!res.ok) throw new Error('Telegram scan failed (' + res.status + ').')
+      const data = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(data?.detail || data?.error || ('Telegram scan failed (' + res.status + ').'))
 
-      const data = await res.json()
       const scanned = Array.isArray(data)
         ? data.filter((m) => category !== 'books' || /\.(pdf|epub)$/i.test(String(m.fileName || '')))
         : []
 
-      setMessages((current) => append ? [...current, ...scanned] : scanned)
+      setMessages((current) => {
+        if (!append) return scanned
+        const byId = new Map(current.map((message) => [String(message.messageId), message]))
+        for (const message of scanned) byId.set(String(message.messageId), message)
+        return [...byId.values()]
+      })
       setSelected((current) => append ? current : [])
       const next = Number(res.headers.get('X-HJ-Telegram-Next-Offset') || 0) || null
       const more = String(res.headers.get('X-HJ-Telegram-Has-More') || '').toLowerCase() === 'true'
