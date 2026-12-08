@@ -10,6 +10,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8')
 test('Phase 3 migration stores stable channel peer IDs and removes message-only uniqueness', () => {
   const sql = read('supabase/phase3-telegram-source-mapping.sql')
   assert.match(sql, /add column if not exists telegram_source_peer_id text/i)
+  assert.match(sql, /add column if not exists telegram_source_access_hash text/i)
   assert.match(sql, /drop index if exists public\.episodes_story_telegram_message_unique/i)
   assert.match(sql, /drop index if exists public\.video_episodes_story_telegram_message_unique/i)
   assert.match(sql, /episodes_story_source_peer_message_unique/i)
@@ -34,7 +35,7 @@ test('Catalog and player preserve source peer identity for audio, video and book
   assert.match(normalizer, /telegram_source_peer_id/)
   assert.match(normalizer, /telegramSourcePeerId/)
   assert.match(secureMedia, /source_peer_id=/)
-  assert.match(secureMedia, /canonical channel ID/)
+  assert.match(secureMedia, /immutable channel peer\/access mapping/)
 })
 
 test('Audio/video persistence uses channel-scoped import identity', () => {
