@@ -178,7 +178,10 @@ test('public catalog projects immutable Telegram source peer IDs for audio and v
   globalThis.fetch = async (url) => {
     const parsed = new URL(String(url))
     requests.push(parsed)
-    return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })
+    const body = parsed.pathname.endsWith('/books')
+      ? JSON.stringify([{ id: 1, volumes: [{ telegramMessageId: 1, telegramSourcePeerId: '-100123456', telegramSourceAccessHash: 'private-hash-value' }] }])
+      : '[]'
+    return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } })
   }
   try {
     const ctx = context('catalog-peer-mapping.test', {
@@ -187,8 +190,13 @@ test('public catalog projects immutable Telegram source peer IDs for audio and v
     })
     const response = await onRequestGet(ctx)
     assert.equal(response.status, 200)
+    const payload = await response.json()
+    assert.equal(JSON.stringify(payload).includes('private-hash-value'), false)
     const audio = requests.find((request) => request.pathname.endsWith('/episodes'))
     const video = requests.find((request) => request.pathname.endsWith('/video_episodes'))
+    const books = requests.find((request) => request.pathname.endsWith('/books'))
+    assert.ok(books)
+    assert.equal(books.searchParams.get('select').split(',').includes('telegram_source_access_hash'), false)
     assert.ok(audio)
     assert.ok(video)
     assert.equal(audio.searchParams.get('select').split(',').includes('telegram_source_peer_id'), true)
