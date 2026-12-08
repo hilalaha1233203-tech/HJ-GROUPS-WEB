@@ -57,7 +57,7 @@ const chunk = (items, size) => {
   return out
 }
 
-export async function getFreshEpisodeImportState(storyId, messageIds = [], sourceChannel = '') {
+export async function getFreshEpisodeImportState(storyId, messageIds = [], sourcePeerId = '') {
   const supabaseId = getNumericId(storyId, 'tg-story-')
   if (!supabaseId) {
     return { maxNumber: 0, existingMessageIds: new Set() }
@@ -98,9 +98,9 @@ export async function getFreshEpisodeImportState(storyId, messageIds = [], sourc
   for (const batch of chunk(ids, 100)) {
     let query = supabase
       .from('episodes')
-      .select('telegram_message_id,telegram_source_channel')
+      .select('telegram_message_id,telegram_source_peer_id')
       .eq('story_id', supabaseId)
-    if (sourceChannel) query = query.eq('telegram_source_channel', sourceChannel)
+    if (sourcePeerId) query = query.eq('telegram_source_peer_id', sourcePeerId)
     const result = await query.in('telegram_message_id', batch)
 
     if (result.error) throw result.error
@@ -113,7 +113,7 @@ export async function getFreshEpisodeImportState(storyId, messageIds = [], sourc
   return { maxNumber, existingMessageIds }
 }
 
-export async function getFreshVideoEpisodeImportState(videoStoryId, messageIds = [], sourceChannel = '') {
+export async function getFreshVideoEpisodeImportState(videoStoryId, messageIds = [], sourcePeerId = '') {
   const supabaseId = getNumericId(videoStoryId, 'tg-video-')
   if (!supabaseId) {
     return { maxNumber: 0, existingMessageIds: new Set() }
@@ -139,9 +139,9 @@ export async function getFreshVideoEpisodeImportState(videoStoryId, messageIds =
   for (const batch of chunk(ids, 100)) {
     const query = await supabase
       .from('video_episodes')
-      .select('telegram_message_id,telegram_source_channel')
+      .select('telegram_message_id,telegram_source_peer_id')
       .eq('video_story_id', supabaseId)
-      .eq('telegram_source_channel', sourceChannel || '')
+      .eq('telegram_source_peer_id', sourcePeerId || '')
       .in('telegram_message_id', batch)
 
     if (query.error) throw query.error
