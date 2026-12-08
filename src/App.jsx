@@ -2598,7 +2598,7 @@ export function App() {
         file_path: episode.filePath || '',
         telegram_message_id: Number.isFinite(messageId) ? messageId : null,
         telegram_source_channel: Number.isFinite(messageId) ? String(episode.telegram_source_channel || '') : null,
-        telegram_source_peer_id: Number.isFinite(messageId) ? String(episode.telegram_source_peer_id || '') : null,
+        telegram_source_peer_id: Number.isFinite(messageId) && episode.telegram_source_peer_id ? String(episode.telegram_source_peer_id) : null,
         access_type: serializeAccessType(episode.accessType),
         available: episode.available !== false,
       }
