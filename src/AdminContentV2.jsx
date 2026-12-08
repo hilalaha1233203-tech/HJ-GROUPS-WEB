@@ -68,6 +68,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
       if (settingsError) throw settingsError
       const savedSource = String(settingsRow?.value?.telegram?.sourceChannel || '').trim()
       if (!savedSource) throw new Error('Set and save the Active Scan Channel in Admin → Management & Settings first.')
+      if (append && source && savedSource !== source) throw new Error('The Active Scan Channel changed after this scan. Start a fresh scan to avoid mixing episodes from two channels.')
       setSource(savedSource)
 
       const params = new URLSearchParams({ type: sourceType, limit: '100', source: savedSource })
