@@ -11,6 +11,10 @@ alter table if exists public.video_episodes
   add column if not exists telegram_source_channel text,
   add column if not exists telegram_source_peer_id text;
 
+alter table if exists public.books
+  add column if not exists telegram_source_channel text,
+  add column if not exists telegram_source_peer_id text;
+
 create index if not exists episodes_telegram_source_lookup_idx
   on public.episodes (telegram_source_peer_id, telegram_message_id)
   where telegram_source_peer_id is not null and telegram_message_id is not null;
@@ -44,3 +48,9 @@ comment on column public.video_episodes.telegram_source_channel is
 
 comment on column public.video_episodes.telegram_source_peer_id is
   'Canonical immutable Telegram channel peer ID captured during scan; playback identity is peer ID + message ID.';
+
+comment on column public.books.telegram_source_channel is
+  'Original Telegram channel reference for a book main file; individual volumes retain their own immutable source metadata in the volumes JSON array.';
+
+comment on column public.books.telegram_source_peer_id is
+  'Canonical Telegram channel peer ID for a book main file; individual volumes retain their own immutable source metadata in the volumes JSON array.';
