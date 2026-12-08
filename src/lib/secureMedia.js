@@ -41,7 +41,7 @@ const sourceQueryFor = (item) => {
 }
 
 const getMessageId = (item) => {
-  const value = Number(item?.telegram_message_id)
+  const value = Number(item?.telegram_message_id ?? item?.telegramMessageId)
   return Number.isInteger(value) && value > 0 ? value : null
 }
 
