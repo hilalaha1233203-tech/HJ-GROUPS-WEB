@@ -84,6 +84,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
       const scanned = rawMessages.map((message) => ({
         ...message,
         sourcePeerId: String(message.sourcePeerId || data?.sourcePeerId || '').trim(),
+        sourceAccessHash: String(message.sourceAccessHash || data?.sourceAccessHash || '').trim(),
       })).filter((m) => category !== 'books' || /\.(pdf|epub)$/i.test(String(m.fileName || '')))
 
       setMessages((current) => {
@@ -121,7 +122,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
 
     if (!ordered.length) return toast('Selected Telegram items are no longer available in the scan.', 'error')
 
-    const missingPeer = ordered.find((message) => !/^-100\d+$/.test(String(message.sourcePeerId || '')))
+    const missingPeer = ordered.find((message) => !/^-100\d+$/.test(String(message.sourcePeerId || '')) || !/^-?\d+$/.test(String(message.sourceAccessHash || '')) || String(message.sourceAccessHash) === '0')
     if (missingPeer) return toast('Telegram scan did not return a stable channel ID. Refresh the scan before importing; no episodes were added.', 'error')
 
     let currentActiveSource
@@ -142,7 +143,8 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
 
     const messageIds = ordered.map((m) => Number(m.messageId))
     const sourcePeerId = String(ordered[0].sourcePeerId)
-    if (ordered.some((message) => String(message.sourcePeerId) !== sourcePeerId)) return toast('Selected items contain more than one Telegram channel. Scan one channel at a time.', 'error')
+    const sourceAccessHash = String(ordered[0].sourceAccessHash)
+    if (ordered.some((message) => String(message.sourcePeerId) !== sourcePeerId || String(message.sourceAccessHash) !== sourceAccessHash)) return toast('Selected items contain more than one Telegram channel identity. Scan one channel at a time.', 'error')
     setImporting(true)
     setProgress({ processed: 0, total: ordered.length, imported: 0, failed: 0, duplicates: 0 })
 
@@ -196,11 +198,12 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                 {
                   number: nextVolume,
                   title,
-                  file: STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId) + '?source_peer_id=' + encodeURIComponent(sourcePeerId),
+                  file: STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId) + '?source_peer_id=' + encodeURIComponent(sourcePeerId) + '&source_access_hash=' + encodeURIComponent(sourceAccessHash),
                   filePath: 'tg-document:' + messageId,
                   telegramMessageId: messageId,
                   telegramSourceChannel: source,
                   telegramSourcePeerId: sourcePeerId,
+              telegramSourceAccessHash: sourceAccessHash,
                   type: /\.epub$/i.test(String(message.fileName || '')) ? 'epub' : 'pdf',
                 },
               ],
@@ -258,6 +261,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                   telegram_message_id: messageId,
                   telegram_source_channel: source,
                   telegram_source_peer_id: sourcePeerId,
+                  telegram_source_access_hash: sourceAccessHash,
                   available: true,
                   accessType: ['free'],
                 })
@@ -269,6 +273,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                   telegram_message_id: messageId,
                   telegram_source_channel: source,
                   telegram_source_peer_id: sourcePeerId,
+                  telegram_source_access_hash: sourceAccessHash,
                   available: true,
                   accessType: ['free'],
                 })
