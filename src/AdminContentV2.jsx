@@ -124,13 +124,18 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
     const missingPeer = ordered.find((message) => !/^-100\d+$/.test(String(message.sourcePeerId || '')))
     if (missingPeer) return toast('Telegram scan did not return a stable channel ID. Refresh the scan before importing; no episodes were added.', 'error')
 
-    const { data: activeSettings, error: activeSettingsError } = await supabase
-      .from('app_settings')
-      .select('value')
-      .eq('id', 'hj_admin_settings')
-      .maybeSingle()
-    if (activeSettingsError) throw activeSettingsError
-    const currentActiveSource = String(activeSettings?.value?.telegram?.sourceChannel || '').trim()
+    let currentActiveSource = ''
+    try {
+      const { data: activeSettings, error: activeSettingsError } = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('id', 'hj_admin_settings')
+        .maybeSingle()
+      if (activeSettingsError) throw activeSettingsError
+      currentActiveSource = String(activeSettings?.value?.telegram?.sourceChannel || '').trim()
+    } catch (error) {
+      return toast(error?.message || 'Unable to verify the saved Active Scan Channel.', 'error')
+    }
     if (!currentActiveSource || currentActiveSource !== source) {
       return toast('The saved Active Scan Channel changed after this scan. Scan the currently saved channel before importing.', 'error')
     }
