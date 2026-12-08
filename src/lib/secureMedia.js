@@ -31,16 +31,14 @@ const getContentId = (item, contentType) => {
 }
 
 const getSourcePeerId = (item) => String(item?.telegram_source_peer_id || item?.telegramSourcePeerId || '').trim()
-const getSourceAccessHash = (item) => String(item?.telegram_source_access_hash || item?.telegramSourceAccessHash || '').trim()
 
 const sourceQueryFor = (item) => {
   const peerId = getSourcePeerId(item)
-  const accessHash = getSourceAccessHash(item)
   const hasSourceMapping = Boolean(item?.telegram_source_channel || item?.telegramSourceChannel || peerId)
-  if (hasSourceMapping && (!peerId || !/^-100\\d+$/.test(peerId) || !/^-?\\d+$/.test(accessHash) || accessHash === '0')) {
+  if (hasSourceMapping && (!peerId || !/^-100\\d+$/.test(peerId))) {
     throw new Error('This Telegram episode is missing its immutable channel peer/access mapping. Re-scan and re-import it before playback.')
   }
-  return peerId ? '?source_peer_id=' + encodeURIComponent(peerId) + '&source_access_hash=' + encodeURIComponent(accessHash) : ''
+  return peerId ? '?source_peer_id=' + encodeURIComponent(peerId) : ''
 }
 
 const getMessageId = (item) => {
