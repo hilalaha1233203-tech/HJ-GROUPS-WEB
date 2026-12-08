@@ -13,7 +13,7 @@ const TABLES = {
   books: [
     "id","title","author","description","type","category","language","cover_url",
     "cover_file_id","cover_path","file_url","file_id","file_path","telegram_message_id",
-    "volumes","access_type","status"
+    "volumes","telegram_source_channel","telegram_source_peer_id","access_type","status"
   ],
   video_stories: [
     "id","title","category","language","cover_url","cover_file_id","cover_path",
