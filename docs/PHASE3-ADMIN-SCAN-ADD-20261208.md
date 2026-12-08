@@ -1,0 +1,61 @@
+# Phase 3 — Admin Scan + Add
+
+Date: 2026-12-08  
+Status: **AUDIT STARTED — IMPLEMENTATION / LIVE TELEGRAM SCAN NOT VERIFIED.**
+
+## User workflow requirement
+
+Preserve the simple admin workflow:
+
+`Telegram single channel → Scan → Episodes list → Select → Add → Website playback`
+
+This phase must not require a Telegram bot for channel discovery, must not bulk-migrate the existing ~950 episodes, and must not alter production. Phase 3 is developed on review branches only. Telegram session creation and real account authorization remain deferred to final pre-production.
+
+## Current HJ Web audit findings (main)
+
+- Admin Create / Manage V2 already exposes a Telegram import panel for Audio, Books and Videos.
+- The panel already supports page size 100, older-page cursor headers, selection, Select All, oldest-first import order, progress counters, and duplicate checks.
+- The panel's `source` state is rendered as an input labelled `Telegram source/channel (server configured)`, but the value is not sent in the scan request. The request currently sends only `type`, `limit`, and optional `offset_id`.
+- The panel uses the authenticated Supabase access token for the scan request.
+- Import writes use the existing HJ Web callbacks and current database numbering/idempotency helpers. Preserve these rather than replacing the content model.
+- Existing tests cover pagination, oldest-first selection, duplicate/idempotency, and safe import behavior.
+
+## Cross-repository Worker audit findings (main)
+
+- The production Cloudflare Streaming Worker route `GET /telegram/messages` is admin-authenticated.
+- Its current implementation reads the `telegram_media_index` table through the configured media-index Supabase connection; it does not scan a live Telegram channel.
+- It accepts `type`, `limit`, and `offset_id`, and returns the established `X-HJ-Telegram-Next-Offset` / `X-HJ-Telegram-Has-More` pagination headers.
+- The production Worker reports `directTelegram: false` and `botApiStreaming: true`; do not silently change its existing media playback source or R2 path during this phase.
+- Phase 2 MTProto proof is a separate, unmerged draft PR. Its build and outbound TCP checks pass, but deployed MTProto handshake, authorized channel scan, media download and Free-plan CPU behavior remain unverified.
+
+## Phase 3 implementation gates
+
+1. Define and test a strict channel-source input contract (public username/link or supported private channel reference); do not silently ignore user input.
+2. Add a separate admin-authenticated scan adapter/route for metadata-only Telegram channel scanning. Keep the existing indexed-media scan route compatible until the MTProto route is proven.
+3. Paginate safely with bounded page size and stable Telegram message cursor; deduplicate by Telegram message ID across pages.
+4. Return only metadata needed by the UI: message ID, file name, MIME, size, duration, dimensions, date, caption/audio title/performer.
+5. Preserve Audio / Video / PDF / EPUB filtering, oldest-first episode numbering, duplicate detection, import idempotency, progress, and the existing HJ Web database callbacks.
+6. Add tests for invalid source, unauthorized admin, inaccessible channel, empty history, mixed media, pagination, duplicate pages, retries and failed imports.
+7. Use mocked Telegram adapter tests while Phase 2 live handshake/session is deferred. Mark live channel scan NOT VERIFIED until final pre-production.
+8. Run full HJ Web Quality Check and Worker regression tests on their review branches.
+
+## Hard safety constraints
+
+- No Production Pages or Worker deployment, merge, secrets or binding changes.
+- No Supabase Production SQL writes or migrations in Phase 3 without separate approval.
+- No bulk scan/import of all ~950 catalog episodes; only explicitly selected items are imported.
+- No deletion or modification of original Telegram media or original Supabase Storage objects.
+- Do not modify Episode Analytics.
+- Keep HJ-GROUPS-OF-FILES independent; neither website nor Streaming Worker may call it at runtime.
+- Preserve Premium/VIP/Ads entitlements, tickets, Range/HEAD/CORS, R2 cache and cleanup behavior.
+- No Docker, Containers, paid runtime, VPS, or always-on Node service.
+- Do not claim unlimited media size or Free-plan compatibility without runtime evidence.
+
+## Branches
+
+- HJ Web: `phase3-admin-scan-add-20261208` from `main`.
+- Streaming Worker: `phase3-admin-scan-add-20261208` from Phase 2 proof branch `phase2-mtproto-worker-proof-20261205` (stacked dependency; do not merge independently ahead of Phase 2).
+
+## Current decision
+
+Phase 3 can proceed with contract design, mocked adapter, UI wiring, and automated tests. Real Telegram channel scan remains a deferred pre-production gate until Phase 2 MTProto runtime handshake and authorized-session tests pass. No Production change is authorized by this phase document.
