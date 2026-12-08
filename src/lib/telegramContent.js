@@ -27,6 +27,7 @@ function normalizeStories(storyRows, episodeRows) {
     const mediaType = ep.type === 'video' ? 'video' : 'audio'
     const importKey = String(ep.telegram_import_key || '').trim()
     const sourcePeerId = String(ep.telegram_source_peer_id || '').trim()
+    const sourceAccessHash = String(ep.telegram_source_access_hash || '').trim()
     const canonicalImportKey = messageId
       ? (sourcePeerId ? String(ep.story_id) + ':' + sourcePeerId + ':' + String(messageId) : String(ep.story_id) + ':' + String(messageId))
       : ''
@@ -37,7 +38,7 @@ function normalizeStories(storyRows, episodeRows) {
       importKey !== canonicalImportKey
     )
 
-    const sourceQuery = sourcePeerId ? `?source_peer_id=${encodeURIComponent(sourcePeerId)}` : ''
+    const sourceQuery = sourcePeerId ? `?source_peer_id=${encodeURIComponent(sourcePeerId)}&source_access_hash=${encodeURIComponent(sourceAccessHash)}` : ''
     const streamUrl = messageId && STREAMING_SERVER_URL
       ? `${STREAMING_SERVER_URL}/${mediaType}/message/${encodeURIComponent(messageId)}${sourceQuery}`
       : ''
@@ -60,6 +61,7 @@ function normalizeStories(storyRows, episodeRows) {
       telegram_message_id: messageId || null,
       telegram_source_channel: ep.telegram_source_channel || null,
       telegram_source_peer_id: sourcePeerId || null,
+      telegram_source_access_hash: sourceAccessHash || null,
       isTelegramDuplicate,
       src: mediaType === 'audio' ? src : (ep.file_url || src),
       filePath: ep.file_path || '',
@@ -97,7 +99,7 @@ function normalizeBooks(bookRows) {
     cover: book.cover_url || fileUrlFromId(book.cover_file_id, 'image'),
     coverPath: book.cover_path || '',
     file: book.file_url || (book.telegram_message_id && STREAMING_SERVER_URL
-      ? `${STREAMING_SERVER_URL}/document/message/${encodeURIComponent(book.telegram_message_id)}${book.telegram_source_peer_id ? '?source_peer_id=' + encodeURIComponent(book.telegram_source_peer_id) : ''}`
+      ? `${STREAMING_SERVER_URL}/document/message/${encodeURIComponent(book.telegram_message_id)}${book.telegram_source_peer_id ? '?source_peer_id=' + encodeURIComponent(book.telegram_source_peer_id) + '&source_access_hash=' + encodeURIComponent(book.telegram_source_access_hash || '') : ''}`
       : (String(book.file_id || '').startsWith('tg-document:')
         ? `${STREAMING_SERVER_URL}/document/message/${encodeURIComponent(String(book.file_id).slice('tg-document:'.length))}`
         : fileUrlFromId(book.file_id, 'document'))),
@@ -108,6 +110,7 @@ function normalizeBooks(bookRows) {
     volumes: (Array.isArray(book.volumes) ? book.volumes : []).map((volume) => ({
       ...volume,
       telegramSourcePeerId: volume.telegramSourcePeerId || null,
+      telegramSourceAccessHash: volume.telegramSourceAccessHash || null,
       telegramSourceChannel: volume.telegramSourceChannel || null,
     })),
     accessType: book.access_type,
@@ -123,7 +126,8 @@ function normalizeVideoStories(videoStoryRows, videoEpisodeRows) {
     const messageId = ep.telegram_message_id
 
     const sourcePeerId = String(ep.telegram_source_peer_id || '').trim()
-    const sourceQuery = sourcePeerId ? `?source_peer_id=${encodeURIComponent(sourcePeerId)}` : ''
+    const sourceAccessHash = String(ep.telegram_source_access_hash || '').trim()
+    const sourceQuery = sourcePeerId ? `?source_peer_id=${encodeURIComponent(sourcePeerId)}&source_access_hash=${encodeURIComponent(sourceAccessHash)}` : ''
     const src = messageId && STREAMING_SERVER_URL
       ? `${STREAMING_SERVER_URL}/video/message/${encodeURIComponent(messageId)}${sourceQuery}`
       : (String(ep.file_id || '').startsWith('tg-video:')
@@ -138,6 +142,7 @@ function normalizeVideoStories(videoStoryRows, videoEpisodeRows) {
       telegram_message_id: messageId || null,
       telegram_source_channel: ep.telegram_source_channel || null,
       telegram_source_peer_id: sourcePeerId || null,
+      telegram_source_access_hash: sourceAccessHash || null,
       src: ep.file_url || src,
       filePath: ep.file_path || '',
       language: ep.language || 'Tamil',
