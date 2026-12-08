@@ -108,6 +108,7 @@ function normalizeBooks(bookRows) {
     volumes: (Array.isArray(book.volumes) ? book.volumes : []).map((volume) => ({
       ...volume,
       telegramSourcePeerId: volume.telegramSourcePeerId || null,
+      telegramSourceChannel: volume.telegramSourceChannel || null,
     })),
     accessType: book.access_type,
     status: normalizeContentStatus(book.status),
