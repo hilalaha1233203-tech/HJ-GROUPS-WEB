@@ -1,4 +1,4 @@
-const PUBLIC_CATALOG_R2_KEY = 'streaming-cache/public-catalog-v1.json';
+const PUBLIC_CATALOG_R2_KEY = 'streaming-cache/public-catalog-v2.json';
 
 const TABLES = {
   stories: [
@@ -7,7 +7,7 @@ const TABLES = {
   ],
   episodes: [
     "id","story_id","episode_number","number","title","type","telegram_message_id",
-    "telegram_import_key","file_url","audio_url","file_path","language","available",
+    "telegram_import_key","telegram_source_channel","telegram_source_peer_id","file_url","audio_url","file_path","language","available",
     "access_type","created_at"
   ],
   books: [
@@ -21,7 +21,7 @@ const TABLES = {
   ],
   video_episodes: [
     "id","video_story_id","number","title","type","file_id","file_url","file_path",
-    "telegram_message_id","access_type","available","language"
+    "telegram_message_id","telegram_source_channel","telegram_source_peer_id","access_type","available","language"
   ],
 };
 
