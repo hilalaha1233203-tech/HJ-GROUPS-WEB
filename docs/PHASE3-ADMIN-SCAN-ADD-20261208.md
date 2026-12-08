@@ -1,7 +1,7 @@
 # Phase 3 — Admin Scan + Add
 
 Date: 2026-12-08  
-Status: **AUDIT STARTED — IMPLEMENTATION / LIVE TELEGRAM SCAN NOT VERIFIED.**
+Status: **UI + SOURCE-MAPPING IMPLEMENTED ON REVIEW BRANCH; LIVE TELEGRAM SCAN / SOURCE-AWARE PLAYBACK NOT VERIFIED.**
 
 ## User workflow requirement
 
@@ -59,3 +59,20 @@ This phase must not require a Telegram bot for channel discovery, must not bulk-
 ## Current decision
 
 Phase 3 can proceed with contract design, mocked adapter, UI wiring, and automated tests. Real Telegram channel scan remains a deferred pre-production gate until Phase 2 MTProto runtime handshake and authorized-session tests pass. No Production change is authorized by this phase document.
+
+## Implemented on the Phase 3 review branch
+
+- Admin Management & Settings now persists one `telegram.sourceChannel` value in the existing `hj_admin_settings` JSON setting.
+- The Telegram import panel reads that saved channel; it no longer asks for a separate per-scan source. A channel change affects future scans only.
+- Audio and video imports attach `telegram_source_channel` beside `telegram_message_id`; the import idempotency key now includes story + channel + message ID.
+- Book volume JSON retains `telegramSourceChannel` and `telegramMessageId`.
+- Added `supabase/phase3-telegram-source-mapping.sql` for the two nullable source-channel columns and lookup indexes. It is not applied to Production.
+- The Admin calls a separate `/telegram/scan` endpoint; the existing indexed `/telegram/messages` route is not repurposed.
+- Scan pages are deduplicated by message ID. A channel-mapped playback request is not allowed to fall through to the old message-ID-only media index, preventing accidental playback of a different channel's same-numbered message.
+
+## Remaining hard gates
+
+- The isolated Worker route validates/admin-gates the channel source but intentionally returns `MTPROTO_CHANNEL_SCAN_NOT_READY` until Phase 2 has a real authorized MTProto session and working channel-history adapter.
+- The Worker returns `MTPROTO_SOURCE_MAPPING_NOT_READY` for channel-pinned playback rather than risking a wrong-source match. Actual Channel 1 playback after switching settings to Channel 2 is therefore **NOT VERIFIED / NOT YET IMPLEMENTED**.
+- Apply the SQL migration only in the approved pre-production window, then test source persistence and same-message-ID collisions across two channels.
+- No live channel scan, real import, or source-aware playback is claimed by this branch.
