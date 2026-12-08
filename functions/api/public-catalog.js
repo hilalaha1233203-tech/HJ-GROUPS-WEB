@@ -143,7 +143,9 @@ export async function onRequestGet(context) {
       books: Array.isArray(books) ? books.map((book) => ({
         ...book,
         volumes: (Array.isArray(book.volumes) ? book.volumes : []).map((volume) => {
-          const { telegramSourceAccessHash, telegram_source_access_hash, ...publicVolume } = volume || {};
+          const publicVolume = { ...(volume || {}) };
+          delete publicVolume.telegramSourceAccessHash;
+          delete publicVolume.telegram_source_access_hash;
           return publicVolume;
         }),
       })) : [],
