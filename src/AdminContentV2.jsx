@@ -124,7 +124,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
     const missingPeer = ordered.find((message) => !/^-100\d+$/.test(String(message.sourcePeerId || '')))
     if (missingPeer) return toast('Telegram scan did not return a stable channel ID. Refresh the scan before importing; no episodes were added.', 'error')
 
-    let currentActiveSource = ''
+    let currentActiveSource
     try {
       const { data: activeSettings, error: activeSettingsError } = await supabase
         .from('app_settings')
