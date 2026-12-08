@@ -10,11 +10,13 @@ alter table if exists public.episodes
 
 alter table if exists public.video_episodes
   add column if not exists telegram_source_channel text,
-  add column if not exists telegram_source_peer_id text;
+  add column if not exists telegram_source_peer_id text,
+  add column if not exists telegram_source_access_hash text;
 
 alter table if exists public.books
   add column if not exists telegram_source_channel text,
-  add column if not exists telegram_source_peer_id text;
+  add column if not exists telegram_source_peer_id text,
+  add column if not exists telegram_source_access_hash text;
 
 create index if not exists episodes_telegram_source_lookup_idx
   on public.episodes (telegram_source_peer_id, telegram_message_id)
