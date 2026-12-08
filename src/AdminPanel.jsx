@@ -1003,7 +1003,7 @@ function AdminPanel({
     }
 
     const sourceChannel = String(adminSettings.telegram?.sourceChannel || '').trim()
-    const validChannel = !sourceChannel || /^@?[a-zA-Z][a-zA-Z0-9_]{3,}$/.test(sourceChannel) || /^https?:\\/\\/(?:www\\.)?t\\.me\\/(?:\\+?[A-Za-z0-9_-]+|c\\/[0-9]+(?:\\/[0-9]+)?)$/i.test(sourceChannel)
+    const validChannel = !sourceChannel || /^@?[a-zA-Z][a-zA-Z0-9_]{3,}$/.test(sourceChannel) || /^https?:\/\/(?:www\.)?t\.me\/(?:\+?[A-Za-z0-9_-]+|c\/[0-9]+(?:\/[0-9]+)?)$/i.test(sourceChannel)
     if (!validChannel || sourceChannel.length > 255) {
       showToast('Enter a valid Telegram channel username or t.me channel link.', 'error')
       return
