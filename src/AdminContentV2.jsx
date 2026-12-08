@@ -123,7 +123,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
     if (!ordered.length) return toast('Selected Telegram items are no longer available in the scan.', 'error')
 
     const missingPeer = ordered.find((message) => !/^-100\d+$/.test(String(message.sourcePeerId || '')) || !/^-?\d+$/.test(String(message.sourceAccessHash || '')) || String(message.sourceAccessHash) === '0')
-    if (missingPeer) return toast('Telegram scan did not return a stable channel ID. Refresh the scan before importing; no episodes were added.', 'error')
+    if (missingPeer) return toast('Telegram scan did not return a stable channel peer ID and access hash. Refresh the scan before importing; no episodes were added.', 'error')
 
     let currentActiveSource
     try {
@@ -211,7 +211,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
             volumes.push({
               number: nextVolume,
               title,
-              file: STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId) + '?source_peer_id=' + encodeURIComponent(sourcePeerId),
+              file: STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId) + '?source_peer_id=' + encodeURIComponent(sourcePeerId) + '&source_access_hash=' + encodeURIComponent(sourceAccessHash),
               filePath: 'tg-document:' + messageId,
               telegramMessageId: messageId,
               telegramSourceChannel: source,
