@@ -1834,10 +1834,10 @@ export function App() {
       const messageId = episode.telegram_message_id ? Number(episode.telegram_message_id) : null
       const sourceChannel = String(episode.telegram_source_channel || '').trim()
       const telegramImportKey = Number.isFinite(messageId)
-        ? `${supabaseId}:${sourceChannel.toLowerCase()}:${messageId}`
+        ? `${supabaseId}:${String(episode.telegram_source_peer_id || '').trim()}:${messageId}`
         : null
       const streamUrl = Number.isFinite(messageId)
-        ? `${STREAMING_SERVER_URL}/audio/message/${encodeURIComponent(messageId)}${episode.telegram_source_channel ? `?source=${encodeURIComponent(episode.telegram_source_channel)}` : ''}`
+        ? `${STREAMING_SERVER_URL}/audio/message/${encodeURIComponent(messageId)}${episode.telegram_source_peer_id ? `?source_peer_id=${encodeURIComponent(episode.telegram_source_peer_id)}` : ''}`
         : (episode.src || null)
 
       const accessType = episode.accessType || 'free'
@@ -1923,6 +1923,7 @@ export function App() {
         available: episode.available !== false,
         ...(Number.isFinite(messageId) ? { telegram_message_id: messageId } : {}),
         ...(Number.isFinite(messageId) && episode.telegram_source_channel ? { telegram_source_channel: String(episode.telegram_source_channel) } : {}),
+        ...(Number.isFinite(messageId) && episode.telegram_source_peer_id ? { telegram_source_peer_id: String(episode.telegram_source_peer_id) } : {}),
         ...(telegramImportKey ? { telegram_import_key: telegramImportKey } : {}),
       }
 
