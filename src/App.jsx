@@ -1836,7 +1836,7 @@ export function App() {
         ? `${supabaseId}:${messageId}`
         : null
       const streamUrl = Number.isFinite(messageId)
-        ? `${STREAMING_SERVER_URL}/audio/message/${encodeURIComponent(messageId)}`
+        ? `${STREAMING_SERVER_URL}/audio/message/${encodeURIComponent(messageId)}${episode.telegram_source_channel ? `?source=${encodeURIComponent(episode.telegram_source_channel)}` : ''}`
         : (episode.src || null)
 
       const accessType = episode.accessType || 'free'
@@ -1921,6 +1921,7 @@ export function App() {
         language: episode.language || 'Tamil',
         available: episode.available !== false,
         ...(Number.isFinite(messageId) ? { telegram_message_id: messageId } : {}),
+        ...(Number.isFinite(messageId) && episode.telegram_source_channel ? { telegram_source_channel: String(episode.telegram_source_channel) } : {}),
         ...(telegramImportKey ? { telegram_import_key: telegramImportKey } : {}),
       }
 
@@ -2575,7 +2576,7 @@ export function App() {
     if (supabaseId !== null) {
       const messageId = episode.telegram_message_id ? Number(episode.telegram_message_id) : null
       const streamUrl = Number.isFinite(messageId)
-        ? `${STREAMING_SERVER_URL}/video/message/${encodeURIComponent(messageId)}`
+        ? `${STREAMING_SERVER_URL}/video/message/${encodeURIComponent(messageId)}${episode.telegram_source_channel ? `?source=${encodeURIComponent(episode.telegram_source_channel)}` : ''}`
         : (episode.src || null)
 
       const row = {
@@ -2586,6 +2587,7 @@ export function App() {
         file_url: streamUrl,
         file_path: episode.filePath || '',
         telegram_message_id: Number.isFinite(messageId) ? messageId : null,
+        telegram_source_channel: Number.isFinite(messageId) ? String(episode.telegram_source_channel || '') : null,
         access_type: serializeAccessType(episode.accessType),
         available: episode.available !== false,
       }
