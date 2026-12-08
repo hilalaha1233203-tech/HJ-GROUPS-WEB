@@ -60,3 +60,23 @@ export async function fetchTelegramMessages(query = '', init = {}) {
 
   throw lastError || new Error('Telegram server is unavailable.')
 }
+
+
+export async function fetchTelegramChannelMessages(query = '', init = {}) {
+  const suffix = String(query || '').trim().replace(/^\\?/, '')
+  const candidates = [...new Set([STREAMING_SERVER_URL, DEFAULT_STREAMING_SERVER_URL].filter(Boolean))]
+  let lastError = null
+  for (const base of candidates) {
+    const url = base + '/telegram/scan' + (suffix ? '?' + suffix : '')
+    try {
+      const response = await fetch(url, init)
+      if (response.ok) return response
+      if (![404, 502, 503].includes(response.status) || base === candidates[candidates.length - 1]) return response
+      lastError = new Error('Telegram channel scanner returned HTTP ' + response.status)
+    } catch (error) {
+      lastError = error
+      if (base === candidates[candidates.length - 1]) throw error
+    }
+  }
+  throw lastError || new Error('Telegram channel scanner is unavailable.')
+}
