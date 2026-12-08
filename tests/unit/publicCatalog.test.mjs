@@ -193,6 +193,8 @@ test('public catalog projects immutable Telegram source peer IDs for audio and v
     assert.ok(video)
     assert.equal(audio.searchParams.get('select').split(',').includes('telegram_source_peer_id'), true)
     assert.equal(video.searchParams.get('select').split(',').includes('telegram_source_peer_id'), true)
+    assert.equal(audio.searchParams.get('select').split(',').includes('telegram_source_access_hash'), false)
+    assert.equal(video.searchParams.get('select').split(',').includes('telegram_source_access_hash'), false)
   } finally {
     globalThis.fetch = originalFetch
     if (originalCaches === undefined) delete globalThis.caches
