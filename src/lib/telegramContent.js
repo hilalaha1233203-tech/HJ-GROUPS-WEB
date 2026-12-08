@@ -123,7 +123,7 @@ function normalizeVideoStories(videoStoryRows, videoEpisodeRows) {
     const messageId = ep.telegram_message_id
 
     const sourcePeerId = String(ep.telegram_source_peer_id || '').trim()
-    const sourceQuery = sourcePeerId ? `?source_peer_id=${encodeURIComponent(sourcePeerId)}&source_access_hash=${encodeURIComponent(sourceAccessHash)}` : ''
+    const sourceQuery = sourcePeerId ? `?source_peer_id=${encodeURIComponent(sourcePeerId)}` : ''
     const src = messageId && STREAMING_SERVER_URL
       ? `${STREAMING_SERVER_URL}/video/message/${encodeURIComponent(messageId)}${sourceQuery}`
       : (String(ep.file_id || '').startsWith('tg-video:')
@@ -138,7 +138,6 @@ function normalizeVideoStories(videoStoryRows, videoEpisodeRows) {
       telegram_message_id: messageId || null,
       telegram_source_channel: ep.telegram_source_channel || null,
       telegram_source_peer_id: sourcePeerId || null,
-      telegram_source_access_hash: sourceAccessHash || null,
       src: ep.file_url || src,
       filePath: ep.file_path || '',
       language: ep.language || 'Tamil',
