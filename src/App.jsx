@@ -76,6 +76,62 @@ const PDF_OPTIONS = Object.freeze({
   standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjs.version}/standard_fonts/`,
 })
 
+async function upsertTelegramSourceMapping({ mediaKind, sourcePeerId, messageId, accessHash }) {
+  const peerId = String(sourcePeerId || '').trim()
+  const parsedMessageId = Number(messageId)
+  const hash = String(accessHash || '').trim()
+  if (!['audio', 'video', 'document'].includes(mediaKind) ||
+      !/^-100\d+$/.test(peerId) ||
+      !Number.isSafeInteger(parsedMessageId) || parsedMessageId <= 0 ||
+      !/^-?\d+$/.test(hash) || hash === '0') {
+    throw new Error('Telegram source mapping is incomplete. Re-scan the channel and retry the import.')
+  }
+
+  const { error } = await supabase
+    .from('telegram_source_mappings')
+    .upsert({
+      media_kind: mediaKind,
+      source_peer_id: peerId,
+      message_id: parsedMessageId,
+      source_access_hash: hash,
+    }, { onConflict: 'media_kind,source_peer_id,message_id' })
+
+  if (error) throw error
+}
+
+async function persistBookTelegramMappings(book) {
+  const mappings = []
+  const add = (peerId, messageId, accessHash) => {
+    if (!peerId && !messageId && !accessHash) return
+    // Existing volume JSON is intentionally sanitized; a missing hash here means
+    // the mapping was already persisted privately during the original import.
+    if (!accessHash) return
+    mappings.push(upsertTelegramSourceMapping({
+      mediaKind: 'document',
+      sourcePeerId: peerId,
+      messageId,
+      accessHash,
+    }))
+  }
+
+  add(book?.telegram_source_peer_id, book?.telegram_message_id, book?.telegram_source_access_hash)
+  for (const volume of Array.isArray(book?.volumes) ? book.volumes : []) {
+    add(volume?.telegramSourcePeerId, volume?.telegramMessageId, volume?.telegramSourceAccessHash)
+  }
+  await Promise.all(mappings)
+}
+
+function stripTelegramVolumeCredentials(volumes) {
+  return (Array.isArray(volumes) ? volumes : []).map((volume) => {
+    const {
+      telegramSourceAccessHash,
+      telegram_source_access_hash,
+      ...safeVolume
+    } = volume || {}
+    return safeVolume
+  })
+}
+
 const PASSWORD_RECOVERY_SESSION_KEY = 'hj_password_recovery_active_v1'
 
 const hasPasswordRecoveryMarker = () => {
@@ -1832,11 +1888,12 @@ export function App() {
 
     if (supabaseId !== null) {
       const messageId = episode.telegram_message_id ? Number(episode.telegram_message_id) : null
+      const sourcePeerId = String(episode.telegram_source_peer_id || '').trim()
       const telegramImportKey = Number.isFinite(messageId)
-        ? `${supabaseId}:${messageId}`
+        ? `${supabaseId}:${String(episode.telegram_source_peer_id || '').trim()}:${messageId}`
         : null
       const streamUrl = Number.isFinite(messageId)
-        ? `${STREAMING_SERVER_URL}/audio/message/${encodeURIComponent(messageId)}`
+        ? `${STREAMING_SERVER_URL}/audio/message/${encodeURIComponent(messageId)}${episode.telegram_source_peer_id ? `?source_peer_id=${encodeURIComponent(episode.telegram_source_peer_id)}` : ''}`
         : (episode.src || null)
 
       const accessType = episode.accessType || 'free'
@@ -1872,19 +1929,19 @@ export function App() {
 
 
       if (Number.isFinite(messageId)) {
-        const duplicateByMessage = await supabase
+        let duplicateQuery = supabase
           .from('episodes')
           .select('id,story_id,telegram_message_id')
           .eq('story_id', supabaseId)
           .eq('telegram_message_id', messageId)
-          .limit(1)
-          .maybeSingle()
+        if (sourcePeerId) duplicateQuery = duplicateQuery.eq('telegram_source_peer_id', sourcePeerId)
+        const duplicateByMessage = await duplicateQuery.limit(1).maybeSingle()
 
         if (duplicateByMessage.error) {
           const message = String(duplicateByMessage.error.message || '')
           const schemaMismatch =
             /column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205/i.test(message)
-          if (!schemaMismatch) throw duplicateByMessage.error
+          if (!schemaMismatch || sourcePeerId) throw duplicateByMessage.error
         } else if (duplicateByMessage.data?.id) {
           return { status: 'duplicate', id: duplicateByMessage.data.id }
         }
@@ -1921,7 +1978,13 @@ export function App() {
         language: episode.language || 'Tamil',
         available: episode.available !== false,
         ...(Number.isFinite(messageId) ? { telegram_message_id: messageId } : {}),
+        ...(Number.isFinite(messageId) && episode.telegram_source_channel ? { telegram_source_channel: String(episode.telegram_source_channel) } : {}),
+        ...(Number.isFinite(messageId) && episode.telegram_source_peer_id ? { telegram_source_peer_id: String(episode.telegram_source_peer_id) } : {}),
         ...(telegramImportKey ? { telegram_import_key: telegramImportKey } : {}),
+      }
+
+      if (episode.telegram_source_channel || episode.telegram_source_peer_id || episode.telegram_source_access_hash) {
+        await upsertTelegramSourceMapping({ mediaKind: 'audio', sourcePeerId: episode.telegram_source_peer_id, messageId, accessHash: episode.telegram_source_access_hash })
       }
 
       let result = await supabase.from('episodes').insert(hybridRow)
@@ -1991,6 +2054,10 @@ export function App() {
         const message = String(result.error.message || '')
         const schemaMismatch =
           /column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205|relation .* does not exist/i.test(message)
+
+        if (schemaMismatch && episode.telegram_source_channel) {
+          throw new Error('Telegram source mapping column is not installed. Apply the Phase 3 Telegram source mapping migration before importing channel episodes.')
+        }
 
         if (!schemaMismatch) {
           console.error('Supabase episode insert error:', {
@@ -2352,18 +2419,25 @@ export function App() {
       file_url: book.file || null,
       file_path: book.filePath || '',
       telegram_message_id: Number.isFinite(messageId) ? messageId : null,
+      telegram_source_channel: book.telegram_source_channel || null,
+      telegram_source_peer_id: book.telegram_source_peer_id || null,
       language: book.language || 'Tamil',
       access_type: serializeAccessType(book.accessType),
-      volumes: Array.isArray(book.volumes) ? book.volumes : [],
+      volumes: stripTelegramVolumeCredentials(book.volumes),
       status: normalizeContentStatus(book.status),
     }
 
+    await persistBookTelegramMappings(book)
     let result = await supabase.from('books').insert(row).select('*').single()
 
     if (result.error) {
       const message = String(result.error.message || '')
       const isSchemaMismatch =
         /column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205|relation .* does not exist/i.test(message)
+
+      if (isSchemaMismatch && (book.telegram_source_channel || book.telegram_source_peer_id)) {
+        throw new Error('Telegram source mapping columns are not installed. Apply the Phase 3 Telegram source mapping migration before importing channel books.')
+      }
 
       if (!isSchemaMismatch || !Number.isFinite(messageId)) {
         console.error('Supabase book insert error:', {
@@ -2423,12 +2497,15 @@ export function App() {
         file_url: updates.file || null,
         file_path: updates.filePath || '',
         telegram_message_id: updates.telegram_message_id ? Number(updates.telegram_message_id) : null,
+        telegram_source_channel: updates.telegram_source_channel || null,
+        telegram_source_peer_id: updates.telegram_source_peer_id || null,
         language: updates.language || 'Tamil',
         access_type: serializeAccessType(updates.accessType),
-        volumes: Array.isArray(updates.volumes) ? updates.volumes : [],
+        volumes: stripTelegramVolumeCredentials(updates.volumes),
         status: normalizeContentStatus(updates.status),
       }
 
+      await persistBookTelegramMappings(updates)
       let result = await supabase.from('books').update(next).eq('id', supabaseId)
       if (result.error) {
         const message = String(result.error.message || '')
@@ -2575,7 +2652,7 @@ export function App() {
     if (supabaseId !== null) {
       const messageId = episode.telegram_message_id ? Number(episode.telegram_message_id) : null
       const streamUrl = Number.isFinite(messageId)
-        ? `${STREAMING_SERVER_URL}/video/message/${encodeURIComponent(messageId)}`
+        ? `${STREAMING_SERVER_URL}/video/message/${encodeURIComponent(messageId)}${episode.telegram_source_peer_id ? `?source_peer_id=${encodeURIComponent(episode.telegram_source_peer_id)}` : ''}`
         : (episode.src || null)
 
       const row = {
@@ -2586,8 +2663,14 @@ export function App() {
         file_url: streamUrl,
         file_path: episode.filePath || '',
         telegram_message_id: Number.isFinite(messageId) ? messageId : null,
+        telegram_source_channel: Number.isFinite(messageId) ? String(episode.telegram_source_channel || '') : null,
+        telegram_source_peer_id: Number.isFinite(messageId) && episode.telegram_source_peer_id ? String(episode.telegram_source_peer_id) : null,
         access_type: serializeAccessType(episode.accessType),
         available: episode.available !== false,
+      }
+
+      if (episode.telegram_source_channel || episode.telegram_source_peer_id || episode.telegram_source_access_hash) {
+        await upsertTelegramSourceMapping({ mediaKind: 'video', sourcePeerId: episode.telegram_source_peer_id, messageId, accessHash: episode.telegram_source_access_hash })
       }
 
       let result = await supabase.from('video_episodes').insert(row)
@@ -2596,6 +2679,10 @@ export function App() {
         const message = String(result.error.message || '')
         const isSchemaMismatch =
           /column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205|relation .* does not exist/i.test(message)
+
+        if (isSchemaMismatch && episode.telegram_source_channel) {
+          throw new Error('Telegram source mapping column is not installed. Apply the Phase 3 Telegram source mapping migration before importing channel episodes.')
+        }
 
         if (!isSchemaMismatch || !Number.isFinite(messageId)) {
           console.error('Supabase video episode insert error:', {

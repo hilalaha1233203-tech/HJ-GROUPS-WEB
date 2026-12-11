@@ -4,7 +4,7 @@ import FileUploadField from './components/FileUploadField'
 import { resolveAccessType } from './lib/accessControl'
 import { normalizeContentStatus } from './lib/contentStatus.js'
 import { normalizeGenreSelection, serializeGenreSelection } from './lib/genreSelection.js'
-import { fetchTelegramMessages, STREAMING_SERVER_URL } from './lib/streamingUrl'
+import { fetchTelegramChannelMessages, STREAMING_SERVER_URL } from './lib/streamingUrl'
 import { supabase } from './supabase'
 
 const GENRES = ['Fantasy','Action','Adventure','Romance','Mystery','Thriller','Sci-Fi','Horror','Comedy','Drama','Historical','Mythology','Crime','Supernatural','System','Isekai','Cultivation']
@@ -60,23 +60,43 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
       const { data: { session } = {} } = await supabase.auth.getSession()
       if (!session?.access_token) throw new Error('Admin session is unavailable.')
 
-      const params = new URLSearchParams({ type: sourceType, limit: '100' })
+      const { data: settingsRow, error: settingsError } = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('id', 'hj_admin_settings')
+        .maybeSingle()
+      if (settingsError) throw settingsError
+      const savedSource = String(settingsRow?.value?.telegram?.sourceChannel || '').trim()
+      if (!savedSource) throw new Error('Set and save the Active Scan Channel in Admin → Management & Settings first.')
+      if (append && source && savedSource !== source) throw new Error('The Active Scan Channel changed after this scan. Start a fresh scan to avoid mixing episodes from two channels.')
+      setSource(savedSource)
+
+      const params = new URLSearchParams({ type: sourceType, limit: '100', source: savedSource })
       if (append && nextOffsetId) params.set('offset_id', String(nextOffsetId))
-      const res = await fetchTelegramMessages(params.toString(), {
+      const res = await fetchTelegramChannelMessages(params.toString(), {
         headers: { Authorization: 'Bearer ' + session.access_token },
         cache: 'no-store',
       })
-      if (!res.ok) throw new Error('Telegram scan failed (' + res.status + ').')
+      const data = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(data?.detail || data?.error || ('Telegram scan failed (' + res.status + ').'))
 
-      const data = await res.json()
-      const scanned = Array.isArray(data)
-        ? data.filter((m) => category !== 'books' || /\.(pdf|epub)$/i.test(String(m.fileName || '')))
-        : []
+      const rawMessages = Array.isArray(data) ? data : (Array.isArray(data?.messages) ? data.messages : [])
+      const scanned = rawMessages.map((message) => ({
+        ...message,
+        sourcePeerId: String(message.sourcePeerId || data?.sourcePeerId || '').trim(),
+        sourceAccessHash: String(message.sourceAccessHash || data?.sourceAccessHash || '').trim(),
+      })).filter((m) => category !== 'books' || /\.(pdf|epub)$/i.test(String(m.fileName || '')))
 
-      setMessages((current) => append ? [...current, ...scanned] : scanned)
+      setMessages((current) => {
+        if (!append) return scanned
+        const byId = new Map(current.map((message) => [String(message.messageId), message]))
+        for (const message of scanned) byId.set(String(message.messageId), message)
+        return [...byId.values()]
+      })
       setSelected((current) => append ? current : [])
-      const next = Number(res.headers.get('X-HJ-Telegram-Next-Offset') || 0) || null
-      const more = String(res.headers.get('X-HJ-Telegram-Has-More') || '').toLowerCase() === 'true'
+      const next = Number(res.headers.get('X-HJ-Telegram-Next-Offset') || data?.nextOffsetId || 0) || null
+      const moreHeader = res.headers.get('X-HJ-Telegram-Has-More')
+      const more = moreHeader == null ? Boolean(data?.hasMore) : String(moreHeader).toLowerCase() === 'true'
       setNextOffsetId(next)
       setHasMore(more)
       toast((append ? 'Loaded ' : 'Found ') + scanned.length + ' Telegram ' + (category === 'books' ? 'books' : category) + '.')
@@ -102,7 +122,29 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
 
     if (!ordered.length) return toast('Selected Telegram items are no longer available in the scan.', 'error')
 
+    const missingPeer = ordered.find((message) => !/^-100\d+$/.test(String(message.sourcePeerId || '')) || !/^-?\d+$/.test(String(message.sourceAccessHash || '')) || String(message.sourceAccessHash) === '0')
+    if (missingPeer) return toast('Telegram scan did not return a stable channel peer ID and access hash. Refresh the scan before importing; no episodes were added.', 'error')
+
+    let currentActiveSource
+    try {
+      const { data: activeSettings, error: activeSettingsError } = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('id', 'hj_admin_settings')
+        .maybeSingle()
+      if (activeSettingsError) throw activeSettingsError
+      currentActiveSource = String(activeSettings?.value?.telegram?.sourceChannel || '').trim()
+    } catch (error) {
+      return toast(error?.message || 'Unable to verify the saved Active Scan Channel.', 'error')
+    }
+    if (!currentActiveSource || currentActiveSource !== source) {
+      return toast('The saved Active Scan Channel changed after this scan. Scan the currently saved channel before importing.', 'error')
+    }
+
     const messageIds = ordered.map((m) => Number(m.messageId))
+    const sourcePeerId = String(ordered[0].sourcePeerId)
+    const sourceAccessHash = String(ordered[0].sourceAccessHash)
+    if (ordered.some((message) => String(message.sourcePeerId) !== sourcePeerId || String(message.sourceAccessHash) !== sourceAccessHash)) return toast('Selected items contain more than one Telegram channel identity. Scan one channel at a time.', 'error')
     setImporting(true)
     setProgress({ processed: 0, total: ordered.length, imported: 0, failed: 0, duplicates: 0 })
 
@@ -114,12 +156,15 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
       if (category === 'books') {
         const existing = new Set(
           books.flatMap((book) => {
-            const ids = Number(book.telegram_message_id) > 0 ? [Number(book.telegram_message_id)] : []
+            const keys = []
+            const bookMessageId = Number(book.telegram_message_id)
+            if (bookMessageId > 0 && book.telegram_source_peer_id) keys.push(String(book.telegram_source_peer_id) + ':' + bookMessageId)
             for (const volume of Array.isArray(book.volumes) ? book.volumes : []) {
               const match = String(volume?.filePath || '').match(/^tg-document:(\d+)$/)
-              if (match) ids.push(Number(match[1]))
+              const peerId = String(volume?.telegramSourcePeerId || '').trim()
+              if (match && peerId) keys.push(peerId + ':' + Number(match[1]))
             }
-            return ids
+            return keys
           })
         )
         let target = books.find((book) => String(book.id) === String(parentId))
@@ -136,7 +181,8 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
             continue
           }
 
-          if (existing.has(messageId)) {
+          const messageKey = sourcePeerId + ':' + messageId
+          if (existing.has(messageKey)) {
             duplicates++
             setProgress({ processed: index + 1, total: ordered.length, imported, failed, duplicates })
             continue
@@ -152,8 +198,12 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                 {
                   number: nextVolume,
                   title,
-                  file: STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId),
+                  file: STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId) + '?source_peer_id=' + encodeURIComponent(sourcePeerId),
                   filePath: 'tg-document:' + messageId,
+                  telegramMessageId: messageId,
+                  telegramSourceChannel: source,
+                  telegramSourcePeerId: sourcePeerId,
+              telegramSourceAccessHash: sourceAccessHash,
                   type: /\.epub$/i.test(String(message.fileName || '')) ? 'epub' : 'pdf',
                 },
               ],
@@ -161,11 +211,14 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
             volumes.push({
               number: nextVolume,
               title,
-              file: STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId),
+              file: STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId) + '?source_peer_id=' + encodeURIComponent(sourcePeerId),
               filePath: 'tg-document:' + messageId,
+              telegramMessageId: messageId,
+              telegramSourceChannel: source,
+              telegramSourcePeerId: sourcePeerId,
               type: /\.epub$/i.test(String(message.fileName || '')) ? 'epub' : 'pdf',
             })
-            existing.add(messageId)
+            existing.add(messageKey)
             imported++
           } catch (e) {
             nextVolume -= 1
@@ -176,8 +229,8 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
         }
       } else {
         const state = category === 'audio'
-          ? await getFreshEpisodeImportState(parent.id, messageIds)
-          : await getFreshVideoEpisodeImportState(parent.id, messageIds)
+          ? await getFreshEpisodeImportState(parent.id, messageIds, sourcePeerId)
+          : await getFreshVideoEpisodeImportState(parent.id, messageIds, sourcePeerId)
 
         let nextEpisode = Number(state.maxNumber) || 0
         const existingMessageIds = new Set(state.existingMessageIds)
@@ -206,6 +259,9 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                   type: 'audio',
                   src: '',
                   telegram_message_id: messageId,
+                  telegram_source_channel: source,
+                  telegram_source_peer_id: sourcePeerId,
+                  telegram_source_access_hash: sourceAccessHash,
                   available: true,
                   accessType: ['free'],
                 })
@@ -215,6 +271,9 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                   type: 'video',
                   src: '',
                   telegram_message_id: messageId,
+                  telegram_source_channel: source,
+                  telegram_source_peer_id: sourcePeerId,
+                  telegram_source_access_hash: sourceAccessHash,
                   available: true,
                   accessType: ['free'],
                 })
@@ -258,7 +317,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
       ? <label>Target Story<select value={parentId} onChange={e => setParentId(e.target.value)}><option value="">Select Story</option>{parents.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
       : <label>Target Book<select value={parentId} onChange={e => setParentId(e.target.value)}><option value="">Select Book</option>{parents.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>}
 
-    <input placeholder="Telegram source/channel (server configured)" value={source} onChange={e => setSource(e.target.value)} />
+    <div className="admin-v2-hint">Active Telegram channel: <strong>{source || 'Loaded from Management & Settings when you scan'}</strong></div>
 
     <div className="admin-v2-import-toolbar">
       <button type="button" className="admin-submit" onClick={() => scan()} disabled={loading || importing}>{loading ? '🔄 Scanning…' : '🔄 Scan Telegram'}</button>

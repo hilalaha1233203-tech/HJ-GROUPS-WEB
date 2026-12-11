@@ -71,8 +71,8 @@ test('public catalog stores the latest successful snapshot in shared R2 cache', 
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('X-HJ-Public-Catalog-Cache'), 'MISS')
     assert.equal(fetchCalls, 5)
-    assert.equal(bucket.values.has('streaming-cache/public-catalog-v1.json'), true)
-    assert.deepEqual(JSON.parse(bucket.values.get('streaming-cache/public-catalog-v1.json')), emptyCatalog)
+    assert.equal(bucket.values.has('streaming-cache/public-catalog-v2.json'), true)
+    assert.deepEqual(JSON.parse(bucket.values.get('streaming-cache/public-catalog-v2.json')), emptyCatalog)
   } finally {
     globalThis.fetch = originalFetch
     if (originalCaches === undefined) delete globalThis.caches
@@ -89,7 +89,7 @@ test('public catalog serves a bounded stale R2 snapshot when Supabase is unavail
     headers: { 'Content-Type': 'application/json' },
   })
   try {
-    const bucket = makeBucket({ 'streaming-cache/public-catalog-v1.json': JSON.stringify(emptyCatalog) })
+    const bucket = makeBucket({ 'streaming-cache/public-catalog-v2.json': JSON.stringify(emptyCatalog) })
     const ctx = context('catalog-stale.test', {
       VITE_SUPABASE_URL: 'https://supabase.test',
       VITE_HJ_CLIENT_KEY: 'sb_publishable_test',
@@ -169,3 +169,43 @@ test('public catalog story projection matches the deployed stories table schema'
   }
 })
 
+
+test('public catalog projects immutable Telegram source peer IDs for audio and video episodes', async () => {
+  const originalFetch = globalThis.fetch
+  const originalCaches = globalThis.caches
+  globalThis.caches = { default: makeCache() }
+  const requests = []
+  globalThis.fetch = async (url) => {
+    const parsed = new URL(String(url))
+    requests.push(parsed)
+    const body = parsed.pathname.endsWith('/books')
+      ? JSON.stringify([{ id: 1, volumes: [{ telegramMessageId: 1, telegramSourcePeerId: '-100123456', telegramSourceAccessHash: 'private-hash-value' }] }])
+      : '[]'
+    return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }
+  try {
+    const ctx = context('catalog-peer-mapping.test', {
+      VITE_SUPABASE_URL: 'https://supabase.test',
+      VITE_HJ_CLIENT_KEY: 'sb_publishable_test',
+    })
+    const response = await onRequestGet(ctx)
+    assert.equal(response.status, 200)
+    const payload = await response.json()
+    assert.equal(JSON.stringify(payload).includes('private-hash-value'), false)
+    const audio = requests.find((request) => request.pathname.endsWith('/episodes'))
+    const video = requests.find((request) => request.pathname.endsWith('/video_episodes'))
+    const books = requests.find((request) => request.pathname.endsWith('/books'))
+    assert.ok(books)
+    assert.equal(books.searchParams.get('select').split(',').includes('telegram_source_access_hash'), false)
+    assert.ok(audio)
+    assert.ok(video)
+    assert.equal(audio.searchParams.get('select').split(',').includes('telegram_source_peer_id'), true)
+    assert.equal(video.searchParams.get('select').split(',').includes('telegram_source_peer_id'), true)
+    assert.equal(audio.searchParams.get('select').split(',').includes('telegram_source_access_hash'), false)
+    assert.equal(video.searchParams.get('select').split(',').includes('telegram_source_access_hash'), false)
+  } finally {
+    globalThis.fetch = originalFetch
+    if (originalCaches === undefined) delete globalThis.caches
+    else globalThis.caches = originalCaches
+  }
+})

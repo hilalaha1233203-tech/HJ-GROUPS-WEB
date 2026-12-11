@@ -26,8 +26,9 @@ function normalizeStories(storyRows, episodeRows) {
     const messageId = ep.telegram_message_id
     const mediaType = ep.type === 'video' ? 'video' : 'audio'
     const importKey = String(ep.telegram_import_key || '').trim()
+    const sourcePeerId = String(ep.telegram_source_peer_id || '').trim()
     const canonicalImportKey = messageId
-      ? String(ep.story_id) + ':' + String(messageId)
+      ? (sourcePeerId ? String(ep.story_id) + ':' + sourcePeerId + ':' + String(messageId) : String(ep.story_id) + ':' + String(messageId))
       : ''
     const isTelegramDuplicate = Boolean(
       messageId &&
@@ -36,8 +37,9 @@ function normalizeStories(storyRows, episodeRows) {
       importKey !== canonicalImportKey
     )
 
+    const sourceQuery = sourcePeerId ? `?source_peer_id=${encodeURIComponent(sourcePeerId)}` : ''
     const streamUrl = messageId && STREAMING_SERVER_URL
-      ? `${STREAMING_SERVER_URL}/${mediaType}/message/${encodeURIComponent(messageId)}`
+      ? `${STREAMING_SERVER_URL}/${mediaType}/message/${encodeURIComponent(messageId)}${sourceQuery}`
       : ''
     const storedAudioUrl = ep.audio_url && ep.audio_url.includes('example.com') ? null : ep.audio_url
     const fallbackUrl = fileUrlFromId(ep.file_id, mediaType) || null
@@ -56,6 +58,8 @@ function normalizeStories(storyRows, episodeRows) {
       title: ep.title,
       type: mediaType,
       telegram_message_id: messageId || null,
+      telegram_source_channel: ep.telegram_source_channel || null,
+      telegram_source_peer_id: sourcePeerId || null,
       isTelegramDuplicate,
       src: mediaType === 'audio' ? src : (ep.file_url || src),
       filePath: ep.file_path || '',
@@ -93,13 +97,19 @@ function normalizeBooks(bookRows) {
     cover: book.cover_url || fileUrlFromId(book.cover_file_id, 'image'),
     coverPath: book.cover_path || '',
     file: book.file_url || (book.telegram_message_id && STREAMING_SERVER_URL
-      ? `${STREAMING_SERVER_URL}/document/message/${encodeURIComponent(book.telegram_message_id)}`
+      ? `${STREAMING_SERVER_URL}/document/message/${encodeURIComponent(book.telegram_message_id)}${book.telegram_source_peer_id ? '?source_peer_id=' + encodeURIComponent(book.telegram_source_peer_id) : ''}`
       : (String(book.file_id || '').startsWith('tg-document:')
         ? `${STREAMING_SERVER_URL}/document/message/${encodeURIComponent(String(book.file_id).slice('tg-document:'.length))}`
         : fileUrlFromId(book.file_id, 'document'))),
     filePath: book.file_path || '',
     telegram_message_id: book.telegram_message_id || null,
-    volumes: Array.isArray(book.volumes) ? book.volumes : [],
+    telegram_source_channel: book.telegram_source_channel || null,
+    telegram_source_peer_id: book.telegram_source_peer_id || null,
+    volumes: (Array.isArray(book.volumes) ? book.volumes : []).map((volume) => ({
+      ...volume,
+      telegramSourcePeerId: volume.telegramSourcePeerId || null,
+      telegramSourceChannel: volume.telegramSourceChannel || null,
+    })),
     accessType: book.access_type,
     status: normalizeContentStatus(book.status),
   }))
@@ -112,8 +122,10 @@ function normalizeVideoStories(videoStoryRows, videoEpisodeRows) {
     const list = episodesByVideo.get(ep.video_story_id) || []
     const messageId = ep.telegram_message_id
 
+    const sourcePeerId = String(ep.telegram_source_peer_id || '').trim()
+    const sourceQuery = sourcePeerId ? `?source_peer_id=${encodeURIComponent(sourcePeerId)}` : ''
     const src = messageId && STREAMING_SERVER_URL
-      ? `${STREAMING_SERVER_URL}/video/message/${encodeURIComponent(messageId)}`
+      ? `${STREAMING_SERVER_URL}/video/message/${encodeURIComponent(messageId)}${sourceQuery}`
       : (String(ep.file_id || '').startsWith('tg-video:')
         ? `${STREAMING_SERVER_URL}/video/message/${encodeURIComponent(String(ep.file_id).slice('tg-video:'.length))}`
         : fileUrlFromId(ep.file_id, 'video'))
@@ -124,6 +136,8 @@ function normalizeVideoStories(videoStoryRows, videoEpisodeRows) {
       title: ep.title,
       type: 'video',
       telegram_message_id: messageId || null,
+      telegram_source_channel: ep.telegram_source_channel || null,
+      telegram_source_peer_id: sourcePeerId || null,
       src: ep.file_url || src,
       filePath: ep.file_path || '',
       language: ep.language || 'Tamil',
