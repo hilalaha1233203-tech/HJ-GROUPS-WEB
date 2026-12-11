@@ -13,6 +13,21 @@ const VIDEO_GENRES = ['Action','Adventure','Drama','Romance','Comedy','Thriller'
 const LANGUAGES = ['Tamil','English','Hindi','Malayalam','Telugu','Kannada','Bengali','Marathi','Gujarati','Punjabi','Urdu','Odia','Assamese','Sanskrit','Other']
 const ACCESS = ['free','vip','premium','ads']
 
+function getTelegramSourceMetadata(message) {
+  const documentId = String(message?.documentId || '').trim()
+  const fileSize = Number(message?.size)
+  const mimeType = String(message?.mimeType || '').trim().toLowerCase()
+  const suppliedName = String(message?.fileName || '').trim()
+  const extension = mimeType.includes('epub') ? '.epub'
+    : mimeType.includes('pdf') ? '.pdf'
+    : mimeType.startsWith('audio/') ? '.m4a'
+    : mimeType.startsWith('video/') ? '.mp4'
+    : ''
+  const fileName = suppliedName || ('telegram-' + String(message?.messageId || 'media') + extension)
+  if (!/^[1-9]\d*$/.test(documentId) || !Number.isSafeInteger(fileSize) || fileSize <= 0 || !mimeType) return null
+  return { documentId, fileSize, mimeType, fileName }
+}
+
 function Access({ value, onChange }) {
   const values = Array.isArray(value) ? value : (value ? [value] : ['free'])
   const toggle = (v) => {
@@ -175,7 +190,8 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
 
         for (const [index, message] of ordered.entries()) {
           const messageId = Number(message.messageId)
-          if (!Number.isInteger(messageId) || messageId <= 0) {
+          const sourceMetadata = getTelegramSourceMetadata(message)
+          if (!Number.isInteger(messageId) || messageId <= 0 || !sourceMetadata) {
             failed++
             setProgress({ processed: index + 1, total: ordered.length, imported, failed, duplicates })
             continue
@@ -203,7 +219,11 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                   telegramMessageId: messageId,
                   telegramSourceChannel: source,
                   telegramSourcePeerId: sourcePeerId,
-              telegramSourceAccessHash: sourceAccessHash,
+                  telegramSourceAccessHash: sourceAccessHash,
+                  telegramSourceDocumentId: sourceMetadata.documentId,
+                  telegramSourceFileSize: sourceMetadata.fileSize,
+                  telegramSourceMimeType: sourceMetadata.mimeType,
+                  telegramSourceFileName: sourceMetadata.fileName,
                   type: /\.epub$/i.test(String(message.fileName || '')) ? 'epub' : 'pdf',
                 },
               ],
@@ -216,6 +236,11 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
               telegramMessageId: messageId,
               telegramSourceChannel: source,
               telegramSourcePeerId: sourcePeerId,
+              telegramSourceAccessHash: sourceAccessHash,
+              telegramSourceDocumentId: sourceMetadata.documentId,
+              telegramSourceFileSize: sourceMetadata.fileSize,
+              telegramSourceMimeType: sourceMetadata.mimeType,
+              telegramSourceFileName: sourceMetadata.fileName,
               type: /\.epub$/i.test(String(message.fileName || '')) ? 'epub' : 'pdf',
             })
             existing.add(messageKey)
@@ -237,7 +262,8 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
 
         for (const [index, message] of ordered.entries()) {
           const messageId = Number(message.messageId)
-          if (!Number.isInteger(messageId) || messageId <= 0) {
+          const sourceMetadata = getTelegramSourceMetadata(message)
+          if (!Number.isInteger(messageId) || messageId <= 0 || !sourceMetadata) {
             failed++
             setProgress({ processed: index + 1, total: ordered.length, imported, failed, duplicates })
             continue
@@ -262,6 +288,10 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                   telegram_source_channel: source,
                   telegram_source_peer_id: sourcePeerId,
                   telegram_source_access_hash: sourceAccessHash,
+                  telegram_source_document_id: sourceMetadata.documentId,
+                  telegram_source_file_size: sourceMetadata.fileSize,
+                  telegram_source_mime_type: sourceMetadata.mimeType,
+                  telegram_source_file_name: sourceMetadata.fileName,
                   available: true,
                   accessType: ['free'],
                 })
