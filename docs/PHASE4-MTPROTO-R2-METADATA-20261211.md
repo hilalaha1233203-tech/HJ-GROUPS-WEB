@@ -24,6 +24,7 @@ The migration only adds nullable columns and comments. It does not backfill or u
 - The source access hash remains a server-side playback mapping and is not added to public catalog fields.
 - No original Telegram file is copied, edited, or deleted.
 - HJ-GROUPS-OF-FILES remains independent.
+- The quality-check workflow now includes the Phase 3 and Phase 4 stacked PR base branches.
 - No production deployment, secret/binding update, or database operation was performed.
 
 ## Verification
