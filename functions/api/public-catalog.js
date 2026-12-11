@@ -147,6 +147,14 @@ export async function onRequestGet(context) {
           const publicVolume = { ...(volume || {}) };
           delete publicVolume.telegramSourceAccessHash;
           delete publicVolume.telegram_source_access_hash;
+          delete publicVolume.telegramSourceDocumentId;
+          delete publicVolume.telegramSourceFileSize;
+          delete publicVolume.telegramSourceMimeType;
+          delete publicVolume.telegramSourceFileName;
+          delete publicVolume.telegram_source_document_id;
+          delete publicVolume.telegram_source_file_size;
+          delete publicVolume.telegram_source_mime_type;
+          delete publicVolume.telegram_source_file_name;
           return publicVolume;
         }),
       })) : [],
