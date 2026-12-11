@@ -1925,6 +1925,10 @@ export function App() {
         ...(Number.isFinite(messageId) && episode.telegram_source_channel ? { telegram_source_channel: String(episode.telegram_source_channel) } : {}),
         ...(Number.isFinite(messageId) && episode.telegram_source_peer_id ? { telegram_source_peer_id: String(episode.telegram_source_peer_id) } : {}),
         ...(Number.isFinite(messageId) && episode.telegram_source_access_hash ? { telegram_source_access_hash: String(episode.telegram_source_access_hash) } : {}),
+        ...(Number.isFinite(messageId) && episode.telegram_source_document_id ? { telegram_source_document_id: String(episode.telegram_source_document_id) } : {}),
+        ...(Number.isFinite(messageId) && Number.isSafeInteger(Number(episode.telegram_source_file_size)) ? { telegram_source_file_size: Number(episode.telegram_source_file_size) } : {}),
+        ...(Number.isFinite(messageId) && episode.telegram_source_mime_type ? { telegram_source_mime_type: String(episode.telegram_source_mime_type) } : {}),
+        ...(Number.isFinite(messageId) && episode.telegram_source_file_name ? { telegram_source_file_name: String(episode.telegram_source_file_name) } : {}),
         ...(telegramImportKey ? { telegram_import_key: telegramImportKey } : {}),
       }
 
@@ -1997,7 +2001,7 @@ export function App() {
           /column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205|relation .* does not exist/i.test(message)
 
         if (schemaMismatch && episode.telegram_source_channel) {
-          throw new Error('Telegram source mapping column is not installed. Apply the Phase 3 Telegram source mapping migration before importing channel episodes.')
+          throw new Error('Telegram source metadata columns are not installed. Apply the Phase 3 source mapping and Phase 4 MTProto media metadata migrations before importing channel episodes.')
         }
 
         if (!schemaMismatch) {
@@ -2603,6 +2607,10 @@ export function App() {
         telegram_source_channel: Number.isFinite(messageId) ? String(episode.telegram_source_channel || '') : null,
         telegram_source_peer_id: Number.isFinite(messageId) && episode.telegram_source_peer_id ? String(episode.telegram_source_peer_id) : null,
         telegram_source_access_hash: Number.isFinite(messageId) && episode.telegram_source_access_hash ? String(episode.telegram_source_access_hash) : null,
+        telegram_source_document_id: Number.isFinite(messageId) && episode.telegram_source_document_id ? String(episode.telegram_source_document_id) : null,
+        telegram_source_file_size: Number.isFinite(messageId) && Number.isSafeInteger(Number(episode.telegram_source_file_size)) ? Number(episode.telegram_source_file_size) : null,
+        telegram_source_mime_type: Number.isFinite(messageId) && episode.telegram_source_mime_type ? String(episode.telegram_source_mime_type) : null,
+        telegram_source_file_name: Number.isFinite(messageId) && episode.telegram_source_file_name ? String(episode.telegram_source_file_name) : null,
         access_type: serializeAccessType(episode.accessType),
         available: episode.available !== false,
       }
@@ -2615,7 +2623,7 @@ export function App() {
           /column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205|relation .* does not exist/i.test(message)
 
         if (isSchemaMismatch && episode.telegram_source_channel) {
-          throw new Error('Telegram source mapping column is not installed. Apply the Phase 3 Telegram source mapping migration before importing channel episodes.')
+          throw new Error('Telegram source metadata columns are not installed. Apply the Phase 3 source mapping and Phase 4 MTProto media metadata migrations before importing channel episodes.')
         }
 
         if (!isSchemaMismatch || !Number.isFinite(messageId)) {
