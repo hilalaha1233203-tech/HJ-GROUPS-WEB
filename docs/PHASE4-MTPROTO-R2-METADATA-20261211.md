@@ -1,6 +1,6 @@
 # Phase 4 — MTProto media metadata for R2 cache
 
-Status: **IMPLEMENTATION ADDED; CI PENDING; MIGRATION NOT APPLIED.**
+Status: **IMPLEMENTATION + CI VERIFIED; MIGRATION NOT APPLIED.**
 
 ## Scope
 
@@ -20,7 +20,7 @@ The migration only adds nullable columns and comments. It does not backfill or u
 
 ## Compatibility and safety
 
-- Public catalog selects are unchanged; the new document metadata is not added to the browser catalog response.
+- Public catalog selects are unchanged; the new document metadata is not added to the browser catalog response. Volume serialization explicitly strips both source access hashes and the new document ID/size/MIME/name metadata.
 - The source access hash remains a server-side playback mapping and is not added to public catalog fields.
 - No original Telegram file is copied, edited, or deleted.
 - HJ-GROUPS-OF-FILES remains independent.
@@ -29,5 +29,5 @@ The migration only adds nullable columns and comments. It does not backfill or u
 
 ## Verification
 
-- Automated tests and build checks are pending on this Phase 4 branch.
+- GitHub Actions run [#48697547640](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/48697547640) on code commit `735df90ea95bad5d1b77c52bea618cdb1e2ffe07`: **SUCCESS**. Production dependency audit, lint, build, unit tests, Pages preview route smoke tests, secret scan, migration filename checks, and existing regression checks all passed.
 - Live Admin Scan → Add → R2 cache playback remains unverified until the final pre-production Telegram authorization stage.
