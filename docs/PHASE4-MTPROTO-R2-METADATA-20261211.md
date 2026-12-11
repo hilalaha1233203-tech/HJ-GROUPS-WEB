@@ -1,6 +1,6 @@
 # Phase 4 — Private MTProto media metadata for R2
 
-Status: **ADMIN IMPORT + PRIVATE MAPPING IMPLEMENTED; CI PENDING; MIGRATION NOT APPLIED.**
+Status: **ADMIN IMPORT + PRIVATE MAPPING + CI VERIFIED; MIGRATION NOT APPLIED.**
 
 ## Data flow
 
@@ -29,6 +29,6 @@ The migration adds nullable `document_id`, `file_size`, `mime_type`, and `file_n
 
 ## Verification
 
-- HJ Web Phase 4 CI is pending on this secure stacked branch.
+- GitHub Actions run [#48699225831](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/48699225831) on commit `c1604a29d92bc0d02f7d52f21b5fe921f6513d15`: **SUCCESS**. Production dependency audit, lint, build, unit tests, Pages route smoke tests, secret scan, migration checks, public-catalog privacy checks, and regression sanity checks passed.
 - Live Admin Scan → private mapping write → R2 cache playback remains unverified until final pre-production Telegram authorization.
 - No production migration, deployment, secret/binding update, or media copy was performed.
