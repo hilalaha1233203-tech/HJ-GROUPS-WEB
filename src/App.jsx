@@ -103,6 +103,9 @@ async function persistBookTelegramMappings(book) {
   const mappings = []
   const add = (peerId, messageId, accessHash) => {
     if (!peerId && !messageId && !accessHash) return
+    // Existing volume JSON is intentionally sanitized; a missing hash here means
+    // the mapping was already persisted privately during the original import.
+    if (!accessHash) return
     mappings.push(upsertTelegramSourceMapping({
       mediaKind: 'document',
       sourcePeerId: peerId,
