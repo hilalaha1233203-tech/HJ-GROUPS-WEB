@@ -17,8 +17,14 @@ function getTelegramSourceMetadata(message) {
   const documentId = String(message?.documentId || '').trim()
   const fileSize = Number(message?.size)
   const mimeType = String(message?.mimeType || '').trim().toLowerCase()
-  const fileName = String(message?.fileName || '').trim()
-  if (!/^\d+$/.test(documentId) || !Number.isSafeInteger(fileSize) || fileSize <= 0 || !mimeType || !fileName) return null
+  const suppliedName = String(message?.fileName || '').trim()
+  const extension = mimeType.includes('epub') ? '.epub'
+    : mimeType.includes('pdf') ? '.pdf'
+    : mimeType.startsWith('audio/') ? '.m4a'
+    : mimeType.startsWith('video/') ? '.mp4'
+    : ''
+  const fileName = suppliedName || ('telegram-' + String(message?.messageId || 'media') + extension)
+  if (!/^\d+$/.test(documentId) || !Number.isSafeInteger(fileSize) || fileSize <= 0 || !mimeType) return null
   return { documentId, fileSize, mimeType, fileName }
 }
 
