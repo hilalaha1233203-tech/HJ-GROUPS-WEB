@@ -76,6 +76,59 @@ const PDF_OPTIONS = Object.freeze({
   standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjs.version}/standard_fonts/`,
 })
 
+async function upsertTelegramSourceMapping({ mediaKind, sourcePeerId, messageId, accessHash }) {
+  const peerId = String(sourcePeerId || '').trim()
+  const parsedMessageId = Number(messageId)
+  const hash = String(accessHash || '').trim()
+  if (!['audio', 'video', 'document'].includes(mediaKind) ||
+      !/^-100\d+$/.test(peerId) ||
+      !Number.isSafeInteger(parsedMessageId) || parsedMessageId <= 0 ||
+      !/^-?\d+$/.test(hash) || hash === '0') {
+    throw new Error('Telegram source mapping is incomplete. Re-scan the channel and retry the import.')
+  }
+
+  const { error } = await supabase
+    .from('telegram_source_mappings')
+    .upsert({
+      media_kind: mediaKind,
+      source_peer_id: peerId,
+      message_id: parsedMessageId,
+      source_access_hash: hash,
+    }, { onConflict: 'media_kind,source_peer_id,message_id' })
+
+  if (error) throw error
+}
+
+async function persistBookTelegramMappings(book) {
+  const mappings = []
+  const add = (peerId, messageId, accessHash) => {
+    if (!peerId && !messageId && !accessHash) return
+    mappings.push(upsertTelegramSourceMapping({
+      mediaKind: 'document',
+      sourcePeerId: peerId,
+      messageId,
+      accessHash,
+    }))
+  }
+
+  add(book?.telegram_source_peer_id, book?.telegram_message_id, book?.telegram_source_access_hash)
+  for (const volume of Array.isArray(book?.volumes) ? book.volumes : []) {
+    add(volume?.telegramSourcePeerId, volume?.telegramMessageId, volume?.telegramSourceAccessHash)
+  }
+  await Promise.all(mappings)
+}
+
+function stripTelegramVolumeCredentials(volumes) {
+  return (Array.isArray(volumes) ? volumes : []).map((volume) => {
+    const {
+      telegramSourceAccessHash,
+      telegram_source_access_hash,
+      ...safeVolume
+    } = volume || {}
+    return safeVolume
+  })
+}
+
 const PASSWORD_RECOVERY_SESSION_KEY = 'hj_password_recovery_active_v1'
 
 const hasPasswordRecoveryMarker = () => {
