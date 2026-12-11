@@ -1977,8 +1977,11 @@ export function App() {
         ...(Number.isFinite(messageId) ? { telegram_message_id: messageId } : {}),
         ...(Number.isFinite(messageId) && episode.telegram_source_channel ? { telegram_source_channel: String(episode.telegram_source_channel) } : {}),
         ...(Number.isFinite(messageId) && episode.telegram_source_peer_id ? { telegram_source_peer_id: String(episode.telegram_source_peer_id) } : {}),
-        ...(Number.isFinite(messageId) && episode.telegram_source_access_hash ? { telegram_source_access_hash: String(episode.telegram_source_access_hash) } : {}),
         ...(telegramImportKey ? { telegram_import_key: telegramImportKey } : {}),
+      }
+
+      if (episode.telegram_source_channel || episode.telegram_source_peer_id || episode.telegram_source_access_hash) {
+        await upsertTelegramSourceMapping({ mediaKind: 'audio', sourcePeerId: episode.telegram_source_peer_id, messageId, accessHash: episode.telegram_source_access_hash })
       }
 
       let result = await supabase.from('episodes').insert(hybridRow)
@@ -2415,13 +2418,13 @@ export function App() {
       telegram_message_id: Number.isFinite(messageId) ? messageId : null,
       telegram_source_channel: book.telegram_source_channel || null,
       telegram_source_peer_id: book.telegram_source_peer_id || null,
-      telegram_source_access_hash: book.telegram_source_access_hash || null,
       language: book.language || 'Tamil',
       access_type: serializeAccessType(book.accessType),
-      volumes: Array.isArray(book.volumes) ? book.volumes : [],
+      volumes: stripTelegramVolumeCredentials(book.volumes),
       status: normalizeContentStatus(book.status),
     }
 
+    await persistBookTelegramMappings(book)
     let result = await supabase.from('books').insert(row).select('*').single()
 
     if (result.error) {
@@ -2489,13 +2492,13 @@ export function App() {
         telegram_message_id: updates.telegram_message_id ? Number(updates.telegram_message_id) : null,
         telegram_source_channel: updates.telegram_source_channel || null,
         telegram_source_peer_id: updates.telegram_source_peer_id || null,
-        telegram_source_access_hash: updates.telegram_source_access_hash || null,
         language: updates.language || 'Tamil',
         access_type: serializeAccessType(updates.accessType),
-        volumes: Array.isArray(updates.volumes) ? updates.volumes : [],
+        volumes: stripTelegramVolumeCredentials(updates.volumes),
         status: normalizeContentStatus(updates.status),
       }
 
+      await persistBookTelegramMappings(updates)
       let result = await supabase.from('books').update(next).eq('id', supabaseId)
       if (result.error) {
         const message = String(result.error.message || '')
@@ -2655,9 +2658,12 @@ export function App() {
         telegram_message_id: Number.isFinite(messageId) ? messageId : null,
         telegram_source_channel: Number.isFinite(messageId) ? String(episode.telegram_source_channel || '') : null,
         telegram_source_peer_id: Number.isFinite(messageId) && episode.telegram_source_peer_id ? String(episode.telegram_source_peer_id) : null,
-        telegram_source_access_hash: Number.isFinite(messageId) && episode.telegram_source_access_hash ? String(episode.telegram_source_access_hash) : null,
         access_type: serializeAccessType(episode.accessType),
         available: episode.available !== false,
+      }
+
+      if (episode.telegram_source_channel || episode.telegram_source_peer_id || episode.telegram_source_access_hash) {
+        await upsertTelegramSourceMapping({ mediaKind: 'video', sourcePeerId: episode.telegram_source_peer_id, messageId, accessHash: episode.telegram_source_access_hash })
       }
 
       let result = await supabase.from('video_episodes').insert(row)
