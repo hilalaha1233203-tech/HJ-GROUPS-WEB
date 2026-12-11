@@ -42,6 +42,18 @@ test('Account-scoped Telegram access hashes are written only to the private mapp
   assert.match(migration, /using \(\(select public\.is_hj_admin\(\)\)\)/i)
 });
 
+test('Phase 4 cache metadata is private and additive', () => {
+  const phase4 = read('supabase/migrations/20261211120000_phase4_mtproto_r2_metadata.sql')
+  const app = read('src/App.jsx')
+  assert.match(phase4, /alter table public\.telegram_source_mappings/i)
+  assert.match(phase4, /add column if not exists document_id/i)
+  assert.match(phase4, /add column if not exists file_size/i)
+  assert.doesNotMatch(phase4, /alter table if exists public\.(episodes|video_episodes|books)/i)
+  assert.match(app, /document_id: telegramDocumentId/)
+  assert.match(app, /file_size: parsedFileSize/)
+  assert.match(app, /stripTelegramVolumeCredentials/)
+});
+
 test('Catalog and player preserve source peer identity for audio, video and books', () => {
   const catalog = read('functions/api/public-catalog.js')
   const normalizer = read('src/lib/telegramContent.js')

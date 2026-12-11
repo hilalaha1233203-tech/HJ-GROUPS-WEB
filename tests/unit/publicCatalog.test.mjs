@@ -179,7 +179,15 @@ test('public catalog projects immutable Telegram source peer IDs for audio and v
     const parsed = new URL(String(url))
     requests.push(parsed)
     const body = parsed.pathname.endsWith('/books')
-      ? JSON.stringify([{ id: 1, volumes: [{ telegramMessageId: 1, telegramSourcePeerId: '-100123456', telegramSourceAccessHash: 'private-hash-value' }] }])
+      ? JSON.stringify([{ id: 1, volumes: [{
+        telegramMessageId: 1,
+        telegramSourcePeerId: '-100123456',
+        telegramSourceAccessHash: 'private-hash-value',
+        telegramSourceDocumentId: 'private-document-id',
+        telegramSourceFileSize: 123456,
+        telegramSourceMimeType: 'audio/mpeg',
+        telegramSourceFileName: 'track.mp3',
+      }] }])
       : '[]'
     return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } })
   }
