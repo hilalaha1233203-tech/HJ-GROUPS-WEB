@@ -2432,6 +2432,10 @@ export function App() {
       const isSchemaMismatch =
         /column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205|relation .* does not exist/i.test(message)
 
+      if (isSchemaMismatch && (book.telegram_source_channel || book.telegram_source_peer_id)) {
+        throw new Error('Telegram source mapping columns are not installed. Apply the Phase 3 Telegram source mapping migration before importing channel books.')
+      }
+
       if (!isSchemaMismatch || !Number.isFinite(messageId)) {
         console.error('Supabase book insert error:', {
           code: result.error.code,
