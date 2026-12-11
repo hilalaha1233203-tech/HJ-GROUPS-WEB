@@ -24,7 +24,7 @@ function getTelegramSourceMetadata(message) {
     : mimeType.startsWith('video/') ? '.mp4'
     : ''
   const fileName = suppliedName || ('telegram-' + String(message?.messageId || 'media') + extension)
-  if (!/^\d+$/.test(documentId) || !Number.isSafeInteger(fileSize) || fileSize <= 0 || !mimeType) return null
+  if (!/^[1-9]\d*$/.test(documentId) || !Number.isSafeInteger(fileSize) || fileSize <= 0 || !mimeType) return null
   return { documentId, fileSize, mimeType, fileName }
 }
 
