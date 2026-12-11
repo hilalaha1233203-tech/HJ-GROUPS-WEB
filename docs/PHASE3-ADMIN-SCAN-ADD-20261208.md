@@ -1,7 +1,7 @@
 # Phase 3 — Admin Scan + Add
 
 Date: 2026-12-11 continuation  
-Status: **ADMIN SCAN + SOURCE-PINNED PLAYBACK CODE IMPLEMENTED; PRIVATE MAPPING SECURITY HARDENING ADDED; CI RE-RUN PENDING; LIVE TELEGRAM VERIFICATION NOT DONE.**
+Status: **ADMIN SCAN + SOURCE-PINNED PLAYBACK CODE, PRIVATE MAPPING SECURITY HARDENING + CI VERIFIED; LIVE TELEGRAM VERIFICATION NOT DONE.**
 
 ## Required admin workflow
 
@@ -40,7 +40,7 @@ The migration adds nullable channel/peer columns, creates the private RLS-protec
 
 ## Verification
 
-- HJ Web: automated quality checks for the Phase 3 branch have passed previously; private-mapping security changes require the current CI rerun to pass before this phase is marked code-verified.
+- HJ Web GitHub Actions run [#48698489501](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/48698489501) on commit `c0a7206e4c70d5073dfe675f3c5b65345056525d`: **SUCCESS**. Production dependency audit, lint, build, unit tests, Pages route smoke tests, secret scan, migration checks, and regression sanity checks passed.
 - Streaming Worker: Phase 3 CI passed on the earlier lifecycle-hardening commit. The private mapping service-role lookup and new tests are awaiting the current CI rerun.
 - Live runtime checks in CI are informational and do not prove MTProto authorization or real Telegram playback.
 
