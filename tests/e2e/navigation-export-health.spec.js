@@ -47,6 +47,16 @@ test.describe('HJ GROUPS navigation and export regression', () => {
       await expect(page.getByRole('button', { name: /Video Language: All/i }).first()).toBeVisible()
     }
 
+    // Authenticate before opening account/admin-only sections.
+    const login = page.getByRole('button', { name: /login/i }).first()
+    await login.click()
+    await expect(page.getByText('Password Login', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: /password login/i }).first().click()
+    await page.locator('.auth-field input[type="email"]').last().fill(process.env.E2E_ADMIN_EMAIL)
+    await page.locator('.auth-field input[type="password"]').last().fill(process.env.E2E_ADMIN_PASSWORD)
+    await page.getByRole('button', { name: /^login$/i }).click()
+    await expect(page.getByRole('button', { name: /Admin/i }).first()).toBeVisible({ timeout: 20_000 })
+
     // Account settings are inspected only; no profile/settings values are changed.
     await page.getByRole('button', { name: /Account/i }).last().click()
     await expect(page.getByRole('button', { name: /Settings/i }).first()).toBeVisible()
