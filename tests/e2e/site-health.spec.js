@@ -444,10 +444,11 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
     const health = await request.get(streamingURL + '/health')
     expect(health.status()).toBe(200)
 
+    const corsOrigin = process.env.PLAYWRIGHT_STREAMING_CORS_ORIGIN || 'https://hj-groups-web.pages.dev'
     const preflight = await request.fetch(streamingURL + '/telegram/messages', {
       method: 'OPTIONS',
       headers: {
-        Origin: process.env.PLAYWRIGHT_BASE_URL || 'https://hj-groups-web.pages.dev',
+        Origin: corsOrigin,
         'Access-Control-Request-Method': 'GET',
         'Access-Control-Request-Headers': 'authorization',
       },
@@ -461,8 +462,8 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
 
     expect(
       preflight.headers()['access-control-allow-origin'],
-      'streaming server must allow the website origin'
-    ).toBe(process.env.PLAYWRIGHT_BASE_URL || 'https://hj-groups-web.pages.dev')
+      'streaming server must allow the configured website origin'
+    ).toBe(corsOrigin)
   })
 
   test('public preview audio episode accepts browser range playback without 416 or 5xx', async ({ page }) => {
