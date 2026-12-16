@@ -77,10 +77,13 @@ test.describe('HJ GROUPS admin health', () => {
     await adminOverlay.locator('.admin-tabs button').filter({ hasText: /^.*Manage$/ }).click()
     const manageCategories = adminOverlay.locator('.admin-v2-category-grid button')
     await expect(manageCategories).toHaveCount(3)
-    const manageActions = adminOverlay.locator('.admin-v2-action-grid button')
-    for (const action of ['Edit', 'Delete', 'Bulk Edit', 'Bulk Delete']) {
-      await expect(manageActions.getByRole('button', { name: action, exact: true })).toBeVisible()
-    }
+    const manageActionButtons = [
+      adminOverlay.getByRole('button', { name: 'Edit', exact: true }),
+      adminOverlay.getByRole('button', { name: 'Delete', exact: true }),
+      adminOverlay.getByRole('button', { name: /Bulk Edit$/ }),
+      adminOverlay.getByRole('button', { name: /Bulk Delete$/ }),
+    ]
+    for (const button of manageActionButtons) await expect(button).toBeVisible()
 
     await adminOverlay.getByRole('button', { name: /Analytics/i }).first().click()
     await expect(adminOverlay.locator('.admin-episode-analytics')).toBeVisible()
