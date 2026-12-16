@@ -57,9 +57,19 @@ create index if not exists books_telegram_source_lookup_idx
 create index if not exists books_volumes_source_mapping_idx
   on public.books using gin (volumes jsonb_path_ops);
 
--- Old message-only unique indexes incorrectly prevent the same Telegram message
--- number from existing in two different source channels. Keep episode-number
--- uniqueness; replace only message identity with channel-peer + message ID.
+-- Preserve uniqueness for legacy rows whose original channel is unknown.
+-- Create these before dropping the old indexes so legacy message identity remains
+-- protected throughout the migration. New imports use peer ID + message ID below.
+create unique index if not exists episodes_story_legacy_message_unique
+  on public.episodes (story_id, telegram_message_id)
+  where telegram_source_peer_id is null and telegram_message_id is not null;
+
+create unique index if not exists video_episodes_story_legacy_message_unique
+  on public.video_episodes (video_story_id, telegram_message_id)
+  where telegram_source_peer_id is null and telegram_message_id is not null;
+
+-- The old message-only indexes prevent the same message number from being used
+-- in two different source channels. Replace them with channel-aware uniqueness.
 drop index if exists public.episodes_story_telegram_message_unique;
 drop index if exists public.video_episodes_story_telegram_message_unique;
 
