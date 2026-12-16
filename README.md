@@ -38,9 +38,10 @@ Required server environment variables:
 - EARN4LINK_API_TOKEN
 - HJ_PUBLIC_BASE_URL
 - UNLOCK_TOKEN_SECRET
-- SUPABASE_SERVICE_ROLE_KEY
+- SUPABASE_SECRET_KEY (preferred; new `sb_secret_...` key)
+- SUPABASE_SERVICE_ROLE_KEY (legacy JWT fallback only)
 
-These values must never be exposed through VITE_ variables or committed to Git.
+For Cloudflare Pages, add `SUPABASE_SECRET_KEY` as an encrypted secret in both Preview and Production environments. The Pages Functions send `sb_secret_...` only in the `apikey` header; legacy `service_role` JWT keys remain supported during migration. These values must never be exposed through VITE_ variables or committed to Git.
 
 The Admin Settings page controls the shortener toggle, primary/fallback provider, and unlock duration (default 360 minutes / 6 hours). A permanent shortener link is stored per content item and reused. Provider failure automatically falls through the configured provider chain.
 
