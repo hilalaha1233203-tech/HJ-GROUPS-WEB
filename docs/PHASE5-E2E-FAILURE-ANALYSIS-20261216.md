@@ -6,7 +6,7 @@ Status: **QUALITY CHECK PASS; BROWSER E2E BLOCKED BY UNAPPLIED DATABASE MIGRATIO
 
 ## Evidence from the first full browser run
 
-- Playwright run [#49797391608](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/49797391608) completed with 10 failed, 4 passed and 1 skipped tests.
+- Initial Playwright run [#49797391608](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/49797391608) completed with 10 failed, 4 passed and 1 skipped tests. The subsequent full run [#49798526958](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/49798526958) completed with 5 failed, 9 passed and 1 skipped tests. The five remaining failures were: Admin console-error guard, authenticated navigation console-error guard, public tabs console-error guard, password-reset telemetry CORS, and the real public-catalog integration check (HTTP 503).
 - The Pages Preview health endpoint returned `ok: true`; the UI shell rendered.
 - `GET /api/public-catalog` returned HTTP 503. The UI displayed “The story catalog is temporarily unavailable”.
 - Admin Manage smoke test had an ambiguous `Edit` locator that also matched `Bulk Edit`; the locator has been changed to exact accessible names.
@@ -55,3 +55,14 @@ Phase 4 depends on the Phase 3 table. Do not apply Phase 4 first.
 - The mobile episode-range test uses a deterministic 105-episode fixture.
 - Cloudflare RUM telemetry is isolated from application errors.
 - The real public-catalog integration test remains live and is expected to stay red until the schema migration dependency is approved and applied. It must not be converted into a passing test that merely expects the catalog outage.
+
+
+## Follow-up after second full Playwright run
+
+- Run [#49798526958](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/49798526958): **9 passed, 5 failed, 1 skipped**.
+- The mobile 105-episode range/pagination fixture passed; streaming server health/CORS preflight passed; live media playback remained intentionally skipped.
+- Confirmed the public tabs test had not installed the isolated empty-catalog fixture. Added that fixture so navigation smoke does not depend on the broken Preview catalog.
+- Corrected the Cloudflare Insights RUM test stub to echo the exact Preview origin and allow credentials; wildcard ACAO is invalid for credentialed requests.
+- Admin/navigation tests already install the catalog fixture. Their remaining console errors include several 400/500/503 responses from other application API calls; those have **not** been hidden or reclassified as successful.
+- The dedicated live public-catalog integration test still fails at `response.ok()` because the current Supabase schema is missing the Phase 3 source-identity columns. This is a real integration blocker, not a test-only failure.
+- Latest harness correction commit: `cf160ccfa69bfa82c1d54b7f8288bf76fed0e98f`. Quality Check run #1393 was still in progress at the time of this update. The Playwright workflow has not yet been observed running on this newest commit, so the fixture/CORS corrections are **not yet re-verified by a fresh browser run**.
