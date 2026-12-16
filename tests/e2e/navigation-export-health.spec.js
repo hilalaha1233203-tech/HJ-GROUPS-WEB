@@ -53,6 +53,8 @@ test.describe('HJ GROUPS navigation and export regression', () => {
     await page.getByRole('button', { name: /Settings/i }).first().click()
     await expect(page.getByText('Personalize & Protect Your Account', { exact: true })).toBeVisible()
     await expect(page.getByText('RECOVERY & SECURITY', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: /Back/i }).first().click()
+    await expect(page.getByText(/Administrator email is protected here/i)).toBeVisible()
 
     // Admin Analytics is opened read-only. The export button is checked for UI
     // presence only; it is not clicked because the Pages service-role binding
