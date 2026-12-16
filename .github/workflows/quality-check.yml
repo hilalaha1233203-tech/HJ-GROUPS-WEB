@@ -34,6 +34,14 @@ jobs:
             node --check "$file"
           done
 
+      - name: Guard private MTProto metadata from browser content writes
+        run: |
+          set -euo pipefail
+          if grep -nE 'sourceAccessHash|telegramSourceAccessHash|telegram_source_access_hash|telegram_source_document_id|telegram_source_file_size|telegram_source_mime_type|telegram_source_file_name' src/AdminContentV2.jsx; then
+            echo "Private Telegram access hashes/document metadata must remain in the Worker mapping table."
+            exit 1
+          fi
+
       - name: Dependency audit (production)
         run: |
           node <<'NODE'
