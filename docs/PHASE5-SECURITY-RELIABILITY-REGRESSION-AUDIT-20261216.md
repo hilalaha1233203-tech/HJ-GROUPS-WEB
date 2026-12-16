@@ -1,0 +1,64 @@
+# Phase 5 — Security, reliability and regression audit
+
+Audit date: 2026-12-16  
+Status: **AUTOMATED BRANCH CHECKS PASS; PRODUCTION READINESS BLOCKED BY UNAPPLIED SCHEMA, MISSING PAGES SECRET, AND UNVERIFIED PLAYBACK.**
+
+## Verified repository work
+
+- Phase 3 Admin Scan + Add remains a draft dependency: [PR #17](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/pull/17).
+- Phase 4 private MTProto metadata remains a draft: [PR #19](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/pull/19).
+- Phase 4 implementation keeps access hashes and document cache metadata in the RLS-protected `telegram_source_mappings` table; public episode/video/book rows and public book-volume JSON do not receive the access hash or Phase 4 cache fields.
+- Phase 4 CI [#49791382282](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/49791382282) and [#49791373887](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/49791373887) passed on the synchronized Phase 4 branch.
+- Phase 5 CI [#49792984619](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/49792984619) passed: production dependency audit, full dependency audit, lint, build, unit tests, Pages Functions route smoke tests, secret scan, migration filename checks, cover asset checks and source guards.
+- The full dependency audit initially found nine development-tree advisories (including one critical). `npm audit fix --package-lock-only` resolved them; the refreshed lockfile was committed to this draft branch. The audit then reported **zero vulnerabilities**. Updated lock versions include cross-spawn 7.1.2, eslint 10.17.0, Vite 8.4.4, and zod 4.6.7.
+- Mobile featured-hero artwork was reduced to 205 px for widths up to 450 px to address the recorded first-viewport overflow. The branch build and quality checks passed; a browser E2E rerun against this preview is still pending.
+
+## Production database — read-only inspection
+
+- Supabase migration history currently ends at `20261204031511_phase5v_dispatch_state_lockdown`.
+- Neither `20261208160000_phase3_telegram_source_mapping` nor `20261211120000_phase4_mtproto_r2_metadata` is recorded as applied.
+- Read-only `information_schema.columns` inspection found no `public.telegram_source_mappings` table and no `telegram_source_peer_id` columns on `episodes`, `books`, or `video_episodes`.
+- Therefore Phase 3/4 MTProto source mapping is **not production-operational**. Phase 3 schema must be reviewed/applied first; Phase 4 metadata migration follows. Both require explicit owner approval. No migration was applied.
+
+## Live production E2E findings
+
+Main-branch Playwright run [#49740384384](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/49740384384) produced six failure categories:
+
+1. Admin health test expects an obsolete `Audio Stories` tab inside the admin overlay; current admin navigation is `Overview / Create / Manage / Analytics / Security / Management & Settings`. The test selector needs updating.
+2. Admin User Export returned HTTP 401. Cloudflare Pages project inspection shows no `SUPABASE_SERVICE_ROLE_KEY` in either production or preview environment configuration. The export handler requires this server-side key. Adding it is a secret change and requires explicit approval.
+3. Latest Episodes E2E timed out waiting for the legacy direct `/rest/v1/episodes` request. The test's network assumption needs review against the current public-catalog route; the page itself rendered the existing catalog.
+4. Playback E2E did not observe a media request after selecting Episode 1. This is **NOT VERIFIED** and remains a release blocker until the correct deployed mapping, Worker and Telegram source are exercised.
+5. The live QA test expected a seeded `Empty Description` story that was not present in the production catalog. Treat this as a missing test fixture, not proof of a catalog regression.
+6. Mobile featured hero measured about 662 px against a 633 px first-viewport threshold at 375×812. The CSS correction is on this branch; it has not yet been browser-verified on the preview deployment.
+
+## Cloudflare and R2 inspection — read-only
+
+- The deployed Worker has secret bindings named `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_SESSION`, `TELEGRAM_BOT_TOKEN`, and Supabase service-role keys. Secret values were not read. A configured secret name or `telegramConfigured` status does **not** prove MTProto authorization or channel access; no Telegram RPC, channel scan or media playback was run.
+- Existing `hj-groups-media` R2 bucket is in APAC. Inspection found one approximately 455 KB public-catalog object under `streaming-cache/` and no MTProto media-cache objects. The existing two-day lifecycle was not changed.
+- R2 bucket CORS still lists retired Voroa/Vercel origins and does not list the Pages origin. The media path is Worker-proxied and uses Worker CORS. Bucket CORS and Pages environment bindings were not changed.
+- Current documented Workers Free limits: 100,000 requests/day, 10 ms CPU/request, 128 MB memory/isolate and 50 subrequests/request ([Cloudflare limits](https://developers.cloudflare.com/workers/platform/limits/)).
+- Current R2 Standard Free allowances: 10 GB-month storage, 1 million Class A and 10 million Class B operations/month, with free internet egress ([R2 pricing](https://developers.cloudflare.com/r2/pricing/)). Account monthly operation/storage consumption and actual MTProto CPU/memory use have not been measured; Free-plan feasibility is therefore **NOT VERIFIED**.
+- No production Worker deployment, R2 lifecycle change, Pages binding change or secret update was made.
+
+## Supabase advisors — read-only
+
+- Security: one warning — leaked-password protection is disabled ([Supabase guidance](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)). Enabling it changes Auth behavior and is not performed here.
+- Performance: five unindexed foreign keys and twenty currently unused indexes were reported. These are informational; no indexes were added or removed without query/workload evidence.
+- Health: no advisor findings returned.
+
+## Repository independence and preservation
+
+- Code search found no HJ-GROUPS-OF-FILES runtime dependency in HJ-GROUPS-WEB or HJ-Telegram-Streaming; the only Web match was historical migration documentation.
+- No bulk episode migration, media copy, compression, remapping or deletion was performed.
+- Episode Analytics was not changed.
+- Existing Bot API routes and access checks remain in place; no architecture/runtime migration was made.
+
+## Remaining gates
+
+- **REQUIRES MY APPROVAL:** apply Phase 3 and Phase 4 Supabase migrations, in dependency order.
+- **REQUIRES MY APPROVAL:** add `SUPABASE_SERVICE_ROLE_KEY` to Cloudflare Pages production (and preview if required) for Admin User Export.
+- **REQUIRES MY APPROVAL:** any production Pages/Worker CORS binding cleanup or other secret/binding changes.
+- **NOT VERIFIED:** MTProto session authorization, Admin channel scan, mapping persistence in the live database, first media fetch, R2 cache hit, Range/HEAD playback and Premium/VIP/Ads playback regression.
+- **NOT VERIFIED:** real Free-plan usage under the expected audience and media sizes.
+- **PENDING:** update stale Playwright selectors/network assumptions, provide a non-production QA fixture, and rerun browser E2E after the preview branch is testable.
+- All Phase 3/4 PRs remain draft. No PR was merged, no production deployment was made, and no production database migration was applied.
