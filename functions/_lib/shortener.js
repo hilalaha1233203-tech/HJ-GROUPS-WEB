@@ -8,6 +8,7 @@ import {
   randomToken,
   readJsonBody,
   safeReturnPath,
+  serviceRoleKey,
   supabaseJson,
   supabaseRequest,
   validPositiveId,
