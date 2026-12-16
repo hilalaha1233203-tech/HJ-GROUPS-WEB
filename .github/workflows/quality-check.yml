@@ -25,7 +25,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund --package-lock=false
+        run: npm install --no-audit --no-fund
 
       - name: Dependency audit (production)
         run: |
@@ -56,10 +56,11 @@ jobs:
           console.log('No high/critical production dependency vulnerabilities found.')
           NODE
 
-      - name: Development dependency advisory report
-        run: |
-          npm audit --json > /tmp/hj-web-audit.json || true
-          node -e "const a=require('/tmp/hj-web-audit.json'); console.log(JSON.stringify({metadata:a.metadata?.vulnerabilities, packages:Object.entries(a.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}))},null,2))"
+      - name: Refresh vulnerable lockfile entries
+        run: npm audit fix --package-lock-only --ignore-scripts
+
+      - name: Audit all dependencies
+        run: npm audit --audit-level=moderate
 
       - name: Lint
         run: npm run lint
@@ -379,6 +380,14 @@ jobs:
 
       - name: Verify generated cover assets and Pages limits
         run: npm run check:cover-assets
+
+      - name: Upload refreshed npm lockfile
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: hj-web-package-lock
+          path: package-lock.json
+          if-no-files-found: error
 
       - name: Guard against Supabase Storage and wsrv.nl runtime URL regressions
         run: npm run check:cover-source-urls
