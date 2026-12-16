@@ -2,7 +2,7 @@ name: HJ GROUPS Playwright Website Health
 
 on:
   push:
-    branches: [main]
+    branches: [main, phase5-e2e-regression-20261216]
   workflow_dispatch:
     inputs:
       playwright_base_url:
@@ -36,12 +36,14 @@ jobs:
 
       - name: Run public website health scan
         env:
-          PLAYWRIGHT_BASE_URL: ${{ github.event.inputs.playwright_base_url || 'https://hj-groups-web.pages.dev' }}
+          PLAYWRIGHT_BASE_URL: ${{ github.ref_name == 'phase5-e2e-regression-20261216' && 'https://phase5-e2e-regression-202612.hj-groups-web.pages.dev' || github.event.inputs.playwright_base_url || 'https://hj-groups-web.pages.dev' }}
           STRICT_QA: 'true'
           STRICT_TTS_QA: 'false'
           E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
           PLAYWRIGHT_STREAMING_URL: https://hj-telegram-streaming.hilalaha1233203.workers.dev
+          PLAYWRIGHT_STREAMING_CORS_ORIGIN: https://hj-groups-web.pages.dev
+          E2E_ALLOW_LIVE_MEDIA_PLAYBACK: 'false'
         run: npm run test:e2e
 
       - name: Upload Playwright report
