@@ -70,7 +70,8 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://cloudflareinsights.com/**', (route) => route.fulfill({
     status: 204,
     headers: {
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': 'https://phase5-e2e-regression-202612.hj-groups-web.pages.dev',
+      'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': '*',
     },
