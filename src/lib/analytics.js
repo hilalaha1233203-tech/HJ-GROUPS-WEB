@@ -11,8 +11,7 @@ function getAnonymousSessionId() {
   if (typeof window === 'undefined') return null
   try {
     const existing = window.localStorage.getItem(SESSION_KEY)
-    if (existing && /^hj_[A-Za-z0-9_-]{13,127}$/.test(existing)) return existing
-    if (existing) window.localStorage.removeItem(SESSION_KEY)
+    if (existing) return existing
     const randomPart = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID().replace(/-/g, '')
       : Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('')
