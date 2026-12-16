@@ -56,6 +56,11 @@ jobs:
           console.log('No high/critical production dependency vulnerabilities found.')
           NODE
 
+      - name: Development dependency advisory report
+        run: |
+          npm audit --json > /tmp/hj-web-audit.json || true
+          node -e "const a=require('/tmp/hj-web-audit.json'); console.log(JSON.stringify({metadata:a.metadata?.vulnerabilities, packages:Object.entries(a.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}))},null,2))"
+
       - name: Lint
         run: npm run lint
 
@@ -122,7 +127,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx wrangler@4.146.0 pages dev dist --ip 127.0.0.1 --port 8788 > /tmp/hj-pages.log 2>&1 &
+          npx wrangler@4.173.1 pages dev dist --ip 127.0.0.1 --port 8788 > /tmp/hj-pages.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
