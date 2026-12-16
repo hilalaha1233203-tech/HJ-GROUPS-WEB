@@ -49,7 +49,7 @@ test.describe('HJ GROUPS admin health', () => {
 
     // The current Create workflow replaces the obsolete Audio Stories / Books /
     // Videos top-level tabs with category and action cards.
-    await adminOverlay.getByRole('button', { name: /^Create$/i }).click()
+    await adminOverlay.locator('.admin-tabs button').filter({ hasText: /Create/ }).click()
     const createCategories = adminOverlay.locator('.admin-v2-category-grid button')
     await expect(createCategories).toHaveCount(3)
     await expect(createCategories.filter({ hasText: 'Audio' })).toBeVisible()
@@ -64,7 +64,7 @@ test.describe('HJ GROUPS admin health', () => {
 
     // Verify the import UI is present, but do not initiate a live Telegram scan.
     await createActions.filter({ hasText: 'Bulk Telegram Import' }).click()
-    await expect(adminOverlay.getByRole('button', { name: /^Scan Telegram$/i })).toBeVisible()
+    await expect(adminOverlay.getByRole('button', { name: /Scan Telegram/ })).toBeVisible()
 
     await createCategories.filter({ hasText: 'Books' }).click()
     await expect(adminOverlay.locator('.admin-v2-action-grid button').filter({ hasText: 'New Book' })).toBeVisible()
@@ -73,7 +73,7 @@ test.describe('HJ GROUPS admin health', () => {
     await expect(adminOverlay.locator('.admin-v2-action-grid button').filter({ hasText: 'New Video Story' })).toBeVisible()
 
     // Manage is also inspected read-only; destructive actions are not clicked.
-    await adminOverlay.getByRole('button', { name: /^Manage$/i }).click()
+    await adminOverlay.locator('.admin-tabs button').filter({ hasText: /^.*Manage$/ }).click()
     const manageCategories = adminOverlay.locator('.admin-v2-category-grid button')
     await expect(manageCategories).toHaveCount(3)
     const manageActions = adminOverlay.locator('.admin-v2-action-grid button')
@@ -97,7 +97,7 @@ test.describe('HJ GROUPS admin health', () => {
     const mobileMetrics = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
-      panel: document.querySelector('.admin-panel')?.getBoundingClientRect(),
+      panel: (() => { const rect = document.querySelector('.admin-panel')?.getBoundingClientRect(); return rect ? { left: rect.left, right: rect.right } : null })(),
     }))
     expect(mobileMetrics.scrollWidth).toBeLessThanOrEqual(mobileMetrics.viewport)
     expect(mobileMetrics.panel).toBeTruthy()
