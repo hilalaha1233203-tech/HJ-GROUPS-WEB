@@ -8,12 +8,31 @@ test.describe('HJ GROUPS navigation and export regression', () => {
     )
 
     const consoleErrors = []
+    const badResponses = []
+    await page.route('https://cloudflareinsights.com/**', (route) => route.fulfill({
+      status: 204,
+      headers: {
+        'Access-Control-Allow-Origin': 'https://phase5-e2e-regression-202612.hj-groups-web.pages.dev',
+        'Access-Control-Allow-Credentials': 'true',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers': '*',
+      },
+    }))
     await page.route('**/api/public-catalog*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, stories: [], episodes: [], books: [], videoStories: [], videoEpisodes: [] }) }))
     const pageErrors = []
     page.on('console', (message) => {
       if (message.type() === 'error') consoleErrors.push(message.text())
     })
     page.on('pageerror', (error) => pageErrors.push(error?.message || String(error)))
+    page.on('response', (response) => {
+      if (response.status() >= 400) {
+        badResponses.push({
+          status: response.status(),
+          method: response.request().method(),
+          url: response.url(),
+        })
+      }
+    })
 
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     await expect(page.getByText('Audio Stories', { exact: true }).first()).toBeVisible({ timeout: 20_000 })
