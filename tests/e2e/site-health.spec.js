@@ -270,6 +270,7 @@ test.describe('HJ GROUPS public website health', () => {
 })
 
 test('public tabs and modals open without crashing', async ({ page }) => {
+    await mockEmptyPublicCatalog(page)
     const labels = ['Home', 'Audio Stories', 'Books', 'Videos', 'VIP', 'Library', 'Login']
     const reports = []
 
