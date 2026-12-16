@@ -136,7 +136,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
 
     if (!ordered.length) return toast('Selected Telegram items are no longer available in the scan.', 'error')
 
-    const missingPeer = ordered.find((message) => !/^-100\d+$/.test(String(message.sourcePeerId || '')) || !/^-?\d+$/.test(String(message.sourceAccessHash || '')) || String(message.sourceAccessHash) === '0')
+    const missingPeer = ordered.find((message) => !/^-100\d+$/.test(String(message.sourcePeerId || '')))
     if (missingPeer) return toast('Telegram scan did not return a stable channel peer ID. Refresh the scan before importing; no episodes were added.', 'error')
 
     let currentActiveSource
@@ -275,11 +275,6 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                   telegram_message_id: messageId,
                   telegram_source_channel: source,
                   telegram_source_peer_id: sourcePeerId,
-                  telegram_source_access_hash: sourceAccessHash,
-                  telegram_source_document_id: sourceMetadata.documentId,
-                  telegram_source_file_size: sourceMetadata.fileSize,
-                  telegram_source_mime_type: sourceMetadata.mimeType,
-                  telegram_source_file_name: sourceMetadata.fileName,
                   available: true,
                   accessType: ['free'],
                 })
