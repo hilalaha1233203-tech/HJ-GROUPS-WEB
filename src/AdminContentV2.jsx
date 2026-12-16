@@ -99,7 +99,6 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
       const scanned = rawMessages.map((message) => ({
         ...message,
         sourcePeerId: String(message.sourcePeerId || data?.sourcePeerId || '').trim(),
-        sourceAccessHash: String(message.sourceAccessHash || data?.sourceAccessHash || '').trim(),
       })).filter((m) => category !== 'books' || /\.(pdf|epub)$/i.test(String(m.fileName || '')))
 
       setMessages((current) => {
@@ -138,7 +137,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
     if (!ordered.length) return toast('Selected Telegram items are no longer available in the scan.', 'error')
 
     const missingPeer = ordered.find((message) => !/^-100\d+$/.test(String(message.sourcePeerId || '')) || !/^-?\d+$/.test(String(message.sourceAccessHash || '')) || String(message.sourceAccessHash) === '0')
-    if (missingPeer) return toast('Telegram scan did not return a stable channel peer ID and access hash. Refresh the scan before importing; no episodes were added.', 'error')
+    if (missingPeer) return toast('Telegram scan did not return a stable channel peer ID. Refresh the scan before importing; no episodes were added.', 'error')
 
     let currentActiveSource
     try {
@@ -158,8 +157,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
 
     const messageIds = ordered.map((m) => Number(m.messageId))
     const sourcePeerId = String(ordered[0].sourcePeerId)
-    const sourceAccessHash = String(ordered[0].sourceAccessHash)
-    if (ordered.some((message) => String(message.sourcePeerId) !== sourcePeerId || String(message.sourceAccessHash) !== sourceAccessHash)) return toast('Selected items contain more than one Telegram channel identity. Scan one channel at a time.', 'error')
+    if (ordered.some((message) => String(message.sourcePeerId) !== sourcePeerId)) return toast('Selected items contain more than one Telegram channel identity. Scan one channel at a time.', 'error')
     setImporting(true)
     setProgress({ processed: 0, total: ordered.length, imported: 0, failed: 0, duplicates: 0 })
 
@@ -219,11 +217,6 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                   telegramMessageId: messageId,
                   telegramSourceChannel: source,
                   telegramSourcePeerId: sourcePeerId,
-                  telegramSourceAccessHash: sourceAccessHash,
-                  telegramSourceDocumentId: sourceMetadata.documentId,
-                  telegramSourceFileSize: sourceMetadata.fileSize,
-                  telegramSourceMimeType: sourceMetadata.mimeType,
-                  telegramSourceFileName: sourceMetadata.fileName,
                   type: /\.epub$/i.test(String(message.fileName || '')) ? 'epub' : 'pdf',
                 },
               ],
@@ -236,11 +229,6 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
               telegramMessageId: messageId,
               telegramSourceChannel: source,
               telegramSourcePeerId: sourcePeerId,
-              telegramSourceAccessHash: sourceAccessHash,
-              telegramSourceDocumentId: sourceMetadata.documentId,
-              telegramSourceFileSize: sourceMetadata.fileSize,
-              telegramSourceMimeType: sourceMetadata.mimeType,
-              telegramSourceFileName: sourceMetadata.fileName,
               type: /\.epub$/i.test(String(message.fileName || '')) ? 'epub' : 'pdf',
             })
             existing.add(messageKey)
