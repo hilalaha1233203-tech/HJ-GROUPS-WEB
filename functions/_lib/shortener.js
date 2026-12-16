@@ -363,7 +363,7 @@ export async function handleShortener(request) {
     if (path==='/api/shortener/complete' && request.method==='POST') {
       const cookies=parseCookies(request);
       const rawCode=String(cookies.hj_unlock_code||'').trim();
-      if (!rawCode) return jsonResponse(request,400,{error:'Unlock session is missing.'});
+      if (!rawCode) return jsonResponse(request,200,{ok:false,reason:'NO_PENDING_UNLOCK'});
       const secret=envString('UNLOCK_TOKEN_SECRET');
       if (!secret) return jsonResponse(request,503,{error:'Temporary unlock is not configured.'});
       const hash=await hmacHex(secret,rawCode);
