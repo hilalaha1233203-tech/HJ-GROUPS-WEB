@@ -31,15 +31,15 @@ export function bearerToken(request) {
 
 export function headersForCors(request) {
   const origin = String(request?.headers?.get('origin') || '').trim();
-  const configured = new Set(
-    envString('CORS_ALLOWED_ORIGINS')
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean)
-  );
+  const retiredOrigins = new Set([
+    'https://hj-groups-website.getvoroa.com',
+  ]);
+  const configured = envString('CORS_ALLOWED_ORIGINS')
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item && !retiredOrigins.has(item));
   const trusted = new Set([
     'https://hj-groups-web.pages.dev',
-    'https://hj-groups-website.getvoroa.com',
     'http://localhost:5173',
     'http://127.0.0.1:5173',
     ...configured,
