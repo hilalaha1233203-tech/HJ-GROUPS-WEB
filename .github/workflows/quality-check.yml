@@ -27,6 +27,13 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Syntax-check browser E2E specifications
+        run: |
+          set -euo pipefail
+          for file in tests/e2e/*.js; do
+            node --check "$file"
+          done
+
       - name: Dependency audit (production)
         run: |
           node <<'NODE'
