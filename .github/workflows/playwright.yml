@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      playwright_base_url:
+        description: 'Cloudflare Pages Preview URL to test (for example, the exact PR preview URL)'
+        required: true
+        type: string
   schedule:
     - cron: '30 14 * * *'
 
@@ -31,7 +36,7 @@ jobs:
 
       - name: Run public website health scan
         env:
-          PLAYWRIGHT_BASE_URL: https://hj-groups-web.pages.dev
+          PLAYWRIGHT_BASE_URL: ${{ github.event.inputs.playwright_base_url || 'https://hj-groups-web.pages.dev' }}
           STRICT_QA: 'true'
           STRICT_TTS_QA: 'false'
           E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
