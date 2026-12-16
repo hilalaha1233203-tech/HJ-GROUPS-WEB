@@ -67,24 +67,24 @@ test.describe('HJ GROUPS audio story description health', () => {
   ]
 
   async function mockStoryCatalogue(page) {
-    await page.route('https://yajkfglagnyvenddyvok.supabase.co/rest/v1/stories*', async (route) => {
+    await page.route('**/api/public-catalog*', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(stories.map((story) => ({
-          ...story,
-          cover_url: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80',
-          cover_path: '',
-          status: 'available',
-        }))),
-      })
-    })
-
-    await page.route('https://yajkfglagnyvenddyvok.supabase.co/rest/v1/episodes*', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: '[]',
+        headers: { 'Cache-Control': 'no-store' },
+        body: JSON.stringify({
+          ok: true,
+          stories: stories.map((story) => ({
+            ...story,
+            cover_url: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80',
+            cover_path: '',
+            status: 'available',
+          })),
+          episodes: [],
+          books: [],
+          videoStories: [],
+          videoEpisodes: [],
+        }),
       })
     })
   }
@@ -383,78 +383,62 @@ test.describe('HJ GROUPS TTS health', () => {
 
     const healthResponse = await request.get(baseURL + '/health')
     expect(healthResponse.status()).toBe(200)
-    const health = await healthResponse.json()
-    expect(health?.ttsProviders?.edge?.configured).toBe(true)
 
+    // TTS is intentionally authenticated and no official provider key has been
+    // configured for Production. Verify the anonymous boundary without making
+    // a paid provider request or assuming Edge TTS is enabled.
     const response = await request.post(baseURL + '/api/tts', {
-      data: {
-        text: 'வணக்கம் HJ GROUPS.',
-        language_code: 'ta-IN',
-        provider: 'auto',
-        speaker: 'ratan',
-        pace: 0.92,
-        temperature: 0.35,
-      },
-      timeout: 80_000,
+      data: { text: 'வணக்கம் HJ GROUPS.' },
+      timeout: 20_000,
     })
-
-    const status = response.status()
-    const errorBody = status === 200 ? '' : await response.text()
-    expect(status, errorBody).toBe(200)
-    const contentType = String(response.headers()['content-type'] || '')
-    expect(contentType).toMatch(/^audio\/mpeg(?:;|$)/i)
-
-    const provider = String(response.headers()['x-tts-provider'] || '')
-    expect(['sarvam', 'edge']).toContain(provider)
-
-    const audio = await response.body()
-    expect(audio.byteLength).toBeGreaterThan(1000)
+    expect(response.status()).toBe(401)
+    const payload = await response.json()
+    expect(payload?.code).toBe('TTS_AUTH_REQUIRED')
   })
 })
 
 test.describe('HJ GROUPS Telegram streaming health', () => {
-  test('Latest Episodes renders the 10 newest uploaded episodes globally in upload order', async ({ page }) => {
-    const episodeResponsePromise = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'GET' &&
-        response.url().includes('/rest/v1/episodes')
+  test('Latest Episodes renders the 10 newest uploaded episodes from the public catalog', async ({ page }) => {
+    const catalogResponsePromise = page.waitForResponse(
+      (response) => response.request().method() === 'GET'
+        && new URL(response.url()).pathname === '/api/public-catalog'
     )
 
     await page.goto('/?qa-latest=' + Date.now(), { waitUntil: 'domcontentloaded' })
     await expect(page.getByText('Latest Episodes', { exact: true })).toBeVisible({ timeout: 20_000 })
 
-    const response = await episodeResponsePromise
+    const response = await catalogResponsePromise
     expect(response.ok()).toBe(true)
+    const payload = await response.json()
+    expect(payload?.ok).toBe(true)
+    expect(Array.isArray(payload?.stories)).toBe(true)
+    expect(Array.isArray(payload?.episodes)).toBe(true)
 
-    const rows = await response.json()
-    expect(Array.isArray(rows)).toBe(true)
-
-    const validRows = rows.filter((row) => {
+    const storyIds = new Set(payload.stories.map((story) => String(story.id)))
+    const validRows = payload.episodes.filter((row) => {
+      if (!storyIds.has(String(row?.story_id))) return false
       const messageId = row?.telegram_message_id
       const importKey = String(row?.telegram_import_key || '').trim()
-      const canonical = messageId ? String(row?.story_id) + ':' + String(messageId) : ''
-      const duplicate = Boolean(messageId && importKey && canonical && importKey !== canonical)
-      return !duplicate
+      const sourcePeerId = String(row?.telegram_source_peer_id || '').trim()
+      const canonical = messageId
+        ? (sourcePeerId
+          ? String(row.story_id) + ':' + sourcePeerId + ':' + String(messageId)
+          : String(row.story_id) + ':' + String(messageId))
+        : ''
+      return !(messageId && importKey && canonical && importKey !== canonical)
     })
 
-    const expected = validRows
-      .slice()
-      .sort((a, b) => {
-        const aTime = Date.parse(a?.created_at || '')
-        const bTime = Date.parse(b?.created_at || '')
-        if (Number.isFinite(aTime) && Number.isFinite(bTime) && bTime !== aTime) return bTime - aTime
-        if (Number.isFinite(aTime) !== Number.isFinite(bTime)) return Number.isFinite(bTime) ? -1 : 1
-        return (Number(b?.id) || 0) - (Number(a?.id) || 0)
-      })
-      .slice(0, 10)
+    const expected = validRows.slice().sort((a, b) => {
+      const aTime = Date.parse(a?.created_at || '')
+      const bTime = Date.parse(b?.created_at || '')
+      if (Number.isFinite(aTime) && Number.isFinite(bTime) && bTime !== aTime) return bTime - aTime
+      if (Number.isFinite(aTime) !== Number.isFinite(bTime)) return Number.isFinite(bTime) ? -1 : 1
+      return (Number(b?.id) || 0) - (Number(a?.id) || 0)
+    }).slice(0, 10)
 
     const latestTitles = page.locator('.latest-list .latest-item h3')
-    await expect.poll(
-      async () => latestTitles.count(),
-      { timeout: 10_000 }
-    ).toBe(Math.min(10, expected.length))
-    const renderedTitles = await latestTitles.allTextContents()
-    expect(renderedTitles).toEqual(expected.map((row) => row.title))
+    await expect.poll(() => latestTitles.count(), { timeout: 10_000 }).toBe(Math.min(10, expected.length))
+    expect(await latestTitles.allTextContents()).toEqual(expected.map((row) => row.title))
   })
 
   test('streaming server health and CORS preflight', async ({ request }) => {
