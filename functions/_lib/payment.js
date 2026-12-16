@@ -4,6 +4,7 @@ import {
   hmacBytes,
   jsonResponse,
   readJsonBody,
+  serviceRoleKey,
   supabaseJson,
   supabaseRequest,
   validPositiveId,
@@ -219,7 +220,7 @@ export async function handlePayments(request) {
     }
     if(path==='/api/payments/health'&&request.method==='GET'){
       let adminEnabled=false; try{const v=await settings();adminEnabled=v?.payments?.enabled===true}catch{}
-      const configured=Boolean(envString('CASHFREE_CLIENT_ID')&&envString('CASHFREE_CLIENT_SECRET')&&envString('SUPABASE_SERVICE_ROLE_KEY'));
+      const configured=Boolean(envString('CASHFREE_CLIENT_ID')&&envString('CASHFREE_CLIENT_SECRET')&&serviceRoleKey());
       return jsonResponse(request,200,{enabled:runtimeEnabled()&&adminEnabled&&configured,adminEnabled,runtimeEnabled:runtimeEnabled(),environment:cashfreeEnvironment()||'sandbox',configured});
     }
     return jsonResponse(request,404,{error:'Not found'});
