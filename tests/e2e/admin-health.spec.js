@@ -8,6 +8,7 @@ test.describe('HJ GROUPS admin health', () => {
     )
 
     const consoleErrors = []
+    await page.route('**/api/public-catalog*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, stories: [], episodes: [], books: [], videoStories: [], videoEpisodes: [] }) }))
     const pageErrors = []
     page.on('console', (message) => {
       if (message.type() === 'error') consoleErrors.push(message.text())
@@ -78,7 +79,7 @@ test.describe('HJ GROUPS admin health', () => {
     await expect(manageCategories).toHaveCount(3)
     const manageActions = adminOverlay.locator('.admin-v2-action-grid button')
     for (const action of ['Edit', 'Delete', 'Bulk Edit', 'Bulk Delete']) {
-      await expect(manageActions.filter({ hasText: action })).toBeVisible()
+      await expect(manageActions.getByRole('button', { name: action, exact: true })).toBeVisible()
     }
 
     await adminOverlay.getByRole('button', { name: /Analytics/i }).first().click()
