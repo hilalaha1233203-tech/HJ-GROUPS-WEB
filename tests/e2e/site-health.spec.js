@@ -466,6 +466,11 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
   })
 
   test('public preview audio episode accepts browser range playback without 416 or 5xx', async ({ page }) => {
+    test.skip(
+      process.env.E2E_ALLOW_LIVE_MEDIA_PLAYBACK !== 'true',
+      'Live media playback is deferred until the final authorized MTProto session and source-mapping verification.'
+    )
+
     await page.goto('/?qa-media=' + Date.now(), { waitUntil: 'domcontentloaded' })
 
     const storyCard = page.locator('.story-card').first()
