@@ -436,6 +436,8 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
       return (Number(b?.id) || 0) - (Number(a?.id) || 0)
     }).slice(0, 10)
 
+    expect(expected.length, 'public catalog should contain episodes for Latest Episodes').toBeGreaterThan(0)
+
     const latestTitles = page.locator('.latest-list .latest-item h3')
     await expect.poll(() => latestTitles.count(), { timeout: 10_000 }).toBe(Math.min(10, expected.length))
     expect(await latestTitles.allTextContents()).toEqual(expected.map((row) => row.title))
