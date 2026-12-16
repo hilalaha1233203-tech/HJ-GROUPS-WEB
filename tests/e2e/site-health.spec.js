@@ -48,6 +48,35 @@ async function collectHealth(page, action) {
   return { consoleErrors, pageErrors, failedRequests, badResponses }
 }
 
+async function mockEmptyPublicCatalog(page) {
+  await page.route('**/api/public-catalog*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    headers: { 'Cache-Control': 'no-store' },
+    body: JSON.stringify({
+      ok: true,
+      stories: [],
+      episodes: [],
+      books: [],
+      videoStories: [],
+      videoEpisodes: [],
+    }),
+  }))
+}
+
+test.beforeEach(async ({ page }) => {
+  // Cloudflare Web Analytics RUM is a third-party telemetry request. Its
+  // cross-origin beacon is not part of application health and is isolated here.
+  await page.route('https://cloudflareinsights.com/**', (route) => route.fulfill({
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': '*',
+    },
+  }))
+})
+
 function mergeHealth(items) {
   return {
     consoleErrors: items.flatMap((item) => item.consoleErrors),
@@ -148,6 +177,7 @@ test.describe('HJ GROUPS audio story description health', () => {
 
 test.describe('HJ GROUPS public website health', () => {
   test('home shell loads', async ({ page }) => {
+    await mockEmptyPublicCatalog(page)
     const health = await collectHealth(page, async () => {
       await expect(page.locator('body')).toBeVisible()
       await expect(page.getByText('Audio Stories', { exact: true }).first()).toBeVisible()
@@ -279,6 +309,7 @@ test('public tabs and modals open without crashing', async ({ page }) => {
 
 test.describe('HJ GROUPS authentication UI health', () => {
   test('login and signup expose both password and email OTP methods', async ({ page }) => {
+    await mockEmptyPublicCatalog(page)
     const health = await collectHealth(page, async () => {
       const login = page.getByRole('button', { name: /login/i }).first()
       await expect(login).toBeVisible()
@@ -312,6 +343,7 @@ test.describe('HJ GROUPS authentication UI health', () => {
 
 test.describe('HJ GROUPS password recovery UI health', () => {
   test('password visibility toggle works on desktop and mobile', async ({ page }) => {
+    await mockEmptyPublicCatalog(page)
     const errors = []
     page.on('pageerror', (error) => errors.push(error?.message || String(error)))
     page.on('console', (message) => {
@@ -348,6 +380,7 @@ test.describe('HJ GROUPS password recovery UI health', () => {
   })
 
   test('dedicated reset route handles invalid or expired links without opening the normal site shell', async ({ page }) => {
+    await mockEmptyPublicCatalog(page)
     const errors = []
     page.on('pageerror', (error) => errors.push(error?.message || String(error)))
     page.on('console', (message) => {
@@ -517,6 +550,33 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
   })
 
   test('mobile episode range selector and Load More stay visible and functional', async ({ page }) => {
+    const fixtureStory = { id: 99001, title: 'QA Range Story', genre: 'Fantasy', language: 'Tamil', description: '', status: 'available' }
+    const fixtureEpisodes = Array.from({ length: 105 }, (_, index) => ({
+      id: 99100 + index,
+      story_id: fixtureStory.id,
+      episode_number: index + 1,
+      number: index + 1,
+      title: 'Episode ' + (index + 1),
+      type: 'audio',
+      telegram_message_id: 5000 + index,
+      language: 'Tamil',
+      available: true,
+      access_type: 'free',
+      created_at: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
+    }))
+    await page.route('**/api/public-catalog*', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'Cache-Control': 'no-store' },
+      body: JSON.stringify({
+        ok: true,
+        stories: [fixtureStory],
+        episodes: fixtureEpisodes,
+        books: [],
+        videoStories: [],
+        videoEpisodes: [],
+      }),
+    }))
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/?qa-range=' + Date.now(), { waitUntil: 'domcontentloaded' })
 
