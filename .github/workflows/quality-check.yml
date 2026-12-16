@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verify:
@@ -380,6 +380,17 @@ jobs:
 
       - name: Verify generated cover assets and Pages limits
         run: npm run check:cover-assets
+
+      - name: Commit refreshed dependency lockfile on Phase 4 branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/phase4-mtproto-r2-metadata-secure-20261211'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(deps): refresh npm lockfile security advisories"
+            git push
+          fi
 
       - name: Upload refreshed npm lockfile
         if: always()
