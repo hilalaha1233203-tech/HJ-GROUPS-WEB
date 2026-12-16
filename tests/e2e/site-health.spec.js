@@ -371,14 +371,7 @@ test.describe('HJ GROUPS password recovery UI health', () => {
 
 
 test.describe('HJ GROUPS TTS health', () => {
-  test('production TTS endpoint returns playable audio', async ({ request }) => {
-    test.skip(
-      process.env.STRICT_TTS_QA !== 'true',
-      'Set STRICT_TTS_QA=true to run the live TTS audio smoke test.'
-    )
-
-    test.setTimeout(90_000)
-
+  test('anonymous TTS requests are rejected before provider selection', async ({ request }) => {
     const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'https://hj-groups-web.pages.dev'
 
     const healthResponse = await request.get(baseURL + '/health')
