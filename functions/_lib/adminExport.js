@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { isAdminUser, envString, headersForCors, jsonResponse } from './runtime.js'
+import { isAdminUser, envString, headersForCors, jsonResponse, serviceRoleKey } from './runtime.js'
 
 const DEFAULT_SUPABASE_URL = 'https://yajkfglagnyvenddyvok.supabase.co'
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
