@@ -8,6 +8,7 @@ test.describe('HJ GROUPS navigation and export regression', () => {
     )
 
     const consoleErrors = []
+    await page.route('**/api/public-catalog*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, stories: [], episodes: [], books: [], videoStories: [], videoEpisodes: [] }) }))
     const pageErrors = []
     page.on('console', (message) => {
       if (message.type() === 'error') consoleErrors.push(message.text())
