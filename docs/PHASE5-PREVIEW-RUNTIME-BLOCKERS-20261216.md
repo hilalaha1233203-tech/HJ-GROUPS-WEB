@@ -1,14 +1,14 @@
 # Phase 5 — Preview runtime blockers (updated 2026-12-17)
 
-Status: **QUALITY CHECK PASS; PREVIEW BROWSER E2E FAILS; PRODUCTION CUTOVER NO-GO.**
+Status: **CURRENT QUALITY CHECK PASS; PREVIOUS PREVIEW BROWSER E2E HAD 3 FAILURES; PRODUCTION CUTOVER NO-GO.**
 
 ## Latest verified browser run
 
 - Playwright run [#49823124591](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/49823124591), commit `9257e17dfb6c8de712b7cfd1527b26576531113c`: **11 passed, 3 failed, 1 skipped**.
-- Quality Check run [#49823136830](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/49823136830): **PASS**.
+- Latest Quality Check run [#50014882365](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/50014882365): **PASS** on current PR #20 head `ef8f6d5c182c687ce55dffabbe5ea55be1316e53`.
 - Preview health wait passed. Browser E2E reached the exact Preview deployment; this is not a Pages build/startup failure.
 - The three failing tests are Admin health/navigation, navigation/export/auth boundary, and the live Latest Episodes public-catalog integration test.
-- The catalog test fails because `GET /api/public-catalog` is not successful. Read-only schema checks and Supabase Postgres logs identify missing Phase 3 source identity columns as the cause.
+- At the time of this Playwright run, `GET /api/public-catalog` failed because Phase 3 source identity columns were missing. Phase 3 has since been applied and verified on 2026-12-17; a fresh browser E2E run against a Preview deployment with the current database schema is still required.
 - Admin API requests continue to return server errors. They are not being suppressed or reclassified as passes.
 
 ## Preview secret configuration — current correction
@@ -38,26 +38,25 @@ The prior Preview run recorded these failures:
 
 The latest run still has two Admin/navigation-related test failures. Exact endpoint-by-endpoint attribution for the latest run remains pending; do not claim that every failure is solely caused by the missing Preview secret.
 
-## Database dependency — independently confirmed
+## Database dependency — Phase 3 applied, Phase 4 pending
 
-Read-only inspection of Supabase project `yajkfglagnyvenddyvok` established:
-- `public.episodes` contains 951 rows and lacks `telegram_source_channel` and `telegram_source_peer_id`.
-- `public.books` and `public.video_episodes` also lack the Phase 3 source identity columns.
-- `public.telegram_source_mappings` does not exist.
-- Applied migrations end at `20261204031511_phase5v_dispatch_state_lockdown`; Phase 3 `20261208160000_phase3_telegram_source_mapping` and Phase 4 `20261211120000_phase4_mtproto_r2_metadata` are not applied.
-- Supabase Postgres logs from the Preview E2E window record SQLSTATE `42703` for missing `telegram_source_channel` columns in episodes, books and video_episodes.
-- The public catalog requests those columns and correctly returns HTTP 503 rather than publishing an incomplete catalog.
+On 2026-12-17, the owner approved Phase 3 only. Migration `20261217093720_phase3_telegram_source_mapping` was applied successfully to project `yajkfglagnyvenddyvok`.
 
-Required migration order, only after explicit owner approval:
-1. Apply reviewed Phase 3 `20261208160000_phase3_telegram_source_mapping`.
-2. Apply Phase 4 `20261211120000_phase4_mtproto_r2_metadata`.
-3. Refresh PostgREST schema cache and re-run read-only schema/catalog checks.
-4. Re-run the full Preview E2E suite.
+Post-apply verification confirmed:
+- `public.telegram_source_mappings` exists with RLS enabled and one admin policy.
+- Both Telegram source identity columns exist on `episodes`, `video_episodes`, and `books`.
+- All eight expected migration indexes exist.
+- `public.episodes` remains at 951 rows; mapping table remains empty (0 rows). No bulk import or media changes occurred.
+- Migration history records `phase3_telegram_source_mapping`.
+
+Phase 4 migration `20261211120000_phase4_mtproto_r2_metadata` remains unapplied and requires separate explicit approval. Do not apply it based only on a general “continue” request.
+
+Next database steps after Phase 4 approval: apply Phase 4, verify the four metadata columns and constraints, then rerun the public catalog and Preview browser E2E tests.
 
 ## Safety
 
 - No Pages binding or secret was changed.
-- No SQL migration was applied.
+- Phase 3 migration only was applied after explicit approval; Phase 4 remains unapplied.
 - No production deployment or PR merge was performed.
 - No R2 object/lifecycle rule, original Telegram media, or Supabase Storage object was changed.
 - No bulk episode migration/mapping was performed.
