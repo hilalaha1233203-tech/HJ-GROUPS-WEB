@@ -1,5 +1,6 @@
 import {
   authenticateUser,
+  bearerToken,
   jsonResponse,
   supabaseJson,
   supabaseRequest,
@@ -23,7 +24,11 @@ export async function handleAnalyticsLinkSession(request) {
     const response = await supabaseRequest('/rest/v1/analytics_session_links', {
       method: 'POST',
       body: { session_id: sessionId, user_id: user.id },
-      headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      role: 'user',
+      headers: {
+        authorization: bearerToken(request),
+        Prefer: 'resolution=ignore-duplicates,return=minimal',
+      },
     });
 
     if (!response.ok) return jsonResponse(request, 500, { error: 'Analytics session link failed.' });
