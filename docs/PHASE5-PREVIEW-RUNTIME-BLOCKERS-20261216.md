@@ -62,3 +62,15 @@ Next database steps after Phase 4 approval: apply Phase 4, verify the four metad
 - No bulk episode migration/mapping was performed.
 - Episode Analytics was not modified.
 - MTProto authorization, live channel scanning, source mapping persistence and real playback remain unverified and deferred to the final stage.
+
+
+## Latest verification — 2026-12-18 (run #50289347947)
+
+- Current PR #20 Preview deployment matched tested commit `6e233a85f89d125de68a1efb07786d1f4b0f44be`; health wait passed.
+- Playwright: **12 passed, 2 failed**. Remaining failures are Admin health/navigation. Exact server errors include 500 from shortener entitlements/status, Ads entitlements, Admin analytics and VIP access; Google identity authorization returns 404.
+- Preview `/health` explicitly reports `supabaseServerConfigured:false`. The Admin/entitlement endpoints rely on privileged server access. Supabase policies for `ad_unlocks` and `shortener_unlocks` deny browser roles, so switching to a public key is not a valid workaround.
+- Owner action: add the existing `SUPABASE_SECRET_KEY` to Pages Preview only using the documented Wrangler Pages command with `--env preview`; do not disclose the value. Deploy a fresh Preview and rerun E2E.
+- Google backup identity linking returns 404 from Supabase Auth. If that feature remains required, enable Manual Linking in Authentication → Providers and rerun its test. No Auth setting changed.
+- Web Quality Check [#50289347914](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/50289347914) and Worker Verify [#50288315306](https://github.com/hilalaha1233203-tech/HJ-Telegram-Streaming/actions/runs/50288315306) both passed.
+- Phase 4 metadata migration remains unapplied and requires separate approval. MTProto authorization, channel scan, mapping persistence, R2 cache fill/hit and real playback remain unverified.
+- No Production deploy/merge, secret change, migration, data/media mutation, or Episode Analytics change was made. **Production remains NO-GO.**
