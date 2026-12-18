@@ -105,7 +105,8 @@ test.describe('HJ GROUPS navigation and export regression', () => {
     expect(mobileMetrics.scrollWidth).toBeLessThanOrEqual(mobileMetrics.width)
 
     expect(pageErrors, 'unexpected page errors').toEqual([])
-    expect(consoleErrors, 'unexpected console errors').toEqual([])
+    expect(badResponses, 'unexpected HTTP 4xx/5xx responses').toEqual([])
+    expect(consoleErrors, 'unexpected console errors; failed HTTP responses: ' + JSON.stringify(badResponses)).toEqual([])
   })
 
   test('admin user export rejects unauthenticated requests', async ({ request }) => {
