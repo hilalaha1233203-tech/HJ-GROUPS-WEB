@@ -1778,3 +1778,37 @@ This addendum supersedes earlier Phase 3 schema statements above where they conf
 5. Complete the final MTProto authorization/channel scan and real playback acceptance only at the explicitly deferred pre-production stage. No Telegram session was added or regenerated.
 
 No merge, production deployment, secret change, bulk episode mapping, original Telegram media change, or Episode Analytics change was performed.
+
+
+## Section 32 — 2026-12-18 Phase 5 regression follow-up
+
+This section supersedes the PR head and CI/E2E run numbers in the earlier Dec 18 snapshot. All checks below are branch/Preview checks only.
+
+### Code fixes completed on Draft branches
+
+- Web PR #20 branch `phase5-e2e-regression-20261216`: fixed the Audio and Video import path so a sanitized Admin Scan result (peer ID + message ID only) does not trigger a redundant browser-side private mapping upsert that requires an access hash and Phase 4 document metadata. The Streaming Worker already persists the private mapping during the authenticated scan and strips the access hash from the browser response. The browser now performs a mapping upsert only when a complete private metadata set is explicitly present.
+- Added a unit regression guard for both Audio and Video paths. Web Quality Check run #50274480329 on commit `4583a4d47b34a5e2b352f46473d0a72a9f821c7f`: **SUCCESS** (lint, build, unit tests, route/security/source guards).
+- Streaming Worker PR #15 branch `phase4-mtproto-r2-cache-secure-20261211`: the private mapping and episode-chunk key resolver now accepts `SUPABASE_SECRET_KEY` first and retains `SUPABASE_SERVICE_ROLE_KEY` as a compatibility fallback. Added a regression test for the `sb_secret_` key name.
+- Worker CI run #50274358597 on commit `54640038f1056d303d5c11aed542d14f66139a6b`: **SUCCESS**; 51 tests passed, dependency audit passed, Wrangler dry-run passed, and containerless source guard passed.
+
+### Latest Pages Preview browser result
+
+- Preview deployment `731fed98-8dfe-4f7f-a95b-1e578445ed63` was built from Web commit `4583a4d47b34a5e2b352f46473d0a72a9f821c7f`; deployment stage succeeded.
+- Preview environment metadata still does not contain `SUPABASE_SECRET_KEY`. No secret value was read or changed.
+- Playwright run #50274480280: **12 passed, 2 failed**. The public Latest Episodes/catalog integration test passed. The two failures are Admin navigation/API checks: shortener entitlements/status, ads entitlements, admin analytics, admin VIP access and admin Playwright returned 500/503 responses; a navigation check also recorded related failed-resource console errors.
+- These failures are consistent with the missing Preview-only server credential, but the causal fix must be verified by rerunning E2E after the same existing secret is configured in Preview. Do not suppress these failures or weaken the assertions.
+- Production Pages secret configuration was not changed. A Preview-only secret setup is still blocked because the secret value is not readable from the Cloudflare API and must not be copied into chat or source control.
+
+### R2 cache retention — read-only live check
+
+- Bucket `hj-groups-media` has an enabled lifecycle rule for prefix `streaming-cache/` with `maxAge=172800` seconds (2 days).
+- The rule already matches the on-demand streaming cache prefix. No lifecycle rule or R2 object was changed.
+
+### Current readiness and safety
+
+- Web PR #17, #19, #20 and Streaming Worker PR #15 remain Draft/open. No merge or Production deployment was performed.
+- Production Phase 3 schema remains applied; source mapping table still has 0 rows and the 951 existing episodes remain intact.
+- Phase 4 metadata migration remains unapplied and requires separate explicit approval.
+- Live MTProto authorization, channel scan, selected import, source mapping write, R2 cache fill, and actual media playback remain **NOT VERIFIED**.
+- No Telegram session value was read or changed; no bulk mapping, original Telegram media deletion, Supabase Storage deletion, or Episode Analytics modification occurred.
+- **Production cutover remains NO-GO.** Automated code checks are green, but Preview Admin API checks and final Telegram/media acceptance are still outstanding.
