@@ -155,3 +155,12 @@ test('analytics event payload contains only columns defined by user_activity', (
   assert.doesNotMatch(row, /\.\.\.identity/)
   assert.doesNotMatch(row, /is_admin/)
 })
+
+
+test('admin sessions are excluded from analytics account linking on both client and server', () => {
+  const client = fs.readFileSync('src/lib/analytics.js', 'utf8')
+  const server = fs.readFileSync('functions/_lib/analytics.js', 'utf8')
+  assert.match(client, /session\.user\.app_metadata\?\.role/)
+  assert.match(server, /user\.app_metadata\?\.role/)
+  assert.match(server, /linked: false/)
+})
