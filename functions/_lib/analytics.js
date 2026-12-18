@@ -1,5 +1,6 @@
 import {
   authenticateUser,
+  bearerToken,
   jsonResponse,
   supabaseJson,
   supabaseRequest,
@@ -12,6 +13,9 @@ export async function handleAnalyticsLinkSession(request) {
 
   const user = await authenticateUser(request);
   if (!user?.id) return jsonResponse(request, 401, { error: 'Unauthorized' });
+  if (String(user.app_metadata?.role || '').toLowerCase() === 'admin') {
+    return jsonResponse(request, 200, { linked: false });
+  }
 
   try {
     const body = await readJsonBody(request);
@@ -23,10 +27,14 @@ export async function handleAnalyticsLinkSession(request) {
     const response = await supabaseRequest('/rest/v1/analytics_session_links', {
       method: 'POST',
       body: { session_id: sessionId, user_id: user.id },
-      headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      role: 'user',
+      headers: {
+        authorization: bearerToken(request),
+        Prefer: 'return=minimal',
+      },
     });
 
-    if (!response.ok) return jsonResponse(request, 500, { error: 'Analytics session link failed.' });
+    if (!response.ok && response.status !== 409) return jsonResponse(request, 500, { error: 'Analytics session link failed.' });
     return jsonResponse(request, 200, { linked: true });
   } catch {
     return jsonResponse(request, 400, { error: 'Invalid analytics session link request.' });

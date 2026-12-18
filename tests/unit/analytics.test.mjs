@@ -129,3 +129,38 @@ test('analytics session links are routed through the authenticated backend endpo
   assert.match(server, /session_id/)
   assert.match(root, /\/api\/analytics\/link-session/)
 })
+
+
+test('Pages analytics session linking uses the signed-in user role and remains idempotent without broad SELECT grants', () => {
+  const handler = fs.readFileSync('functions/_lib/analytics.js', 'utf8')
+  assert.match(handler, /role: 'user'/)
+  assert.match(handler, /authorization: bearerToken\(request\)/)
+  assert.match(handler, /Prefer: 'return=minimal'/)
+  assert.match(handler, /response\.status !== 409/)
+  assert.doesNotMatch(handler, /resolution=ignore-duplicates/)
+})
+
+test('Pages Web Push reads and writes only the signed-in user rows through RLS', () => {
+  const handler = fs.readFileSync('functions/_lib/webPush.js', 'utf8')
+  assert.match(handler, /role:'user'/)
+  assert.match(handler, /authorization:bearerToken\(request\)/)
+})
+
+
+test('analytics event payload contains only columns defined by user_activity', () => {
+  const analytics = fs.readFileSync('src/lib/analytics.js', 'utf8')
+  const row = analytics.slice(analytics.indexOf('    const row = {'), analytics.indexOf('    const { error }', analytics.indexOf('    const row = {')))
+  assert.match(row, /user_id: identity\.user_id/)
+  assert.match(row, /session_id: identity\.session_id/)
+  assert.doesNotMatch(row, /\.\.\.identity/)
+  assert.doesNotMatch(row, /is_admin/)
+})
+
+
+test('admin sessions are excluded from analytics account linking on both client and server', () => {
+  const client = fs.readFileSync('src/lib/analytics.js', 'utf8')
+  const server = fs.readFileSync('functions/_lib/analytics.js', 'utf8')
+  assert.match(client, /session\.user\.app_metadata\?\.role/)
+  assert.match(server, /user\.app_metadata\?\.role/)
+  assert.match(server, /linked: false/)
+})

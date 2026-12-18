@@ -8327,3 +8327,50 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   font-size: 14px;
   line-height: 1.45;
 }
+
+
+/* Compact the featured story on small screens without clipping the artwork. */
+@media (max-width: 450px) {
+  .hero-section {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .hero-copy h1 {
+    font-size: clamp(28px, 8vw, 35px);
+    line-height: 1;
+    margin: 4px 0 8px;
+  }
+
+  .hero-copy p {
+    -webkit-line-clamp: 3;
+    font-size: 13px;
+    line-height: 1.35;
+    margin: 0;
+  }
+
+  .hero-actions {
+    margin: 10px 0 6px;
+    gap: 6px;
+  }
+
+  .hero-actions button {
+    min-height: 46px;
+    padding: 10px 12px;
+  }
+
+  .hero-meta {
+    gap: 6px;
+  }
+
+  .hero-meta span {
+    padding: 5px 7px;
+    font-size: 10px;
+  }
+
+  .hero-art,
+  .hero-art img {
+    height: 168px;
+    min-height: 0;
+  }
+}

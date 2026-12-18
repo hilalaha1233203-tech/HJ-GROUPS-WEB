@@ -38,6 +38,8 @@ test('Account-scoped Telegram access hashes are written only to the private mapp
   assert.match(app, /from\('telegram_source_mappings'\)/)
   assert.match(app, /onConflict: 'media_kind,source_peer_id,message_id'/)
   assert.match(app, /stripTelegramVolumeCredentials/)
+  assert.equal((app.match(/if \(episode\.telegram_source_access_hash && episode\.telegram_source_document_id && episode\.telegram_source_file_size && episode\.telegram_source_mime_type && episode\.telegram_source_file_name\)/g) || []).length, 2)
+  assert.doesNotMatch(app, /if \(episode\.telegram_source_channel \|\| episode\.telegram_source_peer_id \|\| episode\.telegram_source_access_hash\)/)
   assert.match(migration, /grant select, insert, update, delete on table public\.telegram_source_mappings to authenticated, service_role/i)
   assert.match(migration, /using \(\(select public\.is_hj_admin\(\)\)\)/i)
 });
@@ -66,6 +68,8 @@ test('Catalog and player preserve source peer identity for audio, video and book
   assert.match(normalizer, /telegramSourcePeerId/)
   assert.match(secureMedia, /source_peer_id=/)
   assert.match(secureMedia, /immutable channel peer\/access mapping/)
+  assert.match(secureMedia, /!\/\^-100\\d\+\$\/\.test\(peerId\)/)
+  assert.doesNotMatch(secureMedia, /\\\\d/)
 })
 
 test('Audio/video persistence uses channel-scoped import identity', () => {

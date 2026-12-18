@@ -2,7 +2,7 @@ name: Quality Check
 
 on:
   push:
-    branches: [main, fix/pages-guard-cover-tts-cache-20261203, phase3-admin-scan-add-20261208, phase4-mtproto-r2-metadata-secure-20261211]
+    branches: [main, fix/pages-guard-cover-tts-cache-20261203, phase3-admin-scan-add-20261208, phase4-mtproto-r2-metadata-secure-20261211, phase5-e2e-regression-20261216]
   pull_request:
     branches: [main, phase2/containerless-pages-migration-20261008, phase5u-cover-assets-20261012, phase5v-egress-polling-20261012, phase3-admin-scan-add-20261208, phase4-mtproto-r2-metadata-secure-20261211]
   workflow_dispatch:
@@ -26,6 +26,21 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+
+      - name: Syntax-check browser E2E specifications
+        run: |
+          set -euo pipefail
+          for file in tests/e2e/*.js; do
+            node --check "$file"
+          done
+
+      - name: Guard private MTProto metadata from browser content writes
+        run: |
+          set -euo pipefail
+          if grep -nE 'sourceAccessHash|telegramSourceAccessHash|telegram_source_access_hash|telegram_source_document_id|telegram_source_file_size|telegram_source_mime_type|telegram_source_file_name' src/AdminContentV2.jsx; then
+            echo "Private Telegram access hashes/document metadata must remain in the Worker mapping table."
+            exit 1
+          fi
 
       - name: Dependency audit (production)
         run: |

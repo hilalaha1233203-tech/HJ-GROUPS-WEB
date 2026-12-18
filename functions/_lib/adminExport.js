@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { isAdminUser, envString, headersForCors, jsonResponse } from './runtime.js'
+import { isAdminUser, envString, headersForCors, jsonResponse, serviceRoleKey } from './runtime.js'
 
 const DEFAULT_SUPABASE_URL = 'https://yajkfglagnyvenddyvok.supabase.co'
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -978,7 +978,7 @@ export function buildAdminExportWorkbook(model) {
 export async function handleAdminUserExport(request) {
   if (request.method !== 'GET') return jsonResponse(request,405,{error:'Method not allowed'},{Allow:'GET'});
 
-  const serviceKey=envString('SUPABASE_SERVICE_ROLE_KEY');
+  const serviceKey=serviceRoleKey();
   const supabaseUrl=envString('VITE_SUPABASE_URL') || envString('SUPABASE_URL') || DEFAULT_SUPABASE_URL;
   const authorization=String(request.headers.get('authorization')||'');
   const accessToken=authorization.startsWith('Bearer ')?authorization.slice(7).trim():'';

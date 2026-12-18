@@ -2,8 +2,13 @@ name: HJ GROUPS Playwright Website Health
 
 on:
   push:
-    branches: [main]
+    branches: [main, phase5-e2e-regression-20261216]
   workflow_dispatch:
+    inputs:
+      playwright_base_url:
+        description: 'Cloudflare Pages Preview URL to test (for example, the exact PR preview URL)'
+        required: true
+        type: string
   schedule:
     - cron: '30 14 * * *'
 
@@ -29,28 +34,64 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
+      - name: Wait for the exact Pages preview commit to become healthy
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ github.ref_name == 'phase5-e2e-regression-20261216' && 'https://phase5-e2e-regression-202612.hj-groups-web.pages.dev' || github.event.inputs.playwright_base_url || 'https://hj-groups-web.pages.dev' }}
+          EXPECTED_PAGES_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if curl -fsS "$PLAYWRIGHT_BASE_URL/health" > /tmp/hj-groups-health.json; then
+              actual_commit="$(node -e "const h=require('/tmp/hj-groups-health.json');process.stdout.write(String(h.deploymentCommit||''))")"
+              if [[ "$actual_commit" == "$EXPECTED_PAGES_COMMIT" ]]; then
+                cat /tmp/hj-groups-health.json
+                exit 0
+              fi
+              echo "Waiting for Pages commit $EXPECTED_PAGES_COMMIT; current preview commit is ${actual_commit:-unknown}."
+            fi
+            sleep 5
+          done
+          echo "The exact Pages preview commit did not become healthy within 150 seconds."
+          exit 1
+
       - name: Run public website health scan
         env:
-          PLAYWRIGHT_BASE_URL: https://hj-groups-web.pages.dev
+          PLAYWRIGHT_BASE_URL: ${{ github.ref_name == 'phase5-e2e-regression-20261216' && 'https://phase5-e2e-regression-202612.hj-groups-web.pages.dev' || github.event.inputs.playwright_base_url || 'https://hj-groups-web.pages.dev' }}
           STRICT_QA: 'true'
           STRICT_TTS_QA: 'false'
           E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
           PLAYWRIGHT_STREAMING_URL: https://hj-telegram-streaming.hilalaha1233203.workers.dev
+          PLAYWRIGHT_STREAMING_CORS_ORIGIN: https://hj-groups-web.pages.dev
+          E2E_ALLOW_LIVE_MEDIA_PLAYBACK: 'false'
         run: npm run test:e2e
 
-      - name: Upload Playwright report
+      - name: Remove sensitive browser traces before artifact upload
         if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: hj-groups-playwright-report
-          path: playwright-report/
-          if-no-files-found: ignore
+        run: |
+          set -euo pipefail
+          for directory in playwright-report test-results; do
+            if [[ -d "$directory" ]]; then
+              find "$directory" -type f \( -name '*.zip' -o -name '*.har' -o -name '*.webm' -o -name '*.png' \) -delete
+            fi
+          done
 
-      - name: Upload test artifacts
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: hj-groups-playwright-test-results
-          path: test-results/
-          if-no-files-found: ignore
+  cleanup_sensitive_artifacts:
+    if: always() && github.ref_name == 'phase5-e2e-regression-20261216'
+    needs: e2e
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete Playwright artifacts for this run and known prior trace runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          artifact_ids="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '.artifacts[].id' || true)"
+          for artifact_id in ${artifact_ids}; do
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}" || true
+          done
+          for artifact_id in 17216666410 17215234408 17217190523 17215239894 17216064772 17217766607; do
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}" || true
+          done

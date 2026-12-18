@@ -1,7 +1,7 @@
 # Phase 5 — Security, reliability and regression audit
 
 Audit date: 2026-12-16  
-Status: **AUTOMATED BRANCH CHECKS PASS; PRODUCTION READINESS BLOCKED BY UNAPPLIED SCHEMA, MISSING PAGES SECRET, AND UNVERIFIED PLAYBACK.**
+Status: **CURRENT AUTOMATED BRANCH CHECKS PASS; PHASE 3 SCHEMA APPLIED; PREVIEW CONFIGURATION, E2E AND LIVE PLAYBACK STILL BLOCK PRODUCTION READINESS.**
 
 ## Verified repository work
 
@@ -10,17 +10,24 @@ Status: **AUTOMATED BRANCH CHECKS PASS; PRODUCTION READINESS BLOCKED BY UNAPPLIE
 - Phase 4 implementation keeps access hashes and document cache metadata in the RLS-protected `telegram_source_mappings` table; public episode/video/book rows and public book-volume JSON do not receive the access hash or Phase 4 cache fields.
 - Phase 3 Web CI [#48700205869](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/48700205869) passed on the current Phase 3 Web head; Phase 3 Worker CI [#48700747882](https://github.com/hilalaha1233203-tech/HJ-Telegram-Streaming/actions/runs/48700747882) passed on the implementation commit (the current Phase 3 branch head adds documentation only).
 - Phase 4 Web CI [#49791382282](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/49791382282) and [#49791373887](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/49791373887) passed on the synchronized Phase 4 branch. Phase 4 Worker CI [#49792202811](https://github.com/hilalaha1233203-tech/HJ-Telegram-Streaming/actions/runs/49792202811) passed on the current Worker Phase 4 head: 46 integration tests, root and Worker production dependency audits, development dependency audit, Wrangler 4.173.1 dry-run and containerless source guard.
-- Latest Phase 5 CI [#49794905131](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/49794905131) passed: reproducible `npm ci`, production and full dependency audits (zero vulnerabilities), lint, build, unit tests, Pages Functions route smoke tests, secret scan, migration filename checks, cover asset checks and source guards.
+- Latest current-head Quality Check [#50014882365](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/50014882365) passed on PR #20 head `ef8f6d5c182c687ce55dffabbe5ea55be1316e53`, including dependency audits, lint/build/unit tests, Pages route smoke tests, secret scan and source guards.
 - Added a CORS regression test: Pages Functions now reject the retired Voroa origin even if the stale `CORS_ALLOWED_ORIGINS` binding still contains it; the current Pages origin remains allowed.
 - The full dependency audit initially found nine development-tree advisories (including one critical). `npm audit fix --package-lock-only` resolved them; the refreshed lockfile was committed to this draft branch and is now installed reproducibly with `npm ci`. The audit reports **zero vulnerabilities**. Updated lock versions include cross-spawn 7.1.2, eslint 10.17.0, Vite 8.4.4, and zod 4.6.7.
 - Mobile featured-hero artwork was reduced to 205 px for widths up to 450 px to address the recorded first-viewport overflow. The branch build and quality checks passed; a browser E2E rerun against this preview is still pending.
 
-## Production database — read-only inspection
+## Production database — Phase 3 applied
 
-- Supabase migration history currently ends at `20261204031511_phase5v_dispatch_state_lockdown`.
-- Neither `20261208160000_phase3_telegram_source_mapping` nor `20261211120000_phase4_mtproto_r2_metadata` is recorded as applied.
-- Read-only `information_schema.columns` inspection found no `public.telegram_source_mappings` table and no `telegram_source_peer_id` columns on `episodes`, `books`, or `video_episodes`.
-- Therefore Phase 3/4 MTProto source mapping is **not production-operational**. Phase 3 schema must be reviewed/applied first; Phase 4 metadata migration follows. Both require explicit owner approval. No migration was applied.
+On 2026-12-17, the owner approved Phase 3 only. Migration `20261217093720_phase3_telegram_source_mapping` was applied to Supabase project `yajkfglagnyvenddyvok`.
+
+Post-apply checks:
+- `public.telegram_source_mappings` exists; RLS is enabled and one admin policy is present.
+- Source identity columns exist on episodes, video_episodes and books (six columns total).
+- Eight expected indexes exist.
+- `public.episodes` remains 951 rows and `telegram_source_mappings` has 0 rows.
+- No existing media or Storage objects were changed.
+- Phase 4 metadata migration `20261211120000_phase4_mtproto_r2_metadata` is still unapplied and requires separate explicit owner approval.
+
+The Phase 3 schema blocker is resolved. A fresh Preview catalog/E2E run remains necessary after the Preview runtime is correctly configured.
 
 ## Live production E2E findings
 
@@ -57,10 +64,23 @@ Main-branch Playwright run [#49740384384](https://github.com/hilalaha1233203-tec
 
 ## Remaining gates
 
-- **REQUIRES MY APPROVAL:** apply Phase 3 and Phase 4 Supabase migrations, in dependency order.
+- **COMPLETED:** Phase 3 Supabase migration applied and verified after owner approval.
+- **REQUIRES MY APPROVAL:** apply the additive Phase 4 Supabase metadata migration.
 - **REQUIRES MY APPROVAL:** add `SUPABASE_SERVICE_ROLE_KEY` to Cloudflare Pages production (and preview if required) for Admin User Export.
 - **REQUIRES MY APPROVAL:** any production Pages/Worker CORS binding cleanup or other secret/binding changes.
 - **NOT VERIFIED:** MTProto session authorization, Admin channel scan, mapping persistence in the live database, first media fetch, R2 cache hit, Range/HEAD playback and Premium/VIP/Ads playback regression.
 - **NOT VERIFIED:** real Free-plan usage under the expected audience and media sizes.
 - **PENDING:** update stale Playwright selectors/network assumptions, provide a non-production QA fixture, and rerun browser E2E after the preview branch is testable.
-- All Phase 3/4 PRs remain draft. No PR was merged, no production deployment was made, and no production database migration was applied.
+- All Phase 3/4 PRs remain draft. No PR was merged and no production Pages/Worker deployment was made. Phase 3 schema migration only was applied after owner approval; Phase 4 remains pending.
+
+
+## 2026-12-18 latest Preview E2E addendum
+
+- Latest Web Quality Check [#50289347914](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/50289347914): **SUCCESS** on PR #20 head `6e233a85f89d125de68a1efb07786d1f4b0f44be`.
+- Latest Worker Verify [#50288315306](https://github.com/hilalaha1233203-tech/HJ-Telegram-Streaming/actions/runs/50288315306): **SUCCESS** on PR #15 head `b5a1d323d0e87cae4c39a3a81b5422f806cc7a19`.
+- Latest Preview Playwright [#50289347947](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/50289347947): **12 passed, 2 failed**. The exact Preview commit health check passed. Remaining failures are Admin health/navigation; privileged Admin/entitlement endpoints return HTTP 500 because Preview health reports `supabaseServerConfigured:false`. Google identity authorization returns HTTP 404.
+- Read-only Supabase policy inspection shows `ad_unlocks` and `shortener_unlocks` explicitly deny browser/anon/authenticated table access. Do not bypass this by changing the handlers to use a publishable key. Privileged API access needs the existing Preview-only server secret.
+- Supabase Auth Manual Linking is the remaining project-level prerequisite for `auth.linkIdentity()` / Google backup identity linking. No Auth setting changed.
+- Phase 3 remains applied; Phase 4 remains unapplied and requires separate approval. 951 episodes remain preserved and mapping table has 0 rows.
+- No Production deployment, PR merge, secret/binding update, Phase 4 migration, Telegram session authorization, scan/import, R2 media cache fill, original media deletion, or Episode Analytics change occurred.
+- **Production remains NO-GO.**

@@ -1,5 +1,6 @@
 import {
   authenticateUser,
+  bearerToken,
   envString,
   isAdminUser,
   jsonResponse,
@@ -48,10 +49,13 @@ export async function handleWebPush(request){
   if(!rateLimit('push:'+user.id)) return jsonResponse(request,429,{error:'Too many notification requests'});
 
   if(path==='/api/push/status'&&request.method==='GET'){
+    const userAuth = { role:'user', headers:{authorization:bearerToken(request)} };
     const subscriptions=await supabaseJson('/rest/v1/web_push_subscriptions',{
+      ...userAuth,
       params:{select:'id,active,last_seen_at',user_id:'eq.'+user.id,active:'eq.true'},
     });
     const preferences=await supabaseJson('/rest/v1/web_push_preferences',{
+      ...userAuth,
       params:{select:'new_episodes,new_stories,promotions,announcements',user_id:'eq.'+user.id,limit:1},
     });
     return jsonResponse(request,200,{
@@ -75,7 +79,8 @@ export async function handleWebPush(request){
         user_agent:cleanText(request.headers.get('user-agent'),800),
         active:true,last_seen_at:new Date().toISOString(),updated_at:new Date().toISOString(),
       },
-      headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+      role:'user',
+      headers:{authorization:bearerToken(request),Prefer:'resolution=merge-duplicates,return=minimal'},
     });
     if(!response.ok) return jsonResponse(request,500,{error:'Could not save notification subscription'});
     const preferences=body?.preferences&&typeof body.preferences==='object'?body.preferences:{};
@@ -89,7 +94,8 @@ export async function handleWebPush(request){
         announcements:preferences.announcements!==false,
         updated_at:new Date().toISOString(),
       },
-      headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+      role:'user',
+      headers:{authorization:bearerToken(request),Prefer:'resolution=merge-duplicates,return=minimal'},
     });
     return jsonResponse(request,200,{ok:true});
   }
@@ -100,7 +106,8 @@ export async function handleWebPush(request){
     if(!Object.keys(values).length) return jsonResponse(request,400,{error:'No valid preferences supplied'});
     values.user_id=user.id; values.updated_at=new Date().toISOString();
     const response=await supabaseRequest('/rest/v1/web_push_preferences',{
-      method:'POST',body:values,headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+      method:'POST',body:values,role:'user',
+      headers:{authorization:bearerToken(request),Prefer:'resolution=merge-duplicates,return=minimal'},
     });
     if(!response.ok) return jsonResponse(request,500,{error:'Could not save notification preferences'});
     return jsonResponse(request,200,{ok:true,preferences:values});
@@ -121,6 +128,8 @@ export async function handleWebPushUnsubscribe(request){
     method:'PATCH',
     body:{active:false,updated_at:new Date().toISOString()},
     params:{user_id:'eq.'+user.id,endpoint:'eq.'+endpoint},
+    role:'user',
+    headers:{authorization:bearerToken(request)},
   });
   return jsonResponse(request,200,{ok:true});
 }

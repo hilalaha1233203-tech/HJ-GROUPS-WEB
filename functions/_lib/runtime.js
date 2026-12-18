@@ -17,7 +17,7 @@ export function supabaseUrl() {
 }
 
 export function serviceRoleKey() {
-  return envString('SUPABASE_SERVICE_ROLE_KEY');
+  return envString('SUPABASE_SECRET_KEY') || envString('SUPABASE_SERVICE_ROLE_KEY');
 }
 
 export function publishableKey() {
@@ -125,8 +125,13 @@ export async function supabaseRequest(path, {
     apikey: key,
     Accept: 'application/json',
   });
-  if (role === 'user') requestHeaders.set('Authorization', 'Bearer ' + String(headers.authorization || ''));
-  else requestHeaders.set('Authorization', 'Bearer ' + key);
+  if (role === 'user') {
+    requestHeaders.set('Authorization', 'Bearer ' + String(headers.authorization || ''));
+  } else if (!key.startsWith('sb_secret_')) {
+    // Legacy service_role keys are JWTs and still need the Bearer header.
+    // New sb_secret keys are opaque API keys: send them only via apikey.
+    requestHeaders.set('Authorization', 'Bearer ' + key);
+  }
 
   for (const [name, value] of Object.entries(headers)) {
     if (value != null && name.toLowerCase() !== 'authorization') requestHeaders.set(name, String(value));

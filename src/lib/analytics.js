@@ -49,7 +49,8 @@ export async function trackUserActivity(eventType, payload = {}, dedupeKey = nul
     if (!identity.user_id && !identity.session_id) return false
 
     const row = {
-      ...identity,
+      user_id: identity.user_id ?? null,
+      session_id: identity.session_id ?? null,
       event_type: eventType,
       story_id: eventType === 'story_view'
         ? normalizeStoryAnalyticsId(payload.story_id)
@@ -89,6 +90,7 @@ export async function linkAnalyticsSessionToUser() {
   try {
     const { data: { session } = {} } = await supabase.auth.getSession()
     if (!session?.user?.id) return false
+    if (String(session.user.app_metadata?.role || '').toLowerCase() === 'admin') return false
 
     const response = await fetch('/api/analytics/link-session', {
       method: 'POST',
