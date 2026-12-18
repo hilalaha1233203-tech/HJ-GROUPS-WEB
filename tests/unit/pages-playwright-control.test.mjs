@@ -8,7 +8,7 @@ const supabaseUser = {
   app_metadata: { role: 'admin' },
 }
 
-async function invoke(action, token = '') {
+async function invoke(action, token = '', userId = 'admin-test-user') {
   const originalFetch = globalThis.fetch
   let dispatchCount = 0
   setRuntimeEnv({
@@ -19,7 +19,7 @@ async function invoke(action, token = '') {
   globalThis.fetch = async (input) => {
     const url = String(input)
     if (url === 'https://supabase.test/auth/v1/user') {
-      return new Response(JSON.stringify(supabaseUser), {
+      return new Response(JSON.stringify({ ...supabaseUser, id: userId }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       })
@@ -56,28 +56,28 @@ async function invoke(action, token = '') {
 }
 
 test('Playwright status returns a non-error not_configured state when the GitHub token is absent', async () => {
-  const result = await invoke('status')
+  const result = await invoke('status', '', 'admin-status-missing')
   assert.equal(result.status, 200)
   assert.equal(result.payload.status, 'not_configured')
   assert.equal(result.dispatchCount, 0)
 })
 
 test('Playwright start reports not_configured without dispatching when the GitHub token is absent', async () => {
-  const result = await invoke('start')
+  const result = await invoke('start', '', 'admin-start-missing')
   assert.equal(result.status, 503)
   assert.equal(result.payload.status, 'not_configured')
   assert.equal(result.dispatchCount, 0)
 })
 
 test('Playwright status reads workflow state without dispatching a run', async () => {
-  const result = await invoke('status', 'github-test-token')
+  const result = await invoke('status', 'github-test-token', 'admin-status-configured')
   assert.equal(result.status, 200)
   assert.equal(result.payload.run, null)
   assert.equal(result.dispatchCount, 0)
 })
 
 test('Playwright start dispatches only the fixed main workflow', async () => {
-  const result = await invoke('start', 'github-test-token')
+  const result = await invoke('start', 'github-test-token', 'admin-start-configured')
   assert.equal(result.status, 200)
   assert.equal(result.payload.status, 'queued')
   assert.equal(result.payload.ref, 'main')
