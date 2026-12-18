@@ -68,6 +68,8 @@ test('Catalog and player preserve source peer identity for audio, video and book
   assert.match(normalizer, /telegramSourcePeerId/)
   assert.match(secureMedia, /source_peer_id=/)
   assert.match(secureMedia, /immutable channel peer\/access mapping/)
+  assert.match(secureMedia, /!\/\^-100\\d\+\$\/\.test\(peerId\)/)
+  assert.doesNotMatch(secureMedia, /\\\\d/)
 })
 
 test('Audio/video persistence uses channel-scoped import identity', () => {
