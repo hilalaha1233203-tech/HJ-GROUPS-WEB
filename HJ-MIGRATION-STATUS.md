@@ -1878,3 +1878,35 @@ This section supersedes earlier Dec 18 branch/CI details. All CI and Preview res
 - Phase 4 metadata migration remains unapplied. R2 `streaming-cache/` lifecycle remains enabled at 172800 seconds (2 days); no lifecycle or objects changed.
 - MTProto authorization, channel scan, source mapping writes, R2 cache fill, and actual audio/video playback remain **NOT VERIFIED**. No Telegram session was read or changed; no bulk media mapping/deletion or Episode Analytics change occurred.
 - **Production cutover remains NO-GO.** Next gate: add the existing Supabase `SUPABASE_SECRET_KEY` as a Preview-only Cloudflare Pages Secret (without sharing it in chat), rerun the Admin E2E checks, then perform final approved MTProto scan and selected-media playback acceptance.
+
+
+## Section 34 — 2026-12-18 Pages Playwright control and final Preview E2E
+
+### Admin Playwright control fix
+
+- Fixed the Pages Functions implementation of `/api/admin/playwright` to match the Admin UI contract:
+  - `action=status` now reads the latest fixed `main` workflow run and never dispatches a workflow.
+  - `action=start` is the only action that dispatches the fixed workflow; an existing active run is reported as already running.
+  - When `HJ_GITHUB_ACTIONS_TOKEN` is absent, a status check returns HTTP 200 with `status=not_configured`; a start request remains an explicit HTTP 503.
+  - The Admin UI now renders the not-configured state without treating the status check as an API error.
+- Added four Pages Function tests covering missing-token status, missing-token start, status without dispatch, and start dispatching only the fixed `main` workflow.
+- Web Quality Check run #50288868297 on code head `2bfa379e79f5d78aa4eea8a57b8debf790c38179`: **SUCCESS**. 193 Node tests passed; lint had 0 errors and 2 existing React hook dependency warnings (`openPlayer` and `openStoryDetails`); production dependency audit found no high/critical vulnerabilities.
+
+### Latest Preview browser result
+
+- Preview deployment `d3788840-b06e-4f73-98cd-01d310a11d2a` built and deployed successfully from code head `2bfa379e79f5d78aa4eea8a57b8debf790c38179`.
+- Playwright Website Health run #50288868395: **12 passed, 2 failed**.
+- The Admin Playwright status endpoint no longer returns HTTP 503; it now reports the integration as not configured without dispatching a workflow.
+- Remaining Preview failures:
+  - HTTP 500 from `/api/shortener/entitlements`, `/api/ads/entitlements`, `/api/admin/analytics`, `/api/admin/vip-access`, and `/api/shortener/status`. The current Preview project configuration still lacks `SUPABASE_SECRET_KEY`; Production's secret value is redacted and was not copied or changed.
+  - HTTP 404 from Supabase Auth `/auth/v1/user/identities/authorize?provider=google`. Supabase's current Identity Linking guide states that Manual Linking must be enabled in Authentication → Providers for `auth.linkIdentity()` to work. This is a project-level Auth setting; no Auth configuration was changed.
+- The navigation E2E continues to report exact failing response URLs; it does not suppress these errors.
+
+### Latest verified safety state
+
+- Worker PR #15 code commit `a890f71fbf8eb4c9867c8ea637dbbf42f0f43307`: Worker Verify run #50288147030 **SUCCESS**, 54 tests passed, 0 dependency vulnerabilities, Wrangler dry-run and source guard passed. The PR's latest docs-only head is `b5a1d323d0e87cae4c39a3a81b5422f806cc7a19`.
+- Web PR #17, #19, #20 and Worker PR #15 remain Draft/open. No merge or Production deployment.
+- Read-only Supabase verification: 951 episodes; 0 `telegram_source_mappings`; mapping RLS enabled with 1 policy; Phase 4 `document_id` column absent (migration unapplied).
+- R2 `streaming-cache/` expiration remains enabled at 172800 seconds (2 days).
+- MTProto authorization, channel scan, mapping writes, R2 cache fill, and actual media playback remain **NOT VERIFIED**. No Telegram session read/change, bulk mapping, original media deletion, or Episode Analytics modification occurred.
+- **Production cutover remains NO-GO.** Remaining owner actions: add the existing Supabase server secret to Pages Preview only, and enable Supabase Auth Manual Linking for Google backup identity. Then rerun Admin E2E and complete final authorized MTProto/media acceptance.
