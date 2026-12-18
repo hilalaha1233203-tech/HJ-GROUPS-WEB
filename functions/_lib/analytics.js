@@ -13,6 +13,9 @@ export async function handleAnalyticsLinkSession(request) {
 
   const user = await authenticateUser(request);
   if (!user?.id) return jsonResponse(request, 401, { error: 'Unauthorized' });
+  if (String(user.app_metadata?.role || '').toLowerCase() === 'admin') {
+    return jsonResponse(request, 200, { linked: false });
+  }
 
   try {
     const body = await readJsonBody(request);
