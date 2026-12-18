@@ -1910,3 +1910,33 @@ This section supersedes earlier Dec 18 branch/CI details. All CI and Preview res
 - R2 `streaming-cache/` expiration remains enabled at 172800 seconds (2 days).
 - MTProto authorization, channel scan, mapping writes, R2 cache fill, and actual media playback remain **NOT VERIFIED**. No Telegram session read/change, bulk mapping, original media deletion, or Episode Analytics modification occurred.
 - **Production cutover remains NO-GO.** Remaining owner actions: add the existing Supabase server secret to Pages Preview only, and enable Supabase Auth Manual Linking for Google backup identity. Then rerun Admin E2E and complete final authorized MTProto/media acceptance.
+
+
+## Section 35 — 2026-12-18 latest Preview and Worker verification
+
+This addendum supersedes earlier Preview E2E run counts and the immediately preceding deployment-health state.
+
+### Latest automated verification
+- Web PR #20 head: `6e233a85f89d125de68a1efb07786d1f4b0f44be`; Quality Check run [#50289347914](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/50289347914) completed **SUCCESS**.
+- Worker PR #15 head: `b5a1d323d0e87cae4c39a3a81b5422f806cc7a19`; Verify run [#50288315306](https://github.com/hilalaha1233203-tech/HJ-Telegram-Streaming/actions/runs/50288315306) completed **SUCCESS**.
+- Web Preview Playwright run [#50289347947](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/50289347947): **12 passed, 2 failed**. The workflow confirmed the Preview deployment health endpoint reported the exact tested commit `6e233a85f89d125de68a1efb07786d1f4b0f44be`; the preview build itself is not stale.
+- The two failing tests are Admin health and navigation/export/auth boundary. Both record 500 responses from `/api/shortener/entitlements`, `/api/ads/entitlements`, `/api/admin/analytics`, `/api/admin/vip-access`, and `/api/shortener/status`. The navigation/auth test also records Supabase Auth 404 for `/auth/v1/user/identities/authorize?provider=google`.
+- Preview `/health` reported `supabaseServerConfigured:false`, `playwrightConfigured:false`, `ttsConfigured:false`, `webPushConfigured:false`, and `containerRuntime:false`. No server secret value was read or changed.
+- Supabase read-only policy inspection confirms `ad_unlocks` and `shortener_unlocks` explicitly deny anon/authenticated client access. The missing server-only key cannot safely be worked around by switching these handlers to the browser/user key. Admin analytics and VIP administration also require server-side privileged access.
+- Google backup identity linking returns 404 at the Supabase Auth identity authorization endpoint. This is consistent with the Supabase Manual Linking provider setting being disabled; no Auth setting was changed.
+
+### Readiness and preservation
+- Public website health/catalog and the other non-Admin E2E cases passed in the latest run; the Preview admin-dependent suite is not passing.
+- Phase 3 remains applied and verified; 951 episodes preserved; source mapping table has 0 rows.
+- Phase 4 migration remains unapplied and requires separate explicit approval.
+- Web PR #17, #19, #20 and Worker PR #15 remain Draft/open; no merge or Production deployment.
+- No Telegram session authorization, live channel scan, source mapping write, R2 media cache fill/hit, or actual audio/video playback was performed.
+- No bulk mapping, original Telegram media deletion, Supabase Storage deletion, R2 lifecycle change, secret/binding change, or Episode Analytics modification occurred.
+
+### Exact remaining owner actions
+1. Add the already-held `SUPABASE_SECRET_KEY` as a Preview-only Cloudflare Pages Secret using the documented Wrangler Pages `--env preview` operation; never paste it into chat or source control. Then create a fresh Preview deployment and rerun Playwright.
+2. Enable Supabase Auth Manual Linking only if Google backup identity linking is still required, then rerun the Google identity-linking test.
+3. Obtain separate explicit approval before applying the Phase 4 additive metadata migration.
+4. Complete the final authorized MTProto channel scan, selected import, mapping persistence, R2 first-fill/cache-hit, GET/Range/HEAD, and real playback acceptance.
+
+**Production remains NO-GO.**
