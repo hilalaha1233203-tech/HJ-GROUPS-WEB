@@ -94,7 +94,8 @@ export async function handleWebPush(request){
         announcements:preferences.announcements!==false,
         updated_at:new Date().toISOString(),
       },
-      headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+      role:'user',
+      headers:{authorization:bearerToken(request),Prefer:'resolution=merge-duplicates,return=minimal'},
     });
     return jsonResponse(request,200,{ok:true});
   }
