@@ -129,3 +129,19 @@ test('analytics session links are routed through the authenticated backend endpo
   assert.match(server, /session_id/)
   assert.match(root, /\/api\/analytics\/link-session/)
 })
+
+
+test('Pages analytics session linking uses the signed-in user role and remains idempotent without broad SELECT grants', () => {
+  const handler = fs.readFileSync('functions/_lib/analytics.js', 'utf8')
+  assert.match(handler, /role: 'user'/)
+  assert.match(handler, /authorization: bearerToken\(request\)/)
+  assert.match(handler, /Prefer: 'return=minimal'/)
+  assert.match(handler, /response\.status !== 409/)
+  assert.doesNotMatch(handler, /resolution=ignore-duplicates/)
+})
+
+test('Pages Web Push reads and writes only the signed-in user rows through RLS', () => {
+  const handler = fs.readFileSync('functions/_lib/webPush.js', 'utf8')
+  assert.match(handler, /role:'user'/)
+  assert.match(handler, /authorization:bearerToken\(request\)/)
+})
