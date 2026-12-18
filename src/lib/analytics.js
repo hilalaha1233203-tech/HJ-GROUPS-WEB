@@ -90,6 +90,7 @@ export async function linkAnalyticsSessionToUser() {
   try {
     const { data: { session } = {} } = await supabase.auth.getSession()
     if (!session?.user?.id) return false
+    if (String(session.user.app_metadata?.role || '').toLowerCase() === 'admin') return false
 
     const response = await fetch('/api/analytics/link-session', {
       method: 'POST',
