@@ -6,62 +6,196 @@ import {
   readJsonBody,
 } from './runtime.js';
 
-const WINDOW_MS = 60_000;
-const MAX_REQUESTS = 6;
-const buckets = new Map();
+const REPO = 'hilalaha1233203-tech/HJ-GROUPS-WEB';
+const WORKFLOW = 'playwright.yml';
+const REF = 'main';
+const GITHUB_API = 'https://api.github.com';
+const rateBuckets = new Map();
 
 function allowed(request) {
   const userAgent = String(request.headers.get('user-agent') || '');
   return !/bot|crawler|spider/i.test(userAgent);
 }
 
-function rateLimit(userId) {
+function rateLimit(key, limit, windowMs = 60_000) {
   const now = Date.now();
-  const current = buckets.get(userId);
-  if (!current || now - current.startedAt >= WINDOW_MS) {
-    buckets.set(userId,{startedAt:now,count:1});
+  const bucket = rateBuckets.get(key);
+  if (!bucket || now - bucket.startedAt >= windowMs) {
+    rateBuckets.set(key, { startedAt: now, count: 1 });
     return true;
   }
-  current.count += 1;
-  return current.count <= MAX_REQUESTS;
+  bucket.count += 1;
+  return bucket.count <= limit;
 }
 
-function getWorkflowPayload(body) {
-  const mode = ['smoke','security','full'].includes(body?.mode) ? body.mode : 'smoke';
-  const ref = String(body?.ref || 'main').trim().replace(/[^A-Za-z0-9._/-]/g,'').slice(0,120) || 'main';
-  return { ref, mode };
+function githubHeaders(token) {
+  return {
+    Authorization: 'Bearer ' + token,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2026-03-10',
+    'User-Agent': 'HJ-GROUPS-Playwright-Control',
+  };
+}
+
+async function github(path, token, init = {}) {
+  return fetch(GITHUB_API + path, {
+    ...init,
+    headers: { ...githubHeaders(token), ...(init.headers || {}) },
+  });
+}
+
+function normalizeRun(run) {
+  if (!run) return null;
+  const created = Date.parse(run.created_at || '');
+  const updated = Date.parse(run.updated_at || '');
+  return {
+    id: run.id,
+    runNumber: run.run_number,
+    status: run.status || 'unknown',
+    conclusion: run.conclusion || null,
+    htmlUrl: run.html_url || null,
+    commitSha: run.head_sha || null,
+    branch: run.head_branch || null,
+    event: run.event || null,
+    createdAt: run.created_at || null,
+    updatedAt: run.updated_at || null,
+    durationMs: Number.isFinite(created) && Number.isFinite(updated) && updated >= created
+      ? updated - created
+      : null,
+  };
+}
+
+async function latestRun(token) {
+  const response = await github(
+    '/repos/' + REPO + '/actions/workflows/' + WORKFLOW + '/runs?branch=' + REF + '&per_page=10',
+    token,
+  );
+  if (!response.ok) throw new Error('GitHub workflow status could not be read.');
+  const payload = await response.json();
+  return payload.workflow_runs?.[0] || null;
+}
+
+async function runDetails(run, token) {
+  if (!run?.id) return { run: null, tests: null, jobs: [], browserCoverage: ['Chromium / Desktop Chrome', 'Admin mobile regression at 320–430px'] };
+  const jobsResponse = await github(
+    '/repos/' + REPO + '/actions/runs/' + encodeURIComponent(String(run.id)) + '/jobs?filter=latest&per_page=20',
+    token,
+  );
+  const jobsPayload = jobsResponse.ok ? await jobsResponse.json() : { jobs: [] };
+  const jobs = jobsPayload.jobs || [];
+  const job = jobs[0];
+  let logs = '';
+  if (job?.id) {
+    const logResponse = await github(
+      '/repos/' + REPO + '/actions/jobs/' + encodeURIComponent(String(job.id)) + '/logs',
+      token,
+    );
+    if (logResponse.ok) logs = (await logResponse.text()).slice(-120_000);
+  }
+
+  const passed = logs.match(/(\\d+) passed(?:,|\\s|$)/i)?.[1];
+  const failed = logs.match(/(\\d+) failed(?:,|\\s|$)/i)?.[1];
+  const skipped = logs.match(/(\\d+) skipped(?:,|\\s|$)/i)?.[1];
+  const flaky = logs.match(/(\\d+) flaky(?:,|\\s|$)/i)?.[1];
+  const tests = passed || failed || skipped || flaky
+    ? {
+        passed: Number(passed || 0),
+        failed: Number(failed || 0),
+        skipped: Number(skipped || 0),
+        flaky: Number(flaky || 0),
+      }
+    : null;
+
+  return {
+    run: normalizeRun(run),
+    tests,
+    jobs: jobs.map((item) => ({
+      id: item.id,
+      name: item.name,
+      status: item.status,
+      conclusion: item.conclusion,
+      startedAt: item.started_at || null,
+      completedAt: item.completed_at || null,
+    })),
+    browserCoverage: ['Chromium / Desktop Chrome', 'Admin mobile regression at 320–430px'],
+  };
 }
 
 export async function handleAdminPlaywright(request) {
-  if (request.method !== 'POST') return jsonResponse(request,405,{error:'Method not allowed'},{Allow:'POST'});
-  if (!allowed(request)) return jsonResponse(request,403,{error:'Forbidden'});
-  const user=await authenticateUser(request);
-  if(!user?.id) return jsonResponse(request,401,{error:'Unauthorized'});
-  if(!isAdminUser(user)) return jsonResponse(request,403,{error:'Forbidden'});
-  if(!rateLimit(String(user.id))) return jsonResponse(request,429,{error:'Too many Playwright requests'});
+  if (request.method !== 'POST') return jsonResponse(request, 405, { error: 'Method not allowed' }, { Allow: 'POST' });
+  if (!allowed(request)) return jsonResponse(request, 403, { error: 'Forbidden' });
 
-  const token=envString('HJ_GITHUB_ACTIONS_TOKEN');
-  const owner='hilalaha1233203-tech';
-  const repo='HJ-GROUPS-WEB';
-  const workflow=String(envString('HJ_PLAYWRIGHT_WORKFLOW') || 'playwright.yml').trim();
-  if(!token) return jsonResponse(request,503,{error:'Playwright GitHub Actions integration is not configured.'});
+  const user = await authenticateUser(request);
+  if (!user?.id) return jsonResponse(request, 401, { error: 'Unauthorized' });
+  if (!isAdminUser(user)) return jsonResponse(request, 403, { error: 'Forbidden' });
 
-  let body; try{body=await readJsonBody(request);}catch{return jsonResponse(request,400,{error:'Invalid JSON request'});}
-  const {ref,mode}=getWorkflowPayload(body);
+  let body;
+  try {
+    body = await readJsonBody(request);
+  } catch {
+    return jsonResponse(request, 400, { error: 'Invalid JSON request' });
+  }
+  const action = body?.action === 'start' ? 'start' : 'status';
+  const limit = action === 'start' ? 1 : 12;
+  if (!rateLimit('admin:' + user.id + ':' + action, limit)) {
+    return jsonResponse(request, 429, { error: 'Playwright control is rate-limited. Please wait before trying again.' });
+  }
 
-  const response=await fetch(
-    'https://api.github.com/repos/'+owner+'/'+repo+'/actions/workflows/'+encodeURIComponent(workflow)+'/dispatches',
-    {
-      method:'POST',
-      headers:{
-        Accept:'application/vnd.github+json',
-        Authorization:'Bearer '+token,
-        'X-GitHub-Api-Version':'2022-11-28',
-        'Content-Type':'application/json',
-      },
-      body:JSON.stringify({ref,inputs:{mode}}),
+  const token = envString('HJ_GITHUB_ACTIONS_TOKEN');
+  if (!token) {
+    const payload = {
+      ok: true,
+      status: 'not_configured',
+      error: 'Playwright control is not configured on the server.',
+      repository: REPO,
+      workflow: WORKFLOW,
+      ref: REF,
+    };
+    return jsonResponse(request, action === 'status' ? 200 : 503, payload);
+  }
+
+  try {
+    const current = await latestRun(token);
+    if (action === 'start') {
+      if (current?.status && ['queued', 'in_progress', 'waiting', 'requested', 'pending'].includes(current.status)) {
+        return jsonResponse(request, 200, {
+          ok: true,
+          status: 'already_running',
+          ...(await runDetails(current, token)),
+        });
+      }
+
+      const response = await github('/repos/' + REPO + '/actions/workflows/' + WORKFLOW + '/dispatches', token, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ref: REF }),
+      });
+      if (!response.ok) {
+        const detail = (await response.text()).slice(0, 300);
+        return jsonResponse(request, 502, {
+          status: 'trigger_failed',
+          error: 'GitHub rejected the Playwright workflow trigger.',
+          detail,
+        });
+      }
+
+      return jsonResponse(request, 200, {
+        ok: true,
+        status: 'queued',
+        repository: REPO,
+        workflow: WORKFLOW,
+        ref: REF,
+      });
     }
-  );
-  if(response.status!==204) return jsonResponse(request,502,{error:'Failed to trigger Playwright workflow.'});
-  return jsonResponse(request,202,{ok:true,accepted:true,workflow,ref,mode});
+
+    return jsonResponse(request, 200, {
+      ok: true,
+      repository: REPO,
+      workflow: WORKFLOW,
+      ref: REF,
+      ...(await runDetails(current, token)),
+    });
+  } catch {
+    return jsonResponse(request, 502, { error: 'Playwright control failed.' });
+  }
 }
