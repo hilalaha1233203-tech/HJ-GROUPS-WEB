@@ -72,7 +72,7 @@ jobs:
           set -euo pipefail
           for directory in playwright-report test-results; do
             if [[ -d "$directory" ]]; then
-              find "$directory" -type f \\( -name '*.zip' -o -name '*.har' -o -name '*.webm' -o -name '*.png' \\) -delete
+              find "$directory" -type f \( -name '*.zip' -o -name '*.har' -o -name '*.webm' -o -name '*.png' \\) -delete
             fi
           done
 
