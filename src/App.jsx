@@ -11296,7 +11296,7 @@ export function App() {
                       onChange={(
                         event
                       ) => {
-                        setPdfInputPage(event.target.value.replace(/\\D/g, ''))
+                        setPdfInputPage(event.target.value.replace(/\D/g, ''))
                       }}
                       onKeyDown={(
                         event
@@ -11371,7 +11371,7 @@ export function App() {
                       onChange={(
                         event
                       ) => {
-                        setEpubInputPage(event.target.value.replace(/\\D/g, ''))
+                        setEpubInputPage(event.target.value.replace(/\D/g, ''))
                       }}
                       onKeyDown={(
                         event
