@@ -145,3 +145,13 @@ test('Pages Web Push reads and writes only the signed-in user rows through RLS',
   assert.match(handler, /role:'user'/)
   assert.match(handler, /authorization:bearerToken\(request\)/)
 })
+
+
+test('analytics event payload contains only columns defined by user_activity', () => {
+  const analytics = fs.readFileSync('src/lib/analytics.js', 'utf8')
+  const row = analytics.slice(analytics.indexOf('    const row = {'), analytics.indexOf('    const { error }', analytics.indexOf('    const row = {')))
+  assert.match(row, /user_id: identity\.user_id/)
+  assert.match(row, /session_id: identity\.session_id/)
+  assert.doesNotMatch(row, /\.\.\.identity/)
+  assert.doesNotMatch(row, /is_admin/)
+})
