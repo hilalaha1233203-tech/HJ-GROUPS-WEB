@@ -66,6 +66,7 @@ const DEFAULT_ADMIN_SETTINGS = Object.freeze({
     episodeUnlockRules: DEFAULT_AD_UNLOCK_RULES.map((rule) => ({ ...rule })),
   },
   appearance: DEFAULT_APPEARANCE,
+  telegram: { sourceChannel: '' },
   payments: {
     enabled: false,
     provider: 'cashfree',
@@ -113,6 +114,7 @@ const readAdminSettings = () => {
         ),
       }),
       appearance: normalizeAppearance(stored?.appearance || {}),
+      telegram: { ...DEFAULT_ADMIN_SETTINGS.telegram, ...(stored?.telegram || {}) },
       payments: { ...DEFAULT_ADMIN_SETTINGS.payments, ...(stored?.payments || {}) },
     }
   } catch {
@@ -740,6 +742,7 @@ function AdminPanel({
               episodeUnlockRules: normalizeAdUnlockRules(stored?.ads?.episodeUnlockRules),
             },
             appearance: normalizeAppearance(stored.appearance || {}),
+            telegram: { ...DEFAULT_ADMIN_SETTINGS.telegram, ...(stored.telegram || {}) },
             payments: { ...DEFAULT_ADMIN_SETTINGS.payments, ...(stored.payments || {}) },
           })
           try {
@@ -999,8 +1002,16 @@ function AdminPanel({
       return
     }
 
+    const sourceChannel = String(adminSettings.telegram?.sourceChannel || '').trim()
+    const validChannel = !sourceChannel || /^@?[a-zA-Z][a-zA-Z0-9_]{3,}$/.test(sourceChannel) || /^https?:\/\/(?:www\.)?t\.me\/(?:\+?[A-Za-z0-9_-]+|c\/[0-9]+(?:\/[0-9]+)?)$/i.test(sourceChannel)
+    if (!validChannel || sourceChannel.length > 255) {
+      showToast('Enter a valid Telegram channel username or t.me channel link.', 'error')
+      return
+    }
+
     const settingsToSave = {
       ...adminSettings,
+      telegram: { sourceChannel },
       appearance: normalizeAppearance(adminSettings.appearance),
       ads: {
         ...adminSettings.ads,
@@ -3096,6 +3107,14 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
             </section>
 
             <section className="admin-settings-grid">
+              <div className="admin-settings-card admin-settings-wide">
+                <div className="admin-settings-card-head"><div><small>TELEGRAM IMPORT</small><h3>Active Scan Channel</h3></div><span>📡</span></div>
+                <p className="admin-v2-hint">The channel saved here is used for future scans only. Episodes already imported keep their own source-channel mapping.</p>
+                <label>Telegram channel username or link
+                  <input type="text" value={adminSettings.telegram?.sourceChannel || ''} onChange={event => updateAdminSetting('telegram', 'sourceChannel', event.target.value)} placeholder="@yourchannel or https://t.me/yourchannel" autoComplete="off" />
+                </label>
+                <small>Save Management Settings after changing this channel. Changing it will not rewrite existing episode sources.</small>
+              </div>
               <div className="admin-settings-card admin-settings-wide hj-appearance-card">
                 <div className="admin-settings-card-head"><div><small>APPEARANCE</small><h3>Typography, Color & Motion</h3></div><span>🎨</span></div>
                 <div className="admin-settings-form-grid">

@@ -30,8 +30,19 @@ const getContentId = (item, contentType) => {
   return null
 }
 
+const getSourcePeerId = (item) => String(item?.telegram_source_peer_id || item?.telegramSourcePeerId || '').trim()
+
+const sourceQueryFor = (item) => {
+  const peerId = getSourcePeerId(item)
+  const hasSourceMapping = Boolean(item?.telegram_source_channel || item?.telegramSourceChannel || peerId)
+  if (hasSourceMapping && (!peerId || !/^-100\\d+$/.test(peerId))) {
+    throw new Error('This Telegram episode is missing its immutable channel peer/access mapping. Re-scan and re-import it before playback.')
+  }
+  return peerId ? '?source_peer_id=' + encodeURIComponent(peerId) : ''
+}
+
 const getMessageId = (item) => {
-  const value = Number(item?.telegram_message_id)
+  const value = Number(item?.telegram_message_id ?? item?.telegramMessageId)
   return Number.isInteger(value) && value > 0 ? value : null
 }
 
@@ -77,6 +88,7 @@ export async function resolveMediaSource(item) {
   if (!item) throw new Error('Content is unavailable.')
 
   const messageId = getMessageId(item)
+  const sourceQuery = sourceQueryFor(item)
   const type = item.type === 'video' ? 'video' : 'audio'
   const previewSettings = loadCachedContentAccessSettings()
   const previewFree = isEpisodePreviewFree(item, previewSettings)
@@ -96,18 +108,18 @@ export async function resolveMediaSource(item) {
   if (!messageId || !STREAMING_SERVER_URL) return String(item.src || '')
 
   if (previewFree) {
-    return `${STREAMING_SERVER_URL}/${type}/message/${encodeURIComponent(messageId)}`
+    return `${STREAMING_SERVER_URL}/${type}/message/${encodeURIComponent(messageId)}${sourceQuery}`
   }
 
   if (!isProtected(item)) {
-    return `${STREAMING_SERVER_URL}/${type}/message/${encodeURIComponent(messageId)}`
+    return `${STREAMING_SERVER_URL}/${type}/message/${encodeURIComponent(messageId)}${sourceQuery}`
   }
 
   const { data: { session } = {} } = await supabase.auth.getSession()
   if (!session?.access_token) throw new Error('Please sign in to access premium content.')
 
   const response = await fetch(
-    `${STREAMING_SERVER_URL}/media-ticket/${type}/message/${encodeURIComponent(messageId)}`,
+    `${STREAMING_SERVER_URL}/media-ticket/${type}/message/${encodeURIComponent(messageId)}${sourceQuery}`,
     {
       headers: { Authorization: 'Bearer ' + session.access_token, Accept: 'application/json' },
       cache: 'no-store',
@@ -125,6 +137,7 @@ export async function resolveBookSource(book, { previewOnly = false } = {}) {
   if (!book) throw new Error('Book is unavailable.')
 
   const messageId = getMessageId(book)
+  const sourceQuery = sourceQueryFor(book)
   const isProtectedBook = isProtected(book)
   const contentId = getContentId(book, 'book')
   if (isProtectedBook && !contentId) {
@@ -139,20 +152,20 @@ export async function resolveBookSource(book, { previewOnly = false } = {}) {
 
   if (previewOnly) {
     if (!isProtectedBook) {
-      return STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId)
+      return STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId) + sourceQuery
     }
-    return STREAMING_SERVER_URL + '/document/preview/message/' + encodeURIComponent(messageId)
+    return STREAMING_SERVER_URL + '/document/preview/message/' + encodeURIComponent(messageId) + sourceQuery
   }
 
   await assertServerAccess(book, 'book', contentId, false)
 
-  if (!isProtectedBook) return STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId)
+  if (!isProtectedBook) return STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId) + sourceQuery
 
   const { data: { session } = {} } = await supabase.auth.getSession()
   if (!session?.access_token) throw new Error('Please sign in to access premium books.')
 
   const response = await fetch(
-    `${STREAMING_SERVER_URL}/media-ticket/document/message/${encodeURIComponent(messageId)}`,
+    `${STREAMING_SERVER_URL}/media-ticket/document/message/${encodeURIComponent(messageId)}${sourceQuery}`,
     {
       headers: { Authorization: 'Bearer ' + session.access_token, Accept: 'application/json' },
       cache: 'no-store',

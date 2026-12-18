@@ -1,4 +1,4 @@
-const PUBLIC_CATALOG_R2_KEY = 'streaming-cache/public-catalog-v1.json';
+const PUBLIC_CATALOG_R2_KEY = 'streaming-cache/public-catalog-v2.json';
 
 const TABLES = {
   stories: [
@@ -7,13 +7,13 @@ const TABLES = {
   ],
   episodes: [
     "id","story_id","episode_number","number","title","type","telegram_message_id",
-    "telegram_import_key","file_url","audio_url","file_path","language","available",
+    "telegram_import_key","telegram_source_channel","telegram_source_peer_id","file_url","audio_url","file_path","language","available",
     "access_type","created_at"
   ],
   books: [
     "id","title","author","description","type","category","language","cover_url",
     "cover_file_id","cover_path","file_url","file_id","file_path","telegram_message_id",
-    "volumes","access_type","status"
+    "volumes","telegram_source_channel","telegram_source_peer_id","access_type","status"
   ],
   video_stories: [
     "id","title","category","language","cover_url","cover_file_id","cover_path",
@@ -21,7 +21,7 @@ const TABLES = {
   ],
   video_episodes: [
     "id","video_story_id","number","title","type","file_id","file_url","file_path",
-    "telegram_message_id","access_type","available","language"
+    "telegram_message_id","telegram_source_channel","telegram_source_peer_id","access_type","available","language"
   ],
 };
 
@@ -140,7 +140,16 @@ export async function onRequestGet(context) {
       ok: true,
       stories: Array.isArray(stories) ? stories : [],
       episodes: Array.isArray(episodes) ? episodes : [],
-      books: Array.isArray(books) ? books : [],
+      // Telegram access hashes are account-session scoped; keep them out of public and R2-cached catalog payloads.
+      books: Array.isArray(books) ? books.map((book) => ({
+        ...book,
+        volumes: (Array.isArray(book.volumes) ? book.volumes : []).map((volume) => {
+          const publicVolume = { ...(volume || {}) };
+          delete publicVolume.telegramSourceAccessHash;
+          delete publicVolume.telegram_source_access_hash;
+          return publicVolume;
+        }),
+      })) : [],
       videoStories: Array.isArray(videoStories) ? videoStories : [],
       videoEpisodes: Array.isArray(videoEpisodes) ? videoEpisodes : [],
     };
@@ -154,7 +163,7 @@ export async function onRequestGet(context) {
         },
         customMetadata: {
           kind: 'public-catalog-backup',
-          schemaVersion: '1',
+          schemaVersion: '2',
           savedAt: new Date().toISOString(),
         },
       }).catch(() => null));
