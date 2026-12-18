@@ -83,6 +83,7 @@ jobs:
           name: hj-groups-playwright-report
           path: playwright-report/
           if-no-files-found: ignore
+          retention-days: 1
 
       - name: Upload test artifacts
         if: always()
@@ -91,3 +92,4 @@ jobs:
           name: hj-groups-playwright-test-results
           path: test-results/
           if-no-files-found: ignore
+          retention-days: 1
