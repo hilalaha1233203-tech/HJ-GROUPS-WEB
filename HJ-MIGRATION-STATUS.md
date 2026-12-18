@@ -1867,7 +1867,7 @@ This section supersedes earlier Dec 18 branch/CI details. All CI and Preview res
 
 - Web PR #20 code/test head: `8f81ad8429146edca4cd4561609f0e40a233340c`.
 - Quality Check run #50288267472: **SUCCESS**.
-- Playwright Website Health run #50288267519 is still pending/in progress at this status snapshot. It includes the new explicit HTTP response assertion and failed-response URL diagnostics in the navigation regression test. The previous completed E2E run #50283582796 remained **12 passed, 2 failed** due Preview Admin API HTTP 500/503 responses.
+- Playwright Website Health run #50288267519: **12 passed, 2 failed** in 57 seconds. The exact remaining failures are HTTP 500 from `/api/shortener/entitlements`, `/api/ads/entitlements`, `/api/admin/analytics`, `/api/admin/vip-access`, `/api/shortener/status`, and HTTP 503 from `/api/admin/playwright`. The navigation regression now reports exact failed response URLs; this run did not reproduce the earlier standalone 404. The assertions remain strict.
 - Latest Preview deployment `66b357d4-0a74-4fb6-ba44-e79f293c2c1b` for commit `8f81ad8429146edca4cd4561609f0e40a233340c` built and deployed successfully.
 - A fresh Cloudflare Pages project settings read confirms Preview `deployment_configs.preview.env_vars` still has no `SUPABASE_SECRET_KEY`; Production has a `secret_text` entry, whose value is redacted by Cloudflare. The Production secret was not read, copied, or changed. The missing Preview-only server credential remains an owner action.
 
