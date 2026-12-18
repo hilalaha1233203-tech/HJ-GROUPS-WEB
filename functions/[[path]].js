@@ -1,4 +1,4 @@
-import { jsonResponse, setRuntimeEnv } from './_lib/runtime.js';
+import { jsonResponse, setRuntimeEnv, serviceRoleKey, envString } from './_lib/runtime.js';
 import { handlePublicSettings } from './_lib/publicSettings.js';
 import { handleAnalyticsLinkSession, handleAdminAnalytics } from './_lib/analytics.js';
 import { handleVipAdmin, handleVipSelf } from './_lib/vip.js';
@@ -20,6 +20,8 @@ function health(request) {
     ttsConfigured:Boolean(ttsProviders.cacheBucketBound && (ttsProviders.sarvam.configured || ttsProviders.googleCloud.configured || ttsProviders.azureSpeech.configured)),
     ttsProviders,
     webPushConfigured:Boolean(String(env.WEB_PUSH_VAPID_PUBLIC_KEY || '')),
+    supabaseServerConfigured:Boolean(serviceRoleKey()),
+    playwrightConfigured:Boolean(envString('HJ_GITHUB_ACTIONS_TOKEN')),
     containerRuntime:false,
   });
 }
