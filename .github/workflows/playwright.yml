@@ -66,6 +66,16 @@ jobs:
           E2E_ALLOW_LIVE_MEDIA_PLAYBACK: 'false'
         run: npm run test:e2e
 
+      - name: Remove sensitive browser traces before artifact upload
+        if: always()
+        run: |
+          set -euo pipefail
+          for directory in playwright-report test-results; do
+            if [[ -d "$directory" ]]; then
+              find "$directory" -type f \\( -name '*.zip' -o -name '*.har' -o -name '*.webm' -o -name '*.png' \\) -delete
+            fi
+          done
+
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v6
