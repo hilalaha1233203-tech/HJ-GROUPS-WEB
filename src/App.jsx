@@ -2022,7 +2022,7 @@ export function App() {
         ...(telegramImportKey ? { telegram_import_key: telegramImportKey } : {}),
       }
 
-      if (episode.telegram_source_channel || episode.telegram_source_peer_id || episode.telegram_source_access_hash) {
+      if (episode.telegram_source_access_hash && episode.telegram_source_document_id && episode.telegram_source_file_size && episode.telegram_source_mime_type && episode.telegram_source_file_name) {
         await upsertTelegramSourceMapping({ mediaKind: 'audio', sourcePeerId: episode.telegram_source_peer_id, messageId, accessHash: episode.telegram_source_access_hash, documentId: episode.telegram_source_document_id, fileSize: episode.telegram_source_file_size, mimeType: episode.telegram_source_mime_type, fileName: episode.telegram_source_file_name })
       }
 
@@ -2708,7 +2708,7 @@ export function App() {
         available: episode.available !== false,
       }
 
-      if (episode.telegram_source_channel || episode.telegram_source_peer_id || episode.telegram_source_access_hash) {
+      if (episode.telegram_source_access_hash && episode.telegram_source_document_id && episode.telegram_source_file_size && episode.telegram_source_mime_type && episode.telegram_source_file_name) {
         await upsertTelegramSourceMapping({ mediaKind: 'video', sourcePeerId: episode.telegram_source_peer_id, messageId, accessHash: episode.telegram_source_access_hash, documentId: episode.telegram_source_document_id, fileSize: episode.telegram_source_file_size, mimeType: episode.telegram_source_mime_type, fileName: episode.telegram_source_file_name })
       }
 
