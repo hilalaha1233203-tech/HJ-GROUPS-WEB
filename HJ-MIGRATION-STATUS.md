@@ -1745,3 +1745,36 @@ This section supersedes the earlier head/run numbers in Sections 28–29; it doe
 - Production Pages bindings/secrets, Worker `STORAGE_CHAT_ID`, and live R2 lifecycle remain unchanged. The malformed tab-prefixed TTS lifecycle rule remains in Production; corrected reference is in Worker PR #9 only.
 - No Production deployment, PR merge, Supabase migration, R2 lifecycle update, Telegram session regeneration, original media deletion, bulk mapping, or Episode Analytics change was performed. Voroa remains the rollback option.
 - **Final result: NO-GO for Production cutover.** Automated branch gates are green; live acceptance and owner-approved Production configuration are not complete.
+
+
+## 2026-12-18 live control-plane verification addendum
+
+This addendum supersedes earlier Phase 3 schema statements above where they conflict with the current live checks. It records the state observed on 2026-12-18; it does not authorize a Production deployment or migration.
+
+### Supabase Production — read-only verification
+
+- Project: `yajkfglagnyvenddyvok`.
+- Applied migration history now includes `20261217093720_phase3_telegram_source_mapping`.
+- `public.telegram_source_mappings` exists; RLS is enabled; one policy is present; current mapping row count is 0.
+- `public.episodes` row count is 951 and remains unchanged by this inspection.
+- The existing `episodes` table has the Phase 3 source identity columns `telegram_source_peer_id` and `telegram_import_key`.
+- Phase 4 migration `20261211120000_phase4_mtproto_r2_metadata` is not listed in the applied migration history. Its four additive metadata columns (`document_id`, `file_size`, `mime_type`, `file_name`) remain unapplied.
+- No Production data, schema, key, Worker, or Pages setting was changed during this verification.
+
+### GitHub branch verification
+
+- Web PR #17 (Phase 3 Admin Scan + Add) remains Draft/open, based on `main`.
+- Web PR #19 (Phase 4 private MTProto metadata) remains Draft/open, based on PR #17's branch.
+- Web PR #20 (Phase 5 browser regression alignment) remains Draft/open, based on PR #19's branch. Latest observed head: `80ed6d4c461a3b74bb9c67d1cd72ab03caf9bc56`; Quality Check run #50272580877 completed SUCCESS.
+- Telegram Streaming PR #15 remains Draft/open, based on the Phase 3 branch. Latest observed head: `9ecb0da03461317d3bf38c66ae69076db027b285`; Worker CI run #50025213534 completed SUCCESS. Runtime configuration and live CORS steps are informational until the Worker is deployed.
+- Passing CI is repository verification only. It does not prove live Admin Scan, Telegram authorization, source mapping writes, R2 cache fill, or browser media playback.
+
+### Current blockers / next safe steps
+
+1. Review Phase 3 PR #17 and its migration/code as one dependency before merging; the Production Phase 3 migration is already applied, but mapping count remains zero.
+2. Keep Phase 4 PR #19 and Worker PR #15 Draft until the Phase 3 dependency and compatibility checks are satisfied.
+3. Review the Phase 4 additive migration and obtain explicit approval before applying it to Production.
+4. Verify Pages server-only credentials through a non-secret status check; Cloudflare's API redacts secret values, so a returned empty value does not establish that a secret is absent or valid.
+5. Complete the final MTProto authorization/channel scan and real playback acceptance only at the explicitly deferred pre-production stage. No Telegram session was added or regenerated.
+
+No merge, production deployment, secret change, bulk episode mapping, original Telegram media change, or Episode Analytics change was performed.
