@@ -93,3 +93,19 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 1
+
+  cleanup_sensitive_artifacts:
+    if: always() && github.ref_name == 'phase5-e2e-regression-20261216'
+    needs: e2e
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete prior Playwright artifacts containing browser traces
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for artifact_id in 17216666410 17215234408 17217190523 17215239894; do
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}" || true
+          done
