@@ -72,3 +72,15 @@ Main-branch Playwright run [#49740384384](https://github.com/hilalaha1233203-tec
 - **NOT VERIFIED:** real Free-plan usage under the expected audience and media sizes.
 - **PENDING:** update stale Playwright selectors/network assumptions, provide a non-production QA fixture, and rerun browser E2E after the preview branch is testable.
 - All Phase 3/4 PRs remain draft. No PR was merged and no production Pages/Worker deployment was made. Phase 3 schema migration only was applied after owner approval; Phase 4 remains pending.
+
+
+## 2026-12-18 latest Preview E2E addendum
+
+- Latest Web Quality Check [#50289347914](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/50289347914): **SUCCESS** on PR #20 head `6e233a85f89d125de68a1efb07786d1f4b0f44be`.
+- Latest Worker Verify [#50288315306](https://github.com/hilalaha1233203-tech/HJ-Telegram-Streaming/actions/runs/50288315306): **SUCCESS** on PR #15 head `b5a1d323d0e87cae4c39a3a81b5422f806cc7a19`.
+- Latest Preview Playwright [#50289347947](https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/actions/runs/50289347947): **12 passed, 2 failed**. The exact Preview commit health check passed. Remaining failures are Admin health/navigation; privileged Admin/entitlement endpoints return HTTP 500 because Preview health reports `supabaseServerConfigured:false`. Google identity authorization returns HTTP 404.
+- Read-only Supabase policy inspection shows `ad_unlocks` and `shortener_unlocks` explicitly deny browser/anon/authenticated table access. Do not bypass this by changing the handlers to use a publishable key. Privileged API access needs the existing Preview-only server secret.
+- Supabase Auth Manual Linking is the remaining project-level prerequisite for `auth.linkIdentity()` / Google backup identity linking. No Auth setting changed.
+- Phase 3 remains applied; Phase 4 remains unapplied and requires separate approval. 951 episodes remain preserved and mapping table has 0 rows.
+- No Production deployment, PR merge, secret/binding update, Phase 4 migration, Telegram session authorization, scan/import, R2 media cache fill, original media deletion, or Episode Analytics change occurred.
+- **Production remains NO-GO.**
