@@ -34,19 +34,24 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
-      - name: Wait for the exact Pages preview to become healthy
+      - name: Wait for the exact Pages preview commit to become healthy
         env:
           PLAYWRIGHT_BASE_URL: ${{ github.ref_name == 'phase5-e2e-regression-20261216' && 'https://phase5-e2e-regression-202612.hj-groups-web.pages.dev' || github.event.inputs.playwright_base_url || 'https://hj-groups-web.pages.dev' }}
+          EXPECTED_PAGES_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
           for attempt in $(seq 1 30); do
             if curl -fsS "$PLAYWRIGHT_BASE_URL/health" > /tmp/hj-groups-health.json; then
-              cat /tmp/hj-groups-health.json
-              exit 0
+              actual_commit="$(node -e "const h=require('/tmp/hj-groups-health.json');process.stdout.write(String(h.deploymentCommit||''))")"
+              if [[ "$actual_commit" == "$EXPECTED_PAGES_COMMIT" ]]; then
+                cat /tmp/hj-groups-health.json
+                exit 0
+              fi
+              echo "Waiting for Pages commit $EXPECTED_PAGES_COMMIT; current preview commit is ${actual_commit:-unknown}."
             fi
             sleep 5
           done
-          echo "Pages preview did not become healthy within 150 seconds."
+          echo "The exact Pages preview commit did not become healthy within 150 seconds."
           exit 1
 
       - name: Run public website health scan
