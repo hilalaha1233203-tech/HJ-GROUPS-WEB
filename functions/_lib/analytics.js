@@ -27,11 +27,11 @@ export async function handleAnalyticsLinkSession(request) {
       role: 'user',
       headers: {
         authorization: bearerToken(request),
-        Prefer: 'resolution=ignore-duplicates,return=minimal',
+        Prefer: 'return=minimal',
       },
     });
 
-    if (!response.ok) return jsonResponse(request, 500, { error: 'Analytics session link failed.' });
+    if (!response.ok && response.status !== 409) return jsonResponse(request, 500, { error: 'Analytics session link failed.' });
     return jsonResponse(request, 200, { linked: true });
   } catch {
     return jsonResponse(request, 400, { error: 'Invalid analytics session link request.' });
