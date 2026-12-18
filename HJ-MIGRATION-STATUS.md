@@ -1852,3 +1852,29 @@ This section supersedes earlier Dec 18 branch/CI details. All CI and Preview res
 - Phase 4 metadata migration is still unapplied.
 - MTProto authorization, channel scan, source mapping write, R2 cache fill, and real audio/video playback remain **NOT VERIFIED**. No Telegram session value was read or changed; no bulk mapping or original media deletion occurred.
 - **Production cutover remains NO-GO.** Next gates: configure the existing Supabase server secret in Pages Preview without exposing it, rerun Admin E2E on the latest Web commit, then complete final authorized MTProto scan and selected-media playback verification.
+
+
+## Section 33 — 2026-12-18 latest Worker key compatibility and Preview gate
+
+### Worker PR #15 update
+
+- Worker PR #15 code commit `a890f71fbf8eb4c9867c8ea637dbbf42f0f43307` now consistently accepts `SUPABASE_SECRET_KEY` (`sb_secret_*`) or legacy `SUPABASE_SERVICE_ROLE_KEY` for private source mappings, existing streaming-media mapping reads/writes, and Worker status reporting.
+- `sb_secret_*` is sent as `apikey` only; no incorrect JWT Bearer header is added. Legacy service-role JWT behavior remains supported.
+- Added tests for secret-only status, streaming source lookup, and upload mapping writes.
+- Worker Verify run #50288147030: **SUCCESS**; 54 tests passed, syntax/Node checks passed, root and Worker production dependency audits found 0 vulnerabilities, Wrangler dry-run and containerless source guard passed. Worker PR #15 remains Draft and undeployed. Its status document update is commit `b5a1d323d0e87cae4c39a3a81b5422f806cc7a19`.
+
+### Latest Web checks
+
+- Web PR #20 code/test head: `8f81ad8429146edca4cd4561609f0e40a233340c`.
+- Quality Check run #50288267472: **SUCCESS**.
+- Playwright Website Health run #50288267519 is still pending/in progress at this status snapshot. It includes the new explicit HTTP response assertion and failed-response URL diagnostics in the navigation regression test. The previous completed E2E run #50283582796 remained **12 passed, 2 failed** due Preview Admin API HTTP 500/503 responses.
+- Latest Preview deployment `66b357d4-0a74-4fb6-ba44-e79f293c2c1b` for commit `8f81ad8429146edca4cd4561609f0e40a233340c` built and deployed successfully.
+- A fresh Cloudflare Pages project settings read confirms Preview `deployment_configs.preview.env_vars` still has no `SUPABASE_SECRET_KEY`; Production has a `secret_text` entry, whose value is redacted by Cloudflare. The Production secret was not read, copied, or changed. The missing Preview-only server credential remains an owner action.
+
+### Current safety and readiness
+
+- Web PRs #17, #19, #20 and Worker PR #15 remain Draft/open; no merge or Production deployment.
+- Production Phase 3 schema remains applied; 951 existing episodes are preserved and `telegram_source_mappings` remains at 0 rows.
+- Phase 4 metadata migration remains unapplied. R2 `streaming-cache/` lifecycle remains enabled at 172800 seconds (2 days); no lifecycle or objects changed.
+- MTProto authorization, channel scan, source mapping writes, R2 cache fill, and actual audio/video playback remain **NOT VERIFIED**. No Telegram session was read or changed; no bulk media mapping/deletion or Episode Analytics change occurred.
+- **Production cutover remains NO-GO.** Next gate: add the existing Supabase `SUPABASE_SECRET_KEY` as a Preview-only Cloudflare Pages Secret (without sharing it in chat), rerun the Admin E2E checks, then perform final approved MTProto scan and selected-media playback acceptance.
