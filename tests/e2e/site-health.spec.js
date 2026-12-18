@@ -49,6 +49,12 @@ async function collectHealth(page, action) {
 }
 
 async function mockEmptyPublicCatalog(page) {
+  // Keep browser QA read-only: analytics events must not write test fixture IDs to production Supabase.
+  await page.route('**/rest/v1/user_activity*', (route) => route.fulfill({
+    status: 201,
+    headers: { 'content-type': 'application/json' },
+    body: '',
+  }))
   await page.route('**/api/public-catalog*', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
