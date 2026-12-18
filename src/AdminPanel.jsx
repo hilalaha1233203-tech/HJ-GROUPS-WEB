@@ -538,6 +538,17 @@ function AdminPanel({
     setPlaywrightLoading(true)
     try {
       const data = await callAdminPlaywright('status')
+      if (data?.status === 'not_configured') {
+        setPlaywrightState({
+          status: 'not_configured',
+          run: null,
+          tests: null,
+          jobs: [],
+          error: String(data?.error || 'Playwright control is not configured.'),
+          browserCoverage: data?.browserCoverage || [],
+        })
+        return
+      }
       setPlaywrightState({
         status: data?.run?.status === 'completed'
           ? (data?.run?.conclusion === 'success' ? 'passed' : data?.run?.conclusion ? 'failed' : 'running')
