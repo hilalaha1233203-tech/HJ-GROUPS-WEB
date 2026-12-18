@@ -17,6 +17,7 @@ function health(request) {
     ok:true,
     service:'hj-groups-web',
     runtime:'cloudflare-pages-functions',
+    deploymentCommit:String(env.CF_PAGES_COMMIT_SHA || '').trim() || null,
     ttsConfigured:Boolean(ttsProviders.cacheBucketBound && (ttsProviders.sarvam.configured || ttsProviders.googleCloud.configured || ttsProviders.azureSpeech.configured)),
     ttsProviders,
     webPushConfigured:Boolean(String(env.WEB_PUSH_VAPID_PUBLIC_KEY || '')),
