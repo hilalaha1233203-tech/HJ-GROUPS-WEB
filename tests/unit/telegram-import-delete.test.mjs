@@ -389,3 +389,22 @@ test('Episode Analytics requires story selection first and supports blank or mul
   assert.match(panel, /const episodeMatches = storyEpisodes\.filter/)
   assert.doesNotMatch(panel, /Type an episode number or title to search\\./)
 })
+
+
+test('Telegram import can explicitly link matching legacy audio episodes without creating duplicates', () => {
+  const helper = read('src/lib/telegramImport.js')
+  const v2 = read('src/AdminContentV2.jsx')
+  const app = read('src/App.jsx')
+  assert.match(helper, /legacyEpisodesByMessageId/)
+  assert.match(helper, /select\('id,number,episode_number,title,telegram_message_id,telegram_source_peer_id'\)/)
+  assert.match(v2, /I confirm this is the original Telegram channel/)
+  assert.match(v2, /selectedLegacyMatches > 0 && !linkLegacyMatches/)
+  assert.match(v2, /await onUpdateEpisode\(parent\.id, legacyNumber/)
+  assert.match(v2, /existing episodes linked/)
+  const updateStart = app.indexOf('const updateEpisode = async')
+  const updateEnd = app.indexOf('const deleteEpisode = async', updateStart)
+  const updateBlock = app.slice(updateStart, updateEnd)
+  assert.match(updateBlock, /telegram_source_peer_id/)
+  assert.match(updateBlock, /telegram_source_channel/)
+  assert.match(updateBlock, /updates\.accessType !== undefined/)
+})
