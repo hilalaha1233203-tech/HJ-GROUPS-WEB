@@ -1,18 +1,29 @@
 name: HJ GROUPS Preview Playwright
 
 on:
+  push:
+    branches:
+      - feat/hj-ui-refresh-20261219
+    paths:
+      - "src/**"
+      - "functions/**"
+      - "tests/**"
+      - "package.json"
+      - "package-lock.json"
+      - "playwright.config.*"
+      - ".github/workflows/playwright-preview.yml"
   workflow_dispatch:
     inputs:
       preview_deployment_id:
-        description: "Cloudflare Pages preview deployment ID (the short hash before .hj-groups-web.pages.dev)"
-        required: true
+        description: "Optional Cloudflare Pages preview deployment ID (8 lowercase hex characters)"
+        required: false
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: hj-groups-preview-e2e-${{ inputs.preview_deployment_id }}
+  group: hj-groups-preview-e2e-${{ inputs.preview_deployment_id || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -20,16 +31,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Validate preview deployment ID
+      - name: Configure the fixed preview URL
         shell: bash
         env:
           DEPLOYMENT_ID: ${{ inputs.preview_deployment_id }}
         run: |
-          if [[ ! "$DEPLOYMENT_ID" =~ ^[a-f0-9]{8,32}$ ]]; then
-            echo "::error::Enter only the Cloudflare Pages preview deployment ID (8-32 lowercase hex characters)."
-            exit 1
+          if [[ -n "$DEPLOYMENT_ID" ]]; then
+            if [[ ! "$DEPLOYMENT_ID" =~ ^[a-f0-9]{8}$ ]]; then
+              echo "::error::Enter only the 8-character lowercase hexadecimal Cloudflare Pages preview ID."
+              exit 1
+            fi
+            echo "PLAYWRIGHT_BASE_URL=https://${DEPLOYMENT_ID}.hj-groups-web.pages.dev" >> "$GITHUB_ENV"
+          else
+            echo "PLAYWRIGHT_BASE_URL=https://feat-hj-ui-refresh-20261219.hj-groups-web.pages.dev" >> "$GITHUB_ENV"
           fi
-          echo "PLAYWRIGHT_BASE_URL=https://${DEPLOYMENT_ID}.hj-groups-web.pages.dev" >> "$GITHUB_ENV"
 
       - name: Checkout
         uses: actions/checkout@v7
