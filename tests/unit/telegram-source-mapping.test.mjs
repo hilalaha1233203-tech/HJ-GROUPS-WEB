@@ -43,7 +43,7 @@ test('Account-scoped Telegram access hashes are written only to the private mapp
 });
 
 test('Phase 4 cache metadata is private and additive', () => {
-  const phase4 = read('supabase/migrations/20261211120000_phase4_mtproto_r2_metadata.sql')
+  const phase4 = read('supabase/migrations/20261218124022_phase4_mtproto_r2_metadata.sql')
   const app = read('src/App.jsx')
   assert.match(phase4, /alter table public\.telegram_source_mappings/i)
   assert.match(phase4, /add column if not exists document_id/i)
