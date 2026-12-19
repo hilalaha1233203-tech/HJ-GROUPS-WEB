@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { isAdminUser, envString, serviceRoleKey, headersForCors, jsonResponse } from './runtime.js'
+import { isAdminUser, envString, serviceRoleKey, supabaseServerFetch, headersForCors, jsonResponse } from './runtime.js'
 
 const DEFAULT_SUPABASE_URL = 'https://yajkfglagnyvenddyvok.supabase.co'
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -985,7 +985,7 @@ export async function handleAdminUserExport(request) {
   if(!serviceKey || !accessToken) return jsonResponse(request,401,{error:'Unauthorized'});
 
   try{
-    const adminClient=createClient(supabaseUrl,serviceKey,{auth:{autoRefreshToken:false,persistSession:false}});
+    const adminClient=createClient(supabaseUrl,serviceKey,{global:{fetch:supabaseServerFetch(serviceKey)},auth:{autoRefreshToken:false,persistSession:false}});
     const {data:userData,error:userError}=await adminClient.auth.getUser(accessToken);
     if(userError || !isAdminUser(userData?.user)) return jsonResponse(request,403,{error:'Forbidden'});
 
