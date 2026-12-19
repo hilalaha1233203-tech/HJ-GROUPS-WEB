@@ -67,7 +67,12 @@ test('filters preview Worker CORS errors and their paired generic network failur
     'Failed to load resource: net::ERR_FAILED',
     'Failed to load resource: net::ERR_FAILED',
   ]
-  assert.deepEqual(withoutExpectedPreviewApiNoise(messages, true, []), [
+  assert.deepEqual(withoutExpectedPreviewApiNoise(messages, true, [], true), [
     'Failed to load resource: net::ERR_FAILED',
   ])
+})
+
+test('does not hide preview Worker CORS errors once the Worker fix is expected', () => {
+  const message = "Access to fetch at 'https://hj-telegram-streaming.hilalaha1233203.workers.dev/listener/start' was blocked by CORS policy"
+  assert.deepEqual(withoutExpectedPreviewApiNoise([message], true, [], false), [message])
 })
