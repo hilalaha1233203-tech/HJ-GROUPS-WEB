@@ -1,4 +1,6 @@
 import test from 'node:test'
+import fs from 'node:fs'
+import path from 'node:path'
 import assert from 'node:assert/strict'
 import { inflateRawSync } from 'node:zlib'
 
@@ -224,7 +226,7 @@ test('admin export workbook is a valid XLSX zip and contains no credential field
 
 
 test('Pages admin export selects only existing video episode columns', () => {
-  const pagesExport = fs.readFileSync(path.join(root, 'functions/_lib/adminExport.js'), 'utf8')
+  const pagesExport = fs.readFileSync(path.join(process.cwd(), 'functions/_lib/adminExport.js'), 'utf8')
   assert.match(pagesExport, /fetchAllRows\(adminClient,'episodes','id,story_id,episode_number,title,number'\)/)
   assert.match(pagesExport, /fetchAllRows\(adminClient,'video_episodes','id,video_story_id,title,number'\)/)
   assert.doesNotMatch(pagesExport, /fetchAllRows\(adminClient,'video_episodes','[^']*episode_number/)
