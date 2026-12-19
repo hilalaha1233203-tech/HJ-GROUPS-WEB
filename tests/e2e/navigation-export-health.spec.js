@@ -167,7 +167,10 @@ test.describe('HJ GROUPS navigation and export regression', () => {
     expect(pageErrors, 'unexpected page errors').toEqual([])
     expect(consoleErrors, 'unexpected console errors').toEqual([])
     expect(failedRequests, 'failed network requests').toEqual([])
-    expect(badResponses, 'HTTP 4xx/5xx responses').toEqual([])
+    const unexpectedBadResponses = process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true'
+      ? badResponses.filter((entry) => !/^401\s+.*\/api\/admin\//.test(entry))
+      : badResponses
+    expect(unexpectedBadResponses, 'unexpected HTTP 4xx/5xx responses: ' + JSON.stringify(badResponses)).toEqual([])
   })
 
   test('admin user export rejects unauthenticated requests', async ({ request }) => {
