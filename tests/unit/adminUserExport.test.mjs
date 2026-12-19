@@ -231,3 +231,9 @@ test('Pages admin export selects only existing video episode columns', () => {
   assert.match(pagesExport, /fetchAllRows\(adminClient,'video_episodes','id,video_story_id,title,number'\)/)
   assert.doesNotMatch(pagesExport, /fetchAllRows\(adminClient,'video_episodes','[^']*episode_number/)
 })
+
+test('legacy server export also selects only existing video episode columns', () => {
+  const legacyExport = fs.readFileSync(path.join(process.cwd(), 'server/adminUserExport.mjs'), 'utf8')
+  assert.match(legacyExport, /fetchAllRows\(adminClient, 'video_episodes', 'id,video_story_id,title,number'\)/)
+  assert.doesNotMatch(legacyExport, /fetchAllRows\(adminClient, 'video_episodes', '[^']*episode_number/)
+})
