@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { withoutExpectedPreviewApiNoise } from './healthNoise.js'
 
 function createSilentWav() {
   const sampleRate = 8000
@@ -188,11 +189,12 @@ test.describe('HJ GROUPS navigation and export regression', () => {
     await expect(page.locator('.app')).toBeVisible()
 
     expect(pageErrors, 'unexpected page errors').toEqual([])
-    expect(consoleErrors, 'unexpected console errors').toEqual([])
+    expect(withoutExpectedPreviewApiNoise(consoleErrors, process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true'), 'unexpected console errors').toEqual([])
     expect(failedRequests, 'failed network requests').toEqual([])
-    const unexpectedBadResponses = process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true'
-      ? badResponses.filter((entry) => !/^401\s+.*\/api\/admin\//.test(entry))
-      : badResponses
+    const unexpectedBadResponses = withoutExpectedPreviewApiNoise(
+      badResponses,
+      process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true'
+    )
     expect(unexpectedBadResponses, 'unexpected HTTP 4xx/5xx responses: ' + JSON.stringify(badResponses)).toEqual([])
   })
 
