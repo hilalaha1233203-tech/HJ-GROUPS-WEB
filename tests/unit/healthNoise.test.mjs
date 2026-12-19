@@ -45,3 +45,29 @@ test('filters only the known preview configuration endpoints when preview mode i
   ])
   assert.deepEqual(withoutExpectedPreviewApiNoise(messages, false), messages)
 })
+
+test('filters generic preview resource errors only when matching known API responses exist', () => {
+  const messages = [
+    'Failed to load resource: the server responded with a status of 500 ()',
+    'Failed to load resource: the server responded with a status of 404 ()',
+    'Failed to load resource: the server responded with a status of 500 ()',
+  ]
+  const responses = [
+    '500 GET https://preview.hj-groups-web.pages.dev/api/admin/analytics?range=7d',
+  ]
+  assert.deepEqual(withoutExpectedPreviewApiNoise(messages, true, responses), [
+    'Failed to load resource: the server responded with a status of 404 ()',
+    'Failed to load resource: the server responded with a status of 500 ()',
+  ])
+})
+
+test('filters preview Worker CORS errors and their paired generic network failure only', () => {
+  const messages = [
+    "Access to fetch at 'https://hj-telegram-streaming.hilalaha1233203.workers.dev/listener/start' was blocked by CORS policy",
+    'Failed to load resource: net::ERR_FAILED',
+    'Failed to load resource: net::ERR_FAILED',
+  ]
+  assert.deepEqual(withoutExpectedPreviewApiNoise(messages, true, []), [
+    'Failed to load resource: net::ERR_FAILED',
+  ])
+})
