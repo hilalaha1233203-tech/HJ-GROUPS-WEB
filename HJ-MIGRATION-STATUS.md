@@ -1857,3 +1857,10 @@ Read-only Cloudflare Worker secret inventory confirms these secret names exist: 
 - Retargeted Web PR #24 to current `main` at `5b4ecbed1d9f5e27d4464654c13e01f9659b2d2f`; no code rebase or production change was performed.
 - GitHub recomputed the PR as `mergeable=true`, `mergeable_state=clean` on head `a81617d17fb5424df9f6f1bd88667bc6ed275fc4`.
 - The head's Quality Check `50521718845` remains PASS.
+
+
+### Preview E2E shared-database write guard — 2026-12-19 18:18 UTC
+- Review of `tests/e2e/admin-health.spec.js` found the earlier Preview browser run clicked `Save All Settings`. Preview uses the same Supabase project as Production, so that QA action upserted the current admin settings and content-access defaults.
+- Read-only verification after the run shows the visible settings remain at the established values: site name `HJ GROUPS`, free audio/video limits 10, book limit 50, Ads enabled, shortener enabled (AroLinks primary / Earn4Link fallback), payments disabled, and content-access limits 10/10/50. The row timestamps advanced to the E2E run time. No evidence of a changed setting value was found in these checked fields.
+- The test has now been changed on Web PR #25 to intercept both `app_settings` and `content_access_settings` upserts and return a mock success. It still verifies the save UX but cannot write to the shared Supabase database.
+- The updated Playwright/Quality Check run is pending. Do not treat the earlier 12-pass result as the final safe QA run until the updated workflow completes.
