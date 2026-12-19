@@ -192,7 +192,7 @@ test.describe('HJ GROUPS admin health', () => {
 
     await page.setViewportSize({ width: 1280, height: 900 })
 
-    await adminOverlay.getByRole('button', { name: /Audio Stories/i }).first().click()
+    await adminOverlay.getByRole('button', { name: /Manage/i }).first().click()
     await expect(page.getByText(/Bulk Telegram Import/i)).toBeVisible()
     await expect(adminOverlay.getByLabel('Audio story status')).toBeVisible()
     await expect(adminOverlay.getByLabel('Audio story genres')).toBeVisible()
