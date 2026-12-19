@@ -76,3 +76,14 @@ test('does not hide preview Worker CORS errors once the Worker fix is expected',
   const message = "Access to fetch at 'https://hj-telegram-streaming.hilalaha1233203.workers.dev/listener/start' was blocked by CORS policy"
   assert.deepEqual(withoutExpectedPreviewApiNoise([message], true, [], false), [message])
 })
+
+test('filters a generic failed-resource message paired with a RUM console CORS error', () => {
+  const messages = [
+    'Access to XMLHttpRequest at https://cloudflareinsights.com/cdn-cgi/rum was blocked by CORS',
+    'Failed to load resource: net::ERR_FAILED',
+    'TypeError: application code failed',
+  ]
+  assert.deepEqual(withoutCloudflareRumNoise(messages), [
+    'TypeError: application code failed',
+  ])
+})
