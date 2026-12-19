@@ -59,7 +59,7 @@ export function withoutExpectedPreviewApiNoise(messages, enabled = false, badRes
 
     if (
       /blocked by CORS policy/i.test(message) &&
-      /https:\\/\\/hj-telegram-streaming\\.hilalaha1233203\\.workers\\.dev\\//i.test(message)
+      String(message).includes('https://hj-telegram-streaming.hilalaha1233203.workers.dev/')
     ) {
       expectedWorkerCorsFailures += 1
       continue
