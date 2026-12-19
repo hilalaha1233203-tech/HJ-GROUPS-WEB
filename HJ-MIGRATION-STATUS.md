@@ -1903,3 +1903,9 @@ Read-only Cloudflare Worker secret inventory confirms these secret names exist: 
 - **NO-GO for Production cutover.** The automated preview checks are green, but no channel-pinned media exists and live MTProto authorization, scan, selected import, media cache fill, playback/Range/HEAD/seeking and authenticated XLSX download are not verified.
 - Keep all PRs Draft and unmerged; do not deploy or modify Production settings, database schema/data, Telegram session, R2 lifecycle, original media or Episode Analytics without the required explicit approval.
 - The next safe engineering task is a source-level call-site audit of the legacy `HJ_WEB_BACKEND_URL` dependency, followed by review of the remaining PR set and Phase 5 regression gates. Final MTProto authorization/channel scan still requires the owner at the final stage.
+
+
+### Section 31 follow-up — legacy backend URL call-site audit (2026-12-20 IST)
+- GitHub code search on the current Web `main` for `HJ_WEB_BACKEND_URL` returned only the migration status document, a TTS unit-test fixture, and the Quality Check workflow's source guard.
+- The current `functions/` and `src/` source guard explicitly rejects runtime references to `HJ_WEB_BACKEND_URL`; the searched production source therefore has no direct call-site for this legacy Pages variable.
+- This makes the Pages `HJ_WEB_BACKEND_URL` variable a removal candidate, but it has NOT been removed: first verify all deployed/preview routes and any dynamically generated references in the complete source/build, then remove only in a separately reviewed configuration change. The old Worker remains disabled.
