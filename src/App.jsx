@@ -76,15 +76,22 @@ const PDF_OPTIONS = Object.freeze({
   standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjs.version}/standard_fonts/`,
 })
 
-async function upsertTelegramSourceMapping({ mediaKind, sourcePeerId, messageId, accessHash }) {
+async function upsertTelegramSourceMapping({ mediaKind, sourcePeerId, messageId, accessHash, documentId, fileSize, mimeType, fileName }) {
   const peerId = String(sourcePeerId || '').trim()
   const parsedMessageId = Number(messageId)
   const hash = String(accessHash || '').trim()
+  const telegramDocumentId = String(documentId || '').trim()
+  const parsedFileSize = Number(fileSize)
+  const contentType = String(mimeType || '').trim().toLowerCase()
+  const safeFileName = String(fileName || '').trim()
   if (!['audio', 'video', 'document'].includes(mediaKind) ||
       !/^-100\d+$/.test(peerId) ||
       !Number.isSafeInteger(parsedMessageId) || parsedMessageId <= 0 ||
-      !/^-?\d+$/.test(hash) || hash === '0') {
-    throw new Error('Telegram source mapping is incomplete. Re-scan the channel and retry the import.')
+      !/^-?\d+$/.test(hash) || hash === '0' ||
+      !/^[1-9]\d*$/.test(telegramDocumentId) ||
+      !Number.isSafeInteger(parsedFileSize) || parsedFileSize <= 0 ||
+      !contentType || !safeFileName) {
+    throw new Error('Telegram source metadata is incomplete. Re-scan the channel and retry the import.')
   }
 
   const { error } = await supabase
@@ -94,6 +101,10 @@ async function upsertTelegramSourceMapping({ mediaKind, sourcePeerId, messageId,
       source_peer_id: peerId,
       message_id: parsedMessageId,
       source_access_hash: hash,
+      document_id: telegramDocumentId,
+      file_size: parsedFileSize,
+      mime_type: contentType,
+      file_name: safeFileName,
     }, { onConflict: 'media_kind,source_peer_id,message_id' })
 
   if (error) throw error
@@ -101,22 +112,42 @@ async function upsertTelegramSourceMapping({ mediaKind, sourcePeerId, messageId,
 
 async function persistBookTelegramMappings(book) {
   const mappings = []
-  const add = (peerId, messageId, accessHash) => {
+  const add = (peerId, messageId, accessHash, documentId, fileSize, mimeType, fileName) => {
     if (!peerId && !messageId && !accessHash) return
-    // Existing volume JSON is intentionally sanitized; a missing hash here means
-    // the mapping was already persisted privately during the original import.
-    if (!accessHash) return
+    // Existing volume JSON is intentionally sanitized; a missing private
+    // mapping value means the mapping was already persisted during import.
+    if (!accessHash || !documentId || !fileSize || !mimeType || !fileName) return
     mappings.push(upsertTelegramSourceMapping({
       mediaKind: 'document',
       sourcePeerId: peerId,
       messageId,
       accessHash,
+      documentId,
+      fileSize,
+      mimeType,
+      fileName,
     }))
   }
 
-  add(book?.telegram_source_peer_id, book?.telegram_message_id, book?.telegram_source_access_hash)
+  add(
+    book?.telegram_source_peer_id,
+    book?.telegram_message_id,
+    book?.telegram_source_access_hash,
+    book?.telegram_source_document_id,
+    book?.telegram_source_file_size,
+    book?.telegram_source_mime_type,
+    book?.telegram_source_file_name
+  )
   for (const volume of Array.isArray(book?.volumes) ? book.volumes : []) {
-    add(volume?.telegramSourcePeerId, volume?.telegramMessageId, volume?.telegramSourceAccessHash)
+    add(
+      volume?.telegramSourcePeerId,
+      volume?.telegramMessageId,
+      volume?.telegramSourceAccessHash,
+      volume?.telegramSourceDocumentId,
+      volume?.telegramSourceFileSize,
+      volume?.telegramSourceMimeType,
+      volume?.telegramSourceFileName
+    )
   }
   await Promise.all(mappings)
 }
@@ -126,6 +157,14 @@ function stripTelegramVolumeCredentials(volumes) {
     const {
       telegramSourceAccessHash,
       telegram_source_access_hash,
+      telegramSourceDocumentId,
+      telegramSourceFileSize,
+      telegramSourceMimeType,
+      telegramSourceFileName,
+      telegram_source_document_id,
+      telegram_source_file_size,
+      telegram_source_mime_type,
+      telegram_source_file_name,
       ...safeVolume
     } = volume || {}
     return safeVolume
@@ -1984,7 +2023,7 @@ export function App() {
       }
 
       if (episode.telegram_source_channel || episode.telegram_source_peer_id || episode.telegram_source_access_hash) {
-        await upsertTelegramSourceMapping({ mediaKind: 'audio', sourcePeerId: episode.telegram_source_peer_id, messageId, accessHash: episode.telegram_source_access_hash })
+        await upsertTelegramSourceMapping({ mediaKind: 'audio', sourcePeerId: episode.telegram_source_peer_id, messageId, accessHash: episode.telegram_source_access_hash, documentId: episode.telegram_source_document_id, fileSize: episode.telegram_source_file_size, mimeType: episode.telegram_source_mime_type, fileName: episode.telegram_source_file_name })
       }
 
       let result = await supabase.from('episodes').insert(hybridRow)
@@ -2670,7 +2709,7 @@ export function App() {
       }
 
       if (episode.telegram_source_channel || episode.telegram_source_peer_id || episode.telegram_source_access_hash) {
-        await upsertTelegramSourceMapping({ mediaKind: 'video', sourcePeerId: episode.telegram_source_peer_id, messageId, accessHash: episode.telegram_source_access_hash })
+        await upsertTelegramSourceMapping({ mediaKind: 'video', sourcePeerId: episode.telegram_source_peer_id, messageId, accessHash: episode.telegram_source_access_hash, documentId: episode.telegram_source_document_id, fileSize: episode.telegram_source_file_size, mimeType: episode.telegram_source_mime_type, fileName: episode.telegram_source_file_name })
       }
 
       let result = await supabase.from('video_episodes').insert(row)
