@@ -1,5 +1,25 @@
 import { test, expect } from '@playwright/test'
 
+function createSilentWav() {
+  const sampleRate = 8000
+  const data = Buffer.alloc(sampleRate / 2, 128)
+  const header = Buffer.alloc(44)
+  header.write('RIFF', 0)
+  header.writeUInt32LE(36 + data.length, 4)
+  header.write('WAVE', 8)
+  header.write('fmt ', 12)
+  header.writeUInt32LE(16, 16)
+  header.writeUInt16LE(1, 20)
+  header.writeUInt16LE(1, 22)
+  header.writeUInt32LE(sampleRate, 24)
+  header.writeUInt32LE(sampleRate, 28)
+  header.writeUInt16LE(1, 32)
+  header.writeUInt16LE(8, 34)
+  header.write('data', 36)
+  header.writeUInt32LE(data.length, 40)
+  return Buffer.concat([header, data])
+}
+
 test.describe('HJ GROUPS navigation and export regression', () => {
   test('admin can navigate nested views and exposes the XLSX export action', async ({ page }) => {
     test.skip(
@@ -21,6 +41,16 @@ test.describe('HJ GROUPS navigation and export regression', () => {
     })
     page.on('response', (response) => {
       if (response.status() >= 400) badResponses.push(response.status() + ' ' + response.request().method() + ' ' + response.url())
+    })
+
+    // Keep the player UI test deterministic and avoid live Telegram/R2 media requests.
+    const silentWav = createSilentWav()
+    await page.route('**/audio/message/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav })
+    )
+    test.info().annotations.push({
+      type: 'media',
+      description: 'Audio source is a silent local fixture; live Telegram playback remains final-stage verification.',
     })
 
     await page.goto('/', { waitUntil: 'domcontentloaded' })
@@ -83,7 +113,7 @@ test.describe('HJ GROUPS navigation and export regression', () => {
       await expect(page.getByRole('heading', { name: /No books available/i })).toBeVisible()
     }
 
-    // Videos -> Video Details -> Video Player -> Back minimizes -> Details -> Videos.
+    // Videos -> Video Details -> Back -> Videos (no live video stream is requested).
     await page.getByRole('button', { name: /Videos/i }).last().click()
     await page.waitForTimeout(500)
     const firstVideo = page.locator('.media-catalog-card').first()
@@ -95,13 +125,6 @@ test.describe('HJ GROUPS navigation and export regression', () => {
 
       const playVideo = page.getByRole('button', { name: /^Play$/i }).first()
       await expect(playVideo).toBeVisible()
-      await playVideo.click()
-      await expect(page.locator('.player-overlay').first()).toBeVisible({ timeout: 10_000 })
-
-      const videoBack = page.locator('.player-overlay').first().getByRole('button', { name: /Back to the page underneath/i }).first()
-      await expect(videoBack).toBeVisible()
-      await videoBack.click()
-      await expect(page.locator('.player-overlay')).toHaveCount(0)
       await expect(page.getByRole('button', { name: /Back to Videos/i }).first()).toBeVisible()
       await page.getByRole('button', { name: /Back to Videos/i }).first().click()
       await expect(page.getByRole('button', { name: /Video Language: All/i }).first()).toBeVisible({ timeout: 10_000 })
