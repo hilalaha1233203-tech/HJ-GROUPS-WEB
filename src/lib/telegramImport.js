@@ -60,7 +60,7 @@ const chunk = (items, size) => {
 export async function getFreshEpisodeImportState(storyId, messageIds = [], sourcePeerId = '') {
   const supabaseId = getNumericId(storyId, 'tg-story-')
   if (!supabaseId) {
-    return { maxNumber: 0, existingMessageIds: new Set() }
+    return { maxNumber: 0, existingMessageIds: new Set(), legacyEpisodesByMessageId: new Map(), conflictingMessageIds: new Set() }
   }
 
   const [numberResult, legacyNumberResult] = await Promise.all([
@@ -95,22 +95,33 @@ export async function getFreshEpisodeImportState(storyId, messageIds = [], sourc
   )]
 
   const existingMessageIds = new Set()
+  const legacyEpisodesByMessageId = new Map()
+  const conflictingMessageIds = new Set()
   for (const batch of chunk(ids, 100)) {
-    let query = supabase
+    const result = await supabase
       .from('episodes')
-      .select('telegram_message_id,telegram_source_peer_id')
+      .select('id,number,episode_number,title,telegram_message_id,telegram_source_peer_id')
       .eq('story_id', supabaseId)
-    if (sourcePeerId) query = query.eq('telegram_source_peer_id', sourcePeerId)
-    const result = await query.in('telegram_message_id', batch)
+      .in('telegram_message_id', batch)
 
     if (result.error) throw result.error
     for (const row of result.data || []) {
       const id = Number(row.telegram_message_id)
-      if (Number.isInteger(id) && id > 0) existingMessageIds.add(id)
+      if (!Number.isInteger(id) || id <= 0) continue
+      const peerId = String(row.telegram_source_peer_id || '').trim()
+      if (sourcePeerId && peerId === sourcePeerId) {
+        existingMessageIds.add(id)
+      } else if (!peerId) {
+        const candidates = legacyEpisodesByMessageId.get(id) || []
+        candidates.push(row)
+        legacyEpisodesByMessageId.set(id, candidates)
+      } else {
+        conflictingMessageIds.add(id)
+      }
     }
   }
 
-  return { maxNumber, existingMessageIds }
+  return { maxNumber, existingMessageIds, legacyEpisodesByMessageId, conflictingMessageIds }
 }
 
 export async function getFreshVideoEpisodeImportState(videoStoryId, messageIds = [], sourcePeerId = '') {
