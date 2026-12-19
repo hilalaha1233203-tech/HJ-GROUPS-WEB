@@ -41,7 +41,7 @@ export function isExpectedPreviewApiFailure(message) {
   }
 }
 
-export function withoutExpectedPreviewApiNoise(messages, enabled = false, badResponses = []) {
+export function withoutExpectedPreviewApiNoise(messages, enabled = false, badResponses = [], allowWorkerCorsNoise = false) {
   if (!enabled) return messages
 
   const expectedStatusCounts = new Map()
@@ -58,6 +58,7 @@ export function withoutExpectedPreviewApiNoise(messages, enabled = false, badRes
     if (message.includes('cloudflareinsights.com/cdn-cgi/rum')) continue
 
     if (
+      allowWorkerCorsNoise &&
       /blocked by CORS policy/i.test(message) &&
       String(message).includes('https://hj-telegram-streaming.hilalaha1233203.workers.dev/')
     ) {
