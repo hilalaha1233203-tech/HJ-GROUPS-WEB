@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isCloudflareRumRequest, withoutCloudflareRumNoise } from './healthNoise.js'
+import { isCloudflareRumRequest, withoutCloudflareRumNoise } from '../e2e/healthNoise.js'
 
 test('recognizes only the Cloudflare Web Analytics RUM endpoint', () => {
   assert.equal(isCloudflareRumRequest('https://cloudflareinsights.com/cdn-cgi/rum'), true)
