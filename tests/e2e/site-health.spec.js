@@ -67,24 +67,23 @@ test.describe('HJ GROUPS audio story description health', () => {
   ]
 
   async function mockStoryCatalogue(page) {
-    await page.route('https://yajkfglagnyvenddyvok.supabase.co/rest/v1/stories*', async (route) => {
+    await page.route('**/api/public-catalog*', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(stories.map((story) => ({
-          ...story,
-          cover_url: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80',
-          cover_path: '',
-          status: 'available',
-        }))),
-      })
-    })
-
-    await page.route('https://yajkfglagnyvenddyvok.supabase.co/rest/v1/episodes*', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: '[]',
+        body: JSON.stringify({
+          ok: true,
+          stories: stories.map((story) => ({
+            ...story,
+            cover_url: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80',
+            cover_path: '',
+            status: 'available',
+          })),
+          episodes: [],
+          books: [],
+          videoStories: [],
+          videoEpisodes: [],
+        }),
       })
     })
   }
@@ -417,7 +416,7 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
     const episodeResponsePromise = page.waitForResponse(
       (response) =>
         response.request().method() === 'GET' &&
-        response.url().includes('/rest/v1/episodes')
+        response.url().includes('/api/public-catalog')
     )
 
     await page.goto('/?qa-latest=' + Date.now(), { waitUntil: 'domcontentloaded' })
@@ -426,7 +425,9 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
     const response = await episodeResponsePromise
     expect(response.ok()).toBe(true)
 
-    const rows = await response.json()
+    const payload = await response.json()
+    expect(payload?.ok).toBe(true)
+    const rows = payload.episodes
     expect(Array.isArray(rows)).toBe(true)
 
     const validRows = rows.filter((row) => {
