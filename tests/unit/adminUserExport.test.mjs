@@ -1,4 +1,6 @@
 import test from 'node:test'
+import fs from 'node:fs'
+import path from 'node:path'
 import assert from 'node:assert/strict'
 import { inflateRawSync } from 'node:zlib'
 
@@ -220,4 +222,18 @@ test('admin export workbook is a valid XLSX zip and contains no credential field
   ]) {
     assert.equal(allXml.includes(forbidden), false, 'forbidden credential field leaked: ' + forbidden)
   }
+})
+
+
+test('Pages admin export selects only existing video episode columns', () => {
+  const pagesExport = fs.readFileSync(path.join(process.cwd(), 'functions/_lib/adminExport.js'), 'utf8')
+  assert.match(pagesExport, /fetchAllRows\(adminClient,'episodes','id,story_id,episode_number,title,number'\)/)
+  assert.match(pagesExport, /fetchAllRows\(adminClient,'video_episodes','id,video_story_id,title,number'\)/)
+  assert.doesNotMatch(pagesExport, /fetchAllRows\(adminClient,'video_episodes','[^']*episode_number/)
+})
+
+test('legacy server export also selects only existing video episode columns', () => {
+  const legacyExport = fs.readFileSync(path.join(process.cwd(), 'server/adminUserExport.mjs'), 'utf8')
+  assert.match(legacyExport, /fetchAllRows\(adminClient, 'video_episodes', 'id,video_story_id,title,number'\)/)
+  assert.doesNotMatch(legacyExport, /fetchAllRows\(adminClient, 'video_episodes', '[^']*episode_number/)
 })
