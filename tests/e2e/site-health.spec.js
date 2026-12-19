@@ -483,7 +483,7 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
 
   test('streaming server health and CORS preflight', async ({ request }) => {
     test.skip(
-      process.env.E2E_PREVIEW_CORS_EXPECTED !== 'true',
+      process.env.E2E_PREVIEW_CORS_EXPECTED === 'false',
       'Preview-to-Worker CORS is pending the separately reviewed Worker PR #19 deployment.'
     )
     const streamingURL = String(
