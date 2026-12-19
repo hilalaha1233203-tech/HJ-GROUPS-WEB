@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { isCloudflareRumRequest, withoutCloudflareRumNoise } from './healthNoise.js'
 
 test.describe('HJ GROUPS admin health', () => {
   test('admin dashboard and tabs open without page/console/network errors', async ({ page }) => {
@@ -11,12 +12,17 @@ test.describe('HJ GROUPS admin health', () => {
     const pageErrors = []
     const failedRequests = []
     const badResponses = []
+    const telemetryFailures = []
 
     page.on('console', (message) => {
       if (message.type() === 'error') consoleErrors.push(message.text())
     })
     page.on('pageerror', (error) => pageErrors.push(error?.message || String(error)))
     page.on('requestfailed', (request) => {
+      if (isCloudflareRumRequest(request.url())) {
+        telemetryFailures.push(request.url())
+        return
+      }
       failedRequests.push(
         request.method() + ' ' + request.url() + ' :: ' + (request.failure()?.errorText || 'request failed')
       )
@@ -154,7 +160,7 @@ test.describe('HJ GROUPS admin health', () => {
     expect(securityMobileMetrics.browserWidth).toBeLessThanOrEqual(securityMobileMetrics.width)
     await page.setViewportSize({ width: 1280, height: 900 })
 
-    await adminOverlay.getByRole('button', { name: /Audio Stories/i }).first().click()
+    await adminOverlay.getByRole('button', { name: /Manage/i }).first().click()
     const bulkSection = page.locator('.bulk-telegram-section').first()
     await expect(bulkSection).toBeVisible()
     for (const width of [320, 360, 375, 390, 412, 430]) {
@@ -525,7 +531,7 @@ test.describe('HJ GROUPS admin health', () => {
 
     expect(pageErrors, 'unexpected page errors').toEqual([])
     console.log('ADMIN_BAD_RESPONSES', JSON.stringify(badResponses))
-    expect(consoleErrors, 'unexpected console errors: ' + JSON.stringify(badResponses)).toEqual([])
+    expect(withoutCloudflareRumNoise(consoleErrors, telemetryFailures.length), 'unexpected console errors: ' + JSON.stringify(badResponses)).toEqual([])
     expect(failedRequests, 'failed network requests').toEqual([])
     expect(badResponses, 'HTTP 4xx/5xx responses').toEqual([])
   })
