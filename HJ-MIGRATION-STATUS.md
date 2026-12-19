@@ -1838,3 +1838,12 @@ No database rows were changed. No legacy episode was automatically mapped. The 9
 - The same bucket also has a separate `media/` expiration rule of 600 seconds, `tts/` of 604800 seconds, and `tts-usage/` of 172800 seconds. These rules were read only and not changed.
 - Live object listing returned **0 objects** in the bucket, including `streaming-cache/mtproto-media/` and `streaming-cache/`. This is consistent with no verified live MTProto playback/cache fill yet; do not claim cache HIT or media playback.
 - Worker telemetry query over the last 24 hours returned 0 events for `/telegram/scan`, `/audio/message/21`, and `/audio/message/`. No live scan or playback request was triggered during this continuation.
+
+
+### Pages Production bindings and secret-name check — 2026-12-19 18:15 UTC
+Read-only Cloudflare Pages project metadata confirms:
+- Production has `SUPABASE_SECRET_KEY` configured as `secret_text`; the secret value was not read or exposed. Production also has `SUPABASE_PUBLISHABLE_KEY` as `secret_text`.
+- Production has both `COVERS_BUCKET -> hj-groups-covers` and `MEDIA_CACHE -> hj-groups-media` bindings.
+- Preview intentionally has no `SUPABASE_SECRET_KEY` secret; only non-production public settings are present. The production secret was not copied to Preview.
+- `HJ_WEB_BACKEND_URL` still appears in the Cloudflare Pages environment configuration, but the current source/CI guard rejects its use in `src/`, `functions/`, and built output. It is a stale configured variable, not evidence of an active runtime dependency. It was not removed because that would be a production configuration mutation.
+- This corrects the older historical status paragraphs that said the Production secret or R2 bindings were absent. No secret values were accessed.
