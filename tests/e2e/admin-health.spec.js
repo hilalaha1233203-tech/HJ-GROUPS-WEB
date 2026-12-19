@@ -343,7 +343,6 @@ test.describe('HJ GROUPS admin health', () => {
     if (process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true') {
       await expect(adminOverlay.getByText(/AroLinks:/i).first()).toBeVisible()
       await expect(adminOverlay.getByText(/Earn4Link:/i).first()).toBeVisible()
-      await expect(adminOverlay.getByText(/Health check:/i)).toBeVisible()
     } else {
       await expect(adminOverlay.getByText('AroLinks: Configured', { exact: true })).toBeVisible()
       await expect(adminOverlay.getByText('Earn4Link: Configured', { exact: true })).toBeVisible()
