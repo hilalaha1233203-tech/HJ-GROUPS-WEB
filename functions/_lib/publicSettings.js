@@ -1,5 +1,4 @@
 import {
-  envString,
   serviceRoleKey,
   jsonResponse,
   supabaseJson,
