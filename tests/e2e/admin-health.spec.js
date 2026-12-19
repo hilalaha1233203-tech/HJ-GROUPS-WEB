@@ -160,13 +160,27 @@ test.describe('HJ GROUPS admin health', () => {
     expect(securityMobileMetrics.browserWidth).toBeLessThanOrEqual(securityMobileMetrics.width)
     await page.setViewportSize({ width: 1280, height: 900 })
 
-    await adminOverlay.getByRole('button', { name: /Manage/i }).first().click()
-    const bulkSection = page.locator('.bulk-telegram-section').first()
-    await expect(bulkSection).toBeVisible()
+    // Create V2: verify the current create form and access controls without saving.
+    await adminOverlay.getByRole('button', { name: /Create/i }).first().click()
+    await expect(adminOverlay.getByRole('heading', { name: /Create Content/i })).toBeVisible()
+    const createForm = adminOverlay.locator('.admin-v2-form').first()
+    await expect(createForm.getByPlaceholder('Story title')).toBeVisible()
+    await expect(createForm.getByLabel('Genre / Category')).toBeVisible()
+    await expect(createForm.getByLabel('Status')).toBeVisible()
+    const audioAccessOptions = createForm.locator('input[type="checkbox"]')
+    await expect(audioAccessOptions).toHaveCount(4)
+    await audioAccessOptions.nth(1).check()
+    await expect(audioAccessOptions.nth(1)).toBeChecked()
+
+    // Verify the import controls without starting a live Telegram channel read.
+    await adminOverlay.getByRole('button', { name: /Bulk Telegram Import/i }).first().click()
+    await expect(adminOverlay.getByRole('button', { name: /Scan Telegram/i })).toBeEnabled()
+    await expect(adminOverlay.getByText(/Active Telegram channel:/i)).toBeVisible()
+
+    const createWorkspace = adminOverlay.locator('.admin-v2').first()
     for (const width of [320, 360, 375, 390, 412, 430]) {
       await page.setViewportSize({ width, height: 844 })
-      await expect(bulkSection).toBeVisible()
-      const bulkMetrics = await bulkSection.evaluate((element) => {
+      const metrics = await createWorkspace.evaluate((element) => {
         const rect = element.getBoundingClientRect()
         return {
           left: rect.left,
@@ -174,13 +188,40 @@ test.describe('HJ GROUPS admin health', () => {
           width: rect.width,
           viewport: document.documentElement.clientWidth,
           scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
         }
       })
-      expect(bulkMetrics.left).toBeGreaterThanOrEqual(0)
-      expect(bulkMetrics.right).toBeLessThanOrEqual(bulkMetrics.viewport + 1)
-      expect(bulkMetrics.width).toBeGreaterThan(0)
-      expect(bulkMetrics.scrollWidth).toBeLessThanOrEqual(bulkMetrics.viewport + 1)
-      await expect(page.getByRole('button', { name: /Scan Telegram Messages/i })).toBeVisible()
+      expect(metrics.left).toBeGreaterThanOrEqual(0)
+      expect(metrics.right).toBeLessThanOrEqual(metrics.viewport + 1)
+      expect(metrics.width).toBeGreaterThan(0)
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1)
+    }
+
+    // Verify category-specific forms are available without creating any records.
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await adminOverlay.getByRole('button', { name: /Books/i }).first().click()
+    await expect(adminOverlay.locator('.admin-v2-form').getByPlaceholder('Book title')).toBeVisible()
+    await adminOverlay.getByRole('button', { name: /Videos/i }).first().click()
+    await expect(adminOverlay.locator('.admin-v2-form').getByPlaceholder('Video story title')).toBeVisible()
+
+    // Manage V2: verify safe management actions and target selectors; no delete/save is triggered.
+    await adminOverlay.getByRole('button', { name: /Manage/i }).first().click()
+    await expect(adminOverlay.getByRole('heading', { name: /Manage Content/i })).toBeVisible()
+    for (const action of [/Edit/i, /Delete/i, /Bulk Edit/i, /Bulk Delete/i]) {
+      await expect(adminOverlay.getByRole('button', { name: action }).first()).toBeVisible()
+    }
+    await expect(adminOverlay.getByRole('button', { name: /Stories/i }).first()).toBeVisible()
+    await expect(adminOverlay.getByRole('button', { name: /Episodes/i }).first()).toBeVisible()
+    const manageWorkspace = adminOverlay.locator('.admin-v2').first()
+    for (const width of [320, 360, 375, 390, 412, 430]) {
+      await page.setViewportSize({ width, height: 844 })
+      const metrics = await manageWorkspace.evaluate((element) => ({
+        viewport: document.documentElement.clientWidth,
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+      }))
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1)
+      expect(metrics.clientWidth).toBeLessThanOrEqual(metrics.viewport + 1)
     }
 
     if (process.env.E2E_SECURITY_TRIGGER_PLAYWRIGHT === 'true') {
@@ -191,88 +232,6 @@ test.describe('HJ GROUPS admin health', () => {
     }
 
     await page.setViewportSize({ width: 1280, height: 900 })
-
-    await adminOverlay.getByRole('button', { name: /Manage/i }).first().click()
-    await expect(page.getByText(/Bulk Telegram Import/i)).toBeVisible()
-    await expect(adminOverlay.getByLabel('Audio story status')).toBeVisible()
-    await expect(adminOverlay.getByLabel('Audio story genres')).toBeVisible()
-    const genrePicker = adminOverlay.locator('.genre-multi-select').first()
-    const genreCheckboxes = genrePicker.locator('input[type="checkbox"]')
-    expect(await genreCheckboxes.count()).toBe(17)
-    for (const index of [1, 2, 3, 4]) {
-      await genreCheckboxes.nth(index).check()
-    }
-    await expect(genreCheckboxes).toHaveCount(17)
-    await expect(genrePicker.getByText('5/5 selected', { exact: true })).toBeVisible()
-    await expect(genreCheckboxes.nth(5)).toBeDisabled()
-    const audioStorySection = page.locator('section.admin-section').filter({ hasText: /Add New Audio Story|Edit Audio Story/i }).first()
-    const audioStoryForm = audioStorySection.locator('form.admin-form').first()
-    await expect(audioStoryForm.locator('select').nth(0)).toBeVisible()
-    await expect(audioStoryForm.locator('label').nth(0)).toBeVisible()
-    await expect(audioStoryForm.locator('label').nth(1)).toBeVisible()
-    await expect(audioStoryForm.locator('select').nth(1)).toBeVisible()
-    await expect(page.getByRole('button', { name: /Scan Telegram Messages/i })).toBeVisible()
-    const telegramStorySelect = page.locator('.bulk-telegram-section').first().locator('select').first()
-    const storyOptionCount = await telegramStorySelect.locator('option').count()
-    expect(storyOptionCount).toBeGreaterThan(1)
-    await telegramStorySelect.selectOption({ index: 1 })
-    await expect(telegramStorySelect).not.toHaveValue('')
-    const scanButton = page.getByRole('button', { name: /Scan Telegram Messages/i })
-    await expect(scanButton).toBeEnabled()
-    // Live Telegram reads are reserved for the final authorized MTProto stage.
-    // The default browser suite verifies the control without initiating a channel scan.
-    if (process.env.E2E_TELEGRAM_SCAN === 'true') {
-      const telegramMessagesResponsePromise = page.waitForResponse(
-        (response) => response.request().method() === 'GET' && response.url().includes('/telegram/messages'),
-        { timeout: 60_000 }
-      )
-      await scanButton.click()
-      const telegramMessagesResponse = await telegramMessagesResponsePromise
-      const telegramMessagesPayload = await telegramMessagesResponse.json().catch(() => null)
-      console.log('LIVE_TELEGRAM_MESSAGES_STATUS', JSON.stringify({
-        status: telegramMessagesResponse.status(),
-        url: telegramMessagesResponse.url(),
-        count: Array.isArray(telegramMessagesPayload) ? telegramMessagesPayload.length : null,
-      }))
-      expect(
-        telegramMessagesResponse.status(),
-        'Telegram messages request failed: ' + JSON.stringify(telegramMessagesPayload)
-      ).toBe(200)
-      expect(Array.isArray(telegramMessagesPayload)).toBe(true)
-      await expect(page.getByText('Access Types', { exact: true }).first()).toBeVisible()
-    }
-    const audioVip = page.locator('input[name="bulk-audio-default-access_vip"]').first()
-    await expect(audioVip).toBeVisible()
-    await audioVip.check()
-    await expect(audioVip).toBeChecked()
-
-    await adminOverlay.getByRole('button', { name: /Books/i }).first().click()
-    await expect(page.getByText(/Bulk Telegram Book Import/i)).toBeVisible()
-    await expect(adminOverlay.getByLabel('Book status')).toBeVisible()
-    const bookForm = page.locator('section.admin-section').filter({ hasText: /Add New Book|Edit Book/i }).first().locator('form.admin-form').first()
-    await expect(bookForm.locator('label').nth(0)).toBeVisible()
-    await expect(bookForm.locator('label').nth(1)).toBeVisible()
-    await expect(bookForm.locator('select').nth(1)).toBeVisible()
-    await expect(bookForm.locator('select').nth(2)).toBeVisible()
-    await expect(page.getByRole('button', { name: /Scan Telegram Books/i })).toBeVisible()
-    const bookAds = page.locator('input[name="bulk-book-default-access_ads"]').first()
-    await expect(bookAds).toBeVisible()
-    await bookAds.check()
-    await expect(bookAds).toBeChecked()
-
-    await adminOverlay.getByRole('button', { name: /Videos/i }).first().click()
-    await expect(page.getByText(/Bulk Telegram Video Import/i)).toBeVisible()
-    await expect(adminOverlay.getByLabel('Video story status')).toBeVisible()
-    const videoForm = page.locator('section.admin-section').filter({ hasText: /Add New Video Story|Edit Video Story/i }).first().locator('form.admin-form').first()
-    await expect(videoForm.locator('label').nth(0)).toBeVisible()
-    await expect(videoForm.locator('label').nth(1)).toBeVisible()
-    await expect(videoForm.locator('select').nth(0)).toBeVisible()
-    await expect(videoForm.locator('select').nth(1)).toBeVisible()
-    await expect(page.getByRole('button', { name: /Scan Telegram Videos/i })).toBeVisible()
-    const videoPremium = page.locator('input[name="bulk-video-default-access_premium"]').first()
-    await expect(videoPremium).toBeVisible()
-    await videoPremium.check()
-    await expect(videoPremium).toBeChecked()
 
     await adminOverlay.getByRole('button', { name: /Analytics/i }).first().click()
     const analyticsSection = page.locator('.admin-episode-analytics').first()
