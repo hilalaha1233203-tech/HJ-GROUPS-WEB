@@ -1830,3 +1830,11 @@ No database rows were changed. No legacy episode was automatically mapped. The 9
 - The channel scan URL helper now strips a single optional leading `?` consistently; regression assertion passed in the same Quality Check.
 - Live Supabase schema inspection confirms the legacy audio `episodes` table contains both `number` and `episode_number`, plus `telegram_source_channel` and `telegram_source_peer_id`. The `video_episodes` table contains `number` but not `episode_number`, confirming the PR #27 query correction.
 - No Supabase rows or schema were changed by these read-only checks.
+
+
+### R2 live configuration re-check — 2026-12-19 18:13 UTC
+- R2 bucket `hj-groups-media` exists and is bound to Worker `MEDIA_CACHE`.
+- Live lifecycle API confirms `streaming-cache/` objects expire after `172800` seconds (48 hours); the MTProto cache key prefix is `streaming-cache/`.
+- The same bucket also has a separate `media/` expiration rule of 600 seconds, `tts/` of 604800 seconds, and `tts-usage/` of 172800 seconds. These rules were read only and not changed.
+- Live object listing returned **0 objects** in the bucket, including `streaming-cache/mtproto-media/` and `streaming-cache/`. This is consistent with no verified live MTProto playback/cache fill yet; do not claim cache HIT or media playback.
+- Worker telemetry query over the last 24 hours returned 0 events for `/telegram/scan`, `/audio/message/21`, and `/audio/message/`. No live scan or playback request was triggered during this continuation.
