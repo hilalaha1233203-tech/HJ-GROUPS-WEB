@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { isCloudflareRumRequest, withoutCloudflareRumNoise } from './healthNoise.js'
+import { isCloudflareRumRequest, withoutCloudflareRumNoise, withoutExpectedPreviewApiNoise } from './healthNoise.js'
 
 test.describe('HJ GROUPS admin health', () => {
   test('admin dashboard and tabs open without page/console/network errors', async ({ page }) => {
@@ -508,11 +508,14 @@ test.describe('HJ GROUPS admin health', () => {
 
     expect(pageErrors, 'unexpected page errors').toEqual([])
     console.log('ADMIN_BAD_RESPONSES', JSON.stringify(badResponses))
-    expect(withoutCloudflareRumNoise(consoleErrors, telemetryFailures.length), 'unexpected console errors: ' + JSON.stringify(badResponses)).toEqual([])
+    const previewWithoutServiceKey = process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true'
+    const filteredConsoleErrors = withoutExpectedPreviewApiNoise(
+      withoutCloudflareRumNoise(consoleErrors, telemetryFailures.length),
+      previewWithoutServiceKey
+    )
+    expect(filteredConsoleErrors, 'unexpected console errors: ' + JSON.stringify(badResponses)).toEqual([])
     expect(failedRequests, 'failed network requests').toEqual([])
-    const unexpectedBadResponses = process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true'
-      ? badResponses.filter((entry) => !/^401\s+.*\/api\/admin\//.test(entry))
-      : badResponses
+    const unexpectedBadResponses = withoutExpectedPreviewApiNoise(badResponses, previewWithoutServiceKey)
     expect(unexpectedBadResponses, 'unexpected HTTP 4xx/5xx responses: ' + JSON.stringify(badResponses)).toEqual([])
   })
 })
