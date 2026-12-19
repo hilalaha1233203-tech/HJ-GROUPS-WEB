@@ -327,9 +327,13 @@ test.describe('HJ GROUPS authentication UI health', () => {
 test.describe('HJ GROUPS password recovery UI health', () => {
   test('password visibility toggle works on desktop and mobile', async ({ page }) => {
     const errors = []
+    const telemetryFailures = []
     page.on('pageerror', (error) => errors.push(error?.message || String(error)))
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text())
+    })
+    page.on('requestfailed', (request) => {
+      if (isCloudflareRumRequest(request.url())) telemetryFailures.push(request.url())
     })
 
     await page.goto('/', { waitUntil: 'domcontentloaded' })
@@ -358,14 +362,18 @@ test.describe('HJ GROUPS password recovery UI health', () => {
     await page.getByRole('button', { name: 'Show password' }).first().click()
     await expect(signupPassword).toHaveAttribute('type', 'text')
 
-    expect(errors).toEqual([])
+    expect(withoutCloudflareRumNoise(errors, telemetryFailures.length)).toEqual([])
   })
 
   test('dedicated reset route handles invalid or expired links without opening the normal site shell', async ({ page }) => {
     const errors = []
+    const telemetryFailures = []
     page.on('pageerror', (error) => errors.push(error?.message || String(error)))
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text())
+    })
+    page.on('requestfailed', (request) => {
+      if (isCloudflareRumRequest(request.url())) telemetryFailures.push(request.url())
     })
 
     await page.goto(
@@ -379,7 +387,7 @@ test.describe('HJ GROUPS password recovery UI health', () => {
     await expect(page.getByRole('button', { name: /Request New Reset Email/i })).toBeVisible()
     await expect(page.getByText('Audio Stories', { exact: true })).toHaveCount(0)
 
-    expect(errors).toEqual([])
+    expect(withoutCloudflareRumNoise(errors, telemetryFailures.length)).toEqual([])
   })
 })
 
