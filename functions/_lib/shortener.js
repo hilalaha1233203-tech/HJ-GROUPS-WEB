@@ -1,6 +1,7 @@
 import {
   authenticateUser,
   envString,
+  serviceRoleKey,
   hmacHex,
   isAdminUser,
   jsonResponse,
@@ -422,7 +423,7 @@ export async function handleShortener(request) {
           arolinks:Boolean(envString('AROLINKS_API_TOKEN')),
           earn4link:Boolean(envString('EARN4LINK_API_TOKEN')),
           unlockSecret:Boolean(envString('UNLOCK_TOKEN_SECRET')),
-          supabaseServiceRole:Boolean(envString('SUPABASE_SERVICE_ROLE_KEY')),
+          supabaseServiceRole:Boolean(serviceRoleKey()),
           publicBaseUrl:Boolean(new URL(request.url).hostname),
         },
         unlockDurationMinutes:s.unlockDurationMinutes,
