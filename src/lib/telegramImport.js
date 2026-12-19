@@ -60,7 +60,7 @@ const chunk = (items, size) => {
 export async function getFreshEpisodeImportState(storyId, messageIds = [], sourcePeerId = '') {
   const supabaseId = getNumericId(storyId, 'tg-story-')
   if (!supabaseId) {
-    return { maxNumber: 0, existingMessageIds: new Set() }
+    return { maxNumber: 0, existingMessageIds: new Set(), legacyEpisodesByMessageId: new Map(), conflictingMessageIds: new Set() }
   }
 
   const [numberResult, legacyNumberResult] = await Promise.all([
@@ -96,6 +96,7 @@ export async function getFreshEpisodeImportState(storyId, messageIds = [], sourc
 
   const existingMessageIds = new Set()
   const legacyEpisodesByMessageId = new Map()
+  const conflictingMessageIds = new Set()
   for (const batch of chunk(ids, 100)) {
     const result = await supabase
       .from('episodes')
@@ -114,11 +115,13 @@ export async function getFreshEpisodeImportState(storyId, messageIds = [], sourc
         const candidates = legacyEpisodesByMessageId.get(id) || []
         candidates.push(row)
         legacyEpisodesByMessageId.set(id, candidates)
+      } else {
+        conflictingMessageIds.add(id)
       }
     }
   }
 
-  return { maxNumber, existingMessageIds, legacyEpisodesByMessageId }
+  return { maxNumber, existingMessageIds, legacyEpisodesByMessageId, conflictingMessageIds }
 }
 
 export async function getFreshVideoEpisodeImportState(videoStoryId, messageIds = [], sourcePeerId = '') {
