@@ -1871,3 +1871,35 @@ Read-only Cloudflare Worker secret inventory confirms these secret names exist: 
 - Playwright Preview run `50522594166`: **12 passed, 3 skipped, 0 failed**. Admin dashboard/tabs and settings UX test passed with both Supabase settings upserts intercepted in the browser.
 - Post-run read-only check confirms `app_settings.updated_at` remained `2026-12-19 18:01:58.338+00` and `content_access_settings.updated_at` remained `2026-12-19 18:01:58.638+00`; the new E2E run did not write to either production table.
 - Three skips remain: TTS (provider intentionally unconfigured), Worker preview CORS (Worker PR #19 not deployed), and real Telegram audio range playback (no source-pinned test media/session verification).
+
+
+## Section 31 — Cross-platform read-only continuation audit (2026-12-20 IST)
+
+### GitHub and Pages state
+- Web repository `main` remains at `5b4ecbed1d9f5e27d4464654c13e01f9659b2d2f`; no Production merge or deployment was performed.
+- Web PR #25 UI refresh head `ae6c25ddce9dae68e8efbce86fcf14630f17a795`: Quality Check, Pages Preview and Playwright E2E all PASS; Playwright result is 12 passed, 3 intentionally skipped, 0 failed.
+- Web PR #24 selected legacy Telegram linking: Quality Check and Pages Preview PASS. Actual channel authorization, scan, selected import and playback remain NOT VERIFIED.
+- Web PR #27 admin XLSX schema correction: Quality Check and Pages Preview PASS. Authenticated XLSX download remains NOT VERIFIED because Preview intentionally lacks the production Supabase secret.
+- Worker PR #19 preview CORS and PR #20 already-joined private invite resolution: their current-head verification checks PASS; both remain Draft and undeployed.
+- Latest Pages Preview deployment is successful. Canonical Production deployment remains the existing main deployment at commit `5b4ecbed...`.
+- Pages Production and Preview are configured with the expected Supabase and R2 bindings; secret values were not read or changed.
+
+### Live Cloudflare configuration — read-only
+- `hj-telegram-streaming` is deployed and its Worker settings include the `MEDIA_CACHE` binding to `hj-groups-media`, `STORAGE_CHAT_ID`, and secret bindings for Telegram/MTProto and Supabase. Presence of the session secret binding does NOT prove that the MTProto session is valid or authorized.
+- The live R2 lifecycle is correctly configured for the active Worker key namespace: `streaming-cache/` objects expire after 172800 seconds (48 hours). The separate `media/` rule expires after 600 seconds, but the current Worker uses `MEDIA_CACHE_PREFIX = "streaming-cache/"`; therefore that 10-minute rule does not match the current streaming cache keys.
+- Current `hj-groups-media` listing has one object under `streaming-cache/`: `streaming-cache/public-catalog-v2.json` (514004 bytes). There are zero objects under the legacy `media/` and `tts/` prefixes. No actual media hot-cache fill or cache hit has been observed.
+- The legacy `hj-groups-web-backend` Worker has its workers.dev endpoint disabled. Pages still contains the legacy `HJ_WEB_BACKEND_URL` setting pointing to that endpoint. This needs a call-site/dependency audit before any setting is changed; do not enable or remove it speculatively.
+
+### Supabase — read-only verification
+- Project status: `ACTIVE_HEALTHY`.
+- `public.episodes`: 951 rows; all 951 have `telegram_message_id`.
+- Channel-pinned episodes: 0.
+- `public.telegram_source_mappings`: 0 rows.
+- `public.streaming_media_sources`: 0 rows.
+- No SQL writes, migration, bulk mapping, or media changes were performed.
+- Supabase security issue still present: Leaked Password Protection is disabled (warning).
+
+### Current release decision
+- **NO-GO for Production cutover.** The automated preview checks are green, but no channel-pinned media exists and live MTProto authorization, scan, selected import, media cache fill, playback/Range/HEAD/seeking and authenticated XLSX download are not verified.
+- Keep all PRs Draft and unmerged; do not deploy or modify Production settings, database schema/data, Telegram session, R2 lifecycle, original media or Episode Analytics without the required explicit approval.
+- The next safe engineering task is a source-level call-site audit of the legacy `HJ_WEB_BACKEND_URL` dependency, followed by review of the remaining PR set and Phase 5 regression gates. Final MTProto authorization/channel scan still requires the owner at the final stage.
