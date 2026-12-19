@@ -413,9 +413,9 @@ test('Telegram import can explicitly link matching legacy audio episodes without
   assert.match(updateBlock, /updates\.accessType !== undefined/)
 })
 
-test('Telegram import explains that private invite links need a joined channel message link', () => {
+test('Telegram import allows private invite links to reach the Worker membership check', () => {
   const v2 = read('src/AdminContentV2.jsx')
-  assert.match(v2, /The saved Active Scan Channel is an invite link/)
-  assert.match(v2, /private message link such as https:\/\/t\.me\/c\//)
-  assert.match(v2, /No scan was started/)
+  assert.doesNotMatch(v2, /saved Active Scan Channel is an invite link/)
+  assert.match(v2, /source: savedSource/)
+  assert.match(v2, /fetchTelegramChannelMessages\(params\.toString\(\)/)
 })
