@@ -53,11 +53,12 @@ function ActionCards({ items, value, onChange, className = '' }) {
   )}</div>
 }
 
-function TelegramImport({ category, stories, books, videoStories, onAddEpisode, onUpdateBook, onAddVideoEpisode, toast }) {
+function TelegramImport({ category, stories, books, videoStories, onAddEpisode, onUpdateEpisode, onUpdateBook, onAddVideoEpisode, toast }) {
   const [source, setSource] = useState('')
   const [parentId, setParentId] = useState('')
   const [messages, setMessages] = useState([])
   const [selected, setSelected] = useState([])
+  const [linkLegacyMatches, setLinkLegacyMatches] = useState(false)
   const [loading, setLoading] = useState(false)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [importing, setImporting] = useState(false)
@@ -70,7 +71,10 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
   const scan = async ({ append = false } = {}) => {
     if (append ? loadingOlder : loading) return
     append ? setLoadingOlder(true) : setLoading(true)
-    if (!append) setProgress(null)
+    if (!append) {
+      setProgress(null)
+      setLinkLegacyMatches(false)
+    }
     try {
       const { data: { session } = {} } = await supabase.auth.getSession()
       if (!session?.access_token) throw new Error('Admin session is unavailable.')
@@ -162,6 +166,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
     setProgress({ processed: 0, total: ordered.length, imported: 0, failed: 0, duplicates: 0 })
 
     let imported = 0
+    let linked = 0
     let failed = 0
     let duplicates = 0
 
@@ -191,7 +196,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
           const sourceMetadata = getTelegramSourceMetadata(message)
           if (!Number.isInteger(messageId) || messageId <= 0 || !sourceMetadata) {
             failed++
-            setProgress({ processed: index + 1, total: ordered.length, imported, failed, duplicates })
+            setProgress({ processed: index + 1, total: ordered.length, imported, linked, failed, duplicates })
             continue
           }
 
@@ -247,6 +252,17 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
 
         let nextEpisode = Number(state.maxNumber) || 0
         const existingMessageIds = new Set(state.existingMessageIds)
+        const legacyEpisodesByMessageId = state.legacyEpisodesByMessageId || new Map()
+        const selectedLegacyMatches = ordered.reduce((total, message) => {
+          const candidates = legacyEpisodesByMessageId.get(Number(message.messageId)) || []
+          return total + candidates.length
+        }, 0)
+        if (selectedLegacyMatches > 0 && !linkLegacyMatches) {
+          return toast(
+            selectedLegacyMatches + ' existing episode record(s) have no Telegram channel identity. Confirm the original source channel using the checkbox below before linking them; no duplicates were created.',
+            'error'
+          )
+        }
 
         for (const [index, message] of ordered.entries()) {
           const messageId = Number(message.messageId)
@@ -259,7 +275,39 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
 
           if (existingMessageIds.has(messageId)) {
             duplicates++
-            setProgress({ processed: index + 1, total: ordered.length, imported, failed, duplicates })
+            setProgress({ processed: index + 1, total: ordered.length, imported, linked, failed, duplicates })
+            continue
+          }
+
+          const legacyCandidates = legacyEpisodesByMessageId.get(messageId) || []
+          if (legacyCandidates.length > 0) {
+            if (legacyCandidates.length !== 1) {
+              failed++
+              setProgress({ processed: index + 1, total: ordered.length, imported, linked, failed, duplicates })
+              continue
+            }
+            try {
+              const legacy = legacyCandidates[0]
+              const legacyNumber = Number(legacy.number || legacy.episode_number)
+              if (!Number.isInteger(Number(legacy.id)) || Number(legacy.id) <= 0 || !Number.isInteger(legacyNumber) || legacyNumber <= 0) {
+                throw new Error('Legacy episode identity is incomplete; refusing to link an ambiguous row.')
+              }
+              await onUpdateEpisode(parent.id, legacyNumber, {
+                number: legacyNumber,
+                title: legacy.title || buildTelegramMediaTitle(message, legacyNumber, 'Episode'),
+                type: 'audio',
+                src: STREAMING_SERVER_URL + '/audio/message/' + encodeURIComponent(messageId) + '?source_peer_id=' + encodeURIComponent(sourcePeerId),
+                telegram_message_id: messageId,
+                telegram_source_channel: source,
+                telegram_source_peer_id: sourcePeerId,
+              }, legacy.id)
+              linked++
+              existingMessageIds.add(messageId)
+            } catch (e) {
+              failed++
+              console.error('Legacy Telegram episode link failed', e)
+            }
+            setProgress({ processed: index + 1, total: ordered.length, imported, linked, failed, duplicates })
             continue
           }
 
@@ -309,6 +357,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
       setSelected([])
       toast(
         imported + ' imported' +
+        (linked ? ', ' + linked + ' existing episodes linked' : '') +
         (duplicates ? ', ' + duplicates + ' duplicates skipped' : '') +
         (failed ? ', ' + failed + ' failed.' : '.'),
         failed ? 'error' : 'success'
@@ -338,11 +387,12 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
 
     {messages.length > 0 && <><div className="admin-v2-import-head"><strong>{selected.length} selected / {messages.length}</strong><button type="button" onClick={() => setSelected(selected.length === messages.length ? [] : messages.map(m => m.messageId))}>{selected.length === messages.length ? 'Clear All' : 'Select All'}</button></div>
       <div className="admin-v2-import-list">{messages.map(m => <label key={m.messageId} className="admin-v2-import-row"><input type="checkbox" checked={selected.includes(m.messageId)} onChange={() => setSelected(s => s.includes(m.messageId) ? s.filter(x => String(x) !== String(m.messageId)) : [...s, m.messageId])}/><span>{buildTelegramMediaTitle(m, '', category === 'books' ? 'Book' : 'Episode')}<small>ID {m.messageId}</small></span></label>)}</div>
+      {category === 'audio' && <label className="admin-v2-hint" style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:12}}><input type="checkbox" checked={linkLegacyMatches} onChange={e=>setLinkLegacyMatches(e.target.checked)} style={{marginTop:3}}/><span>I confirm this is the original Telegram channel for any matching old episodes. Link those existing records instead of creating duplicates.</span></label>}
       <button type="button" className="admin-submit" onClick={doImport} disabled={importing}>{importing ? '⬆️ Importing…' : '⬆️ Import Selected'}</button>
     </>}
 
     {nextOffsetId && !hasMore && messages.length > 0 && <div className="admin-v2-progress">Telegram scan reached the available history for this media type.</div>}
-    {progress && <div className="admin-v2-progress">Processed {progress.processed}/{progress.total} · Imported {progress.imported} · Duplicates {progress.duplicates} · Failed {progress.failed}</div>}
+    {progress && <div className="admin-v2-progress">Processed {progress.processed}/{progress.total} · Imported {progress.imported} · Linked {progress.linked || 0} · Duplicates {progress.duplicates} · Failed {progress.failed}</div>}
   </section>
 }
 export default function AdminContentV2({mode, stories, books, videoStories, adminStoryIds, adminBookIds, adminVideoIds, onAddStory, onUpdateStory, onAddEpisode, onUpdateEpisode, onDeleteStory, onDeleteEpisode, onAddBook, onUpdateBook, onDeleteBook, onAddVideo, onUpdateVideo, onAddVideoEpisode, onUpdateVideoEpisode, onDeleteVideo, onDeleteVideoEpisode, toast}) {
@@ -820,7 +870,7 @@ export default function AdminContentV2({mode, stories, books, videoStories, admi
   return <div className="admin-v2">
     <section className="admin-section"><h2>{mode==='create'?'➕ Create Content':'🛠️ Manage Content'}</h2><p className="admin-v2-hint">{mode==='create'?'Create / add / import only. Editing stays in Manage.':'Edit existing content only; lists are paginated and details are opened one item at a time.'}</p><CategoryCards value={category} onChange={onCat}/></section>
     {mode==='create' ? <section className="admin-section"><ActionCards items={actionItems} value={createAction} onChange={x=>{setCreateAction(x);clearForm()}}/>
-      {createAction==='telegram'?<TelegramImport category={category} stories={stories} books={books} videoStories={videoStories} onAddEpisode={onAddEpisode} onUpdateBook={onUpdateBook} onAddVideoEpisode={onAddVideoEpisode} toast={notify}/>:createAction==='other'?<div className="admin-v2-empty">Other existing creation options remain available through the existing workflows; no existing backend was replaced.</div>:renderForm(false,category)}</section>
+      {createAction==='telegram'?<TelegramImport category={category} stories={stories} books={books} videoStories={videoStories} onAddEpisode={onAddEpisode} onUpdateEpisode={onUpdateEpisode} onUpdateBook={onUpdateBook} onAddVideoEpisode={onAddVideoEpisode} toast={notify}/>:createAction==='other'?<div className="admin-v2-empty">Other existing creation options remain available through the existing workflows; no existing backend was replaced.</div>:renderForm(false,category)}</section>
     : <section className="admin-section">
       <ActionCards items={manageItems} value={manageAction} onChange={setManageActionAndReset} className="admin-v2-manage-actions"/>
       <div className="admin-v2-manage-subhead">
