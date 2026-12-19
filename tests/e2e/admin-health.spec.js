@@ -405,8 +405,22 @@ test.describe('HJ GROUPS admin health', () => {
     const settingsSave = adminOverlay.getByRole('button', { name: /Save All Settings/i })
     await expect(settingsSave).toBeVisible()
 
+    // Preview shares the production Supabase project. Exercise the save UX,
+    // but intercept both settings upserts so browser QA cannot mutate live data.
+    const mockedSettingsWrites = []
+    for (const table of ['app_settings', 'content_access_settings']) {
+      await page.route('**/rest/v1/' + table + '**', async (route) => {
+        const method = route.request().method().toUpperCase()
+        if (['POST', 'PATCH', 'PUT'].includes(method)) {
+          mockedSettingsWrites.push({ table, method })
+          await route.fulfill({ status: 204, body: '' })
+          return
+        }
+        await route.continue()
+      })
+    }
     const siteNameInput = adminOverlay.locator('.admin-settings-card').filter({ hasText: 'WEBSITE SETTINGS' }).locator('input').first()
-    await siteNameInput.fill('HJ GROUPS')
+    await siteNameInput.fill('HJ GROUPS QA PREVIEW')
     await settingsSave.click()
     const settingsSavedToast = page.getByTestId('admin-toast')
     await expect(settingsSavedToast).toBeVisible({ timeout: 15_000 })
@@ -416,6 +430,7 @@ test.describe('HJ GROUPS admin health', () => {
     await expect(page.locator('body > [data-testid="admin-toast"]')).toHaveCount(1)
     await expect(adminOverlay.getByText('Changes are not saved yet.', { exact: true })).toHaveCount(0)
     await expect(adminOverlay.getByText('Cloud save + local fallback enabled.', { exact: true })).toBeVisible()
+    expect(mockedSettingsWrites.map((write) => write.table).sort()).toEqual(['app_settings', 'content_access_settings'])
     await settingsSavedToast.getByRole('button', { name: 'Dismiss notification' }).click()
     await expect(page.getByTestId('admin-toast')).toHaveCount(0)
 
