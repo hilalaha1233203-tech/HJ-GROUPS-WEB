@@ -108,7 +108,7 @@ test.describe('HJ GROUPS admin health', () => {
     await expect(page.locator('.admin-overlay')).toBeVisible()
     await page.setViewportSize({ width: 1280, height: 900 })
 
-    const tabs = ['Overview', 'Audio Stories', 'Books', 'Videos', 'Management & Settings']
+    const tabs = ['Overview', 'Create', 'Manage', 'Analytics', 'Security', 'Management & Settings']
     for (const tab of tabs) {
       const button = adminOverlay.getByRole('button', { name: new RegExp(tab, 'i') }).first()
       await expect(button).toBeVisible()
