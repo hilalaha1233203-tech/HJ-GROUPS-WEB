@@ -138,7 +138,7 @@ test.describe('HJ GROUPS navigation and export regression', () => {
     await expect(page.getByRole('button', { name: /Settings/i }).first()).toBeVisible()
     await page.getByRole('button', { name: /Settings/i }).first().click()
     await expect(page.getByText('Personalize & Protect Your Account', { exact: true })).toBeVisible()
-    const settingsBack = page.getByRole('button', { name: /Back/i }).first()
+    const settingsBack = page.getByRole('button', { name: '← Account', exact: true })
     await expect(settingsBack).toBeVisible()
     await settingsBack.click()
     await expect(page.getByText(/Administrator email is protected here/i)).toBeVisible()
