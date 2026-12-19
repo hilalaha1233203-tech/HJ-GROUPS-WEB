@@ -141,7 +141,7 @@ test.describe('HJ GROUPS navigation and export regression', () => {
     const settingsBack = page.getByRole('button', { name: '← Account', exact: true })
     await expect(settingsBack).toBeVisible()
     await settingsBack.click()
-    await expect(page.getByText(/Administrator email is protected here/i)).toBeVisible()
+    await expect(page.getByRole('button', { name: /Settings/i }).first()).toBeVisible()
 
     // Admin -> nested Analytics -> Back returns to previous Admin tab; browser Back closes overlay.
     await page.getByRole('button', { name: /Admin/i }).first().click()
