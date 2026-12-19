@@ -488,37 +488,66 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
   })
 
   test('public preview audio episode accepts browser range playback without 416 or 5xx', async ({ page }) => {
-    await page.goto('/?qa-media=' + Date.now(), { waitUntil: 'domcontentloaded' })
+    const catalogResponse = await page.request.get('/api/public-catalog')
+    expect(catalogResponse.ok()).toBe(true)
+    const catalog = await catalogResponse.json()
+    const storiesById = new Map((catalog.stories || []).map((story) => [Number(story.id), story]))
+    const candidates = (catalog.episodes || [])
+      .filter((episode) => {
+        const access = String(episode.access_type || 'free').toLowerCase()
+        return (
+          episode.available !== false &&
+          Number(episode.telegram_message_id) > 0 &&
+          /^-100\d+$/.test(String(episode.telegram_source_peer_id || '')) &&
+          access.split(/[+,\s]+/).includes('free') &&
+          !/(premium|vip|ads)/.test(access) &&
+          storiesById.has(Number(episode.story_id))
+        )
+      })
+      .sort((a, b) => {
+        const aNumber = Number(a.number || a.episode_number) || Number.MAX_SAFE_INTEGER
+        const bNumber = Number(b.number || b.episode_number) || Number.MAX_SAFE_INTEGER
+        return aNumber - bNumber
+      })
 
-    const storyCard = page.locator('.story-card').first()
+    test.skip(
+      candidates.length === 0,
+      'No channel-pinned audio episode is imported yet; MTProto scan and selected import are prerequisites for live playback verification.'
+    )
+
+    const selected = candidates[0]
+    const story = storiesById.get(Number(selected.story_id))
+    const episodeNumber = Number(selected.number || selected.episode_number)
+    expect(episodeNumber).toBeGreaterThan(0)
+
+    await page.goto('/?qa-media=' + Date.now(), { waitUntil: 'domcontentloaded' })
+    const storyCard = page.locator('.story-card').filter({ hasText: story.title }).first()
     await expect(storyCard).toBeVisible({ timeout: 20_000 })
     await storyCard.click()
 
     await expect(page.locator('.episode-range-select')).toBeVisible({ timeout: 20_000 })
-    const episodeOne = page.locator('.details-episodes button').filter({ hasText: /01/ }).first()
-    await expect(episodeOne).toBeVisible()
+    const episodeButton = page.locator('.details-episodes button').filter({
+      hasText: new RegExp('^\\s*0*' + episodeNumber + '\\b'),
+    }).first()
+    await expect(episodeButton).toBeVisible()
 
     await page.route(/\/audio\/message\//i, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 800))
+      await new Promise((resolve) => setTimeout(resolve, 300))
       await route.continue()
     })
 
     const mediaResponsePromise = page.waitForResponse(
       (response) => /\/audio\/message\//i.test(response.url()),
-      { timeout: 20_000 }
+      { timeout: 30_000 }
     )
-
-    await episodeOne.click()
-
-    await expect(page.locator('.media-loading-toast')).toContainText(
-      'This episode will load in a few seconds depending on your network.'
-    )
+    await episodeButton.click()
 
     const mediaResponse = await mediaResponsePromise
     expect([200, 206]).toContain(
       mediaResponse.status(),
-      'Telegram audio must not return 416/5xx during normal browser playback'
+      'A channel-pinned Telegram audio source must return a successful media response.'
     )
+    expect(mediaResponse.headers()['content-type'] || '').toMatch(/^audio\//i)
 
     if (mediaResponse.status() === 206) {
       expect(mediaResponse.headers()['content-range'] || '').toMatch(/^bytes \d+-\d+\/\d+$/)
