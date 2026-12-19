@@ -17,7 +17,7 @@ export function supabaseUrl() {
 }
 
 export function serviceRoleKey() {
-  return envString('SUPABASE_SERVICE_ROLE_KEY');
+  return envString('SUPABASE_SERVICE_ROLE_KEY') || envString('SUPABASE_SECRET_KEY');
 }
 
 export function publishableKey() {
