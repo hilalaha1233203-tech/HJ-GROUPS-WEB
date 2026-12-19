@@ -1847,3 +1847,7 @@ Read-only Cloudflare Pages project metadata confirms:
 - Preview intentionally has no `SUPABASE_SECRET_KEY` secret; only non-production public settings are present. The production secret was not copied to Preview.
 - `HJ_WEB_BACKEND_URL` still appears in the Cloudflare Pages environment configuration, but the current source/CI guard rejects its use in `src/`, `functions/`, and built output. It is a stale configured variable, not evidence of an active runtime dependency. It was not removed because that would be a production configuration mutation.
 - This corrects the older historical status paragraphs that said the Production secret or R2 bindings were absent. No secret values were accessed.
+
+
+### Worker MTProto secret inventory — names only — 2026-12-19 18:16 UTC
+Read-only Cloudflare Worker secret inventory confirms these secret names exist: `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, and `TELEGRAM_SESSION`, alongside the existing Bot API and Supabase secrets. No secret values were read, copied, logged, or changed. Secret presence is not proof that the MTProto session is authorized or usable. The only safe verification is an approved authenticated MTProto status/scan operation; none was triggered here because no admin JWT/browser session is available through the connected tools.
