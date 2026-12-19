@@ -4379,6 +4379,12 @@ body:has(.reader-overlay:not(.reader-minimized)),
 @media (max-width: 450px) {
   /* Mobile hero must grow with its stacked content. A fixed 420px height
      caused the copy/meta row to collide with the artwork on short screens. */
+  .hero-art,
+  .hero-art img {
+    height: 205px;
+    min-height: 0;
+  }
+
   .hero-section {
     height: auto;
     min-height: 0;
