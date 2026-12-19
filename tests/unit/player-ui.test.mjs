@@ -8,7 +8,7 @@ const read = (file) => fs.readFileSync(path.join(process.cwd(), file), 'utf8')
 test('featured hero artwork opens its story and supports keyboard activation', () => {
   const app = read('src/App.jsx')
   const css = read('src/App.css')
-  const start = app.indexOf('className="hero-art"', app.indexOf('View story:'))
+  const start = app.lastIndexOf('className="hero-art"')
   const hero = app.slice(start, start + 900)
   assert.match(hero, /role="button"/)
   assert.match(hero, /tabIndex=\{0\}/)
