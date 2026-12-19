@@ -18,7 +18,7 @@ Status: **AUTOMATED BRANCH CHECKS PASS; PRODUCTION READINESS BLOCKED BY UNAPPLIE
 ## Production database — read-only inspection
 
 - Supabase migration history currently ends at `20261204031511_phase5v_dispatch_state_lockdown`.
-- Neither `20261208160000_phase3_telegram_source_mapping` nor `20261211120000_phase4_mtproto_r2_metadata` is recorded as applied.
+- Neither `20261217093720_phase3_telegram_source_mapping` nor `20261218124022_phase4_mtproto_r2_metadata` is recorded as applied.
 - Read-only `information_schema.columns` inspection found no `public.telegram_source_mappings` table and no `telegram_source_peer_id` columns on `episodes`, `books`, or `video_episodes`.
 - Therefore Phase 3/4 MTProto source mapping is **not production-operational**. Phase 3 schema must be reviewed/applied first; Phase 4 metadata migration follows. Both require explicit owner approval. No migration was applied.
 
