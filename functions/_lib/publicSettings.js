@@ -1,5 +1,6 @@
 import {
   envString,
+  serviceRoleKey,
   jsonResponse,
   supabaseJson,
 } from './runtime.js';
@@ -87,7 +88,7 @@ export async function handlePublicSettings(request) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: new Headers({ ...Object.fromEntries((await import('./runtime.js')).headersForCors(request).entries()) }) });
   if (request.method !== 'GET') return jsonResponse(request, 405, { error: 'Method not allowed' }, { Allow: 'GET' });
 
-  const serviceKey = envString('SUPABASE_SERVICE_ROLE_KEY');
+  const serviceKey = serviceRoleKey();
   if (!serviceKey) {
     return jsonResponse(request, 200, {
       ok: true,
