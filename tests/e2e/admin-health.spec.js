@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { isCloudflareRumRequest, withoutCloudflareRumNoise, withoutExpectedPreviewApiNoise } from './healthNoise.js'
 
 test.describe('HJ GROUPS admin health', () => {
   test('admin dashboard and tabs open without page/console/network errors', async ({ page }) => {
@@ -11,12 +12,17 @@ test.describe('HJ GROUPS admin health', () => {
     const pageErrors = []
     const failedRequests = []
     const badResponses = []
+    const telemetryFailures = []
 
     page.on('console', (message) => {
       if (message.type() === 'error') consoleErrors.push(message.text())
     })
     page.on('pageerror', (error) => pageErrors.push(error?.message || String(error)))
     page.on('requestfailed', (request) => {
+      if (isCloudflareRumRequest(request.url())) {
+        telemetryFailures.push(request.url())
+        return
+      }
       failedRequests.push(
         request.method() + ' ' + request.url() + ' :: ' + (request.failure()?.errorText || 'request failed')
       )
@@ -108,7 +114,7 @@ test.describe('HJ GROUPS admin health', () => {
     await expect(page.locator('.admin-overlay')).toBeVisible()
     await page.setViewportSize({ width: 1280, height: 900 })
 
-    const tabs = ['Overview', 'Audio Stories', 'Books', 'Videos', 'Management & Settings']
+    const tabs = ['Overview', 'Create', 'Manage', 'Analytics', 'Security', 'Management & Settings']
     for (const tab of tabs) {
       const button = adminOverlay.getByRole('button', { name: new RegExp(tab, 'i') }).first()
       await expect(button).toBeVisible()
@@ -154,13 +160,27 @@ test.describe('HJ GROUPS admin health', () => {
     expect(securityMobileMetrics.browserWidth).toBeLessThanOrEqual(securityMobileMetrics.width)
     await page.setViewportSize({ width: 1280, height: 900 })
 
-    await adminOverlay.getByRole('button', { name: /Audio Stories/i }).first().click()
-    const bulkSection = page.locator('.bulk-telegram-section').first()
-    await expect(bulkSection).toBeVisible()
+    // Create V2: verify the current create form and access controls without saving.
+    await adminOverlay.getByRole('button', { name: /Create/i }).first().click()
+    await expect(adminOverlay.getByRole('heading', { name: /Create Content/i })).toBeVisible()
+    const createForm = adminOverlay.locator('.admin-v2-form').first()
+    await expect(createForm.getByPlaceholder('Story title')).toBeVisible()
+    await expect(createForm.getByLabel('Genre / Category')).toBeVisible()
+    await expect(createForm.getByLabel('Status')).toBeVisible()
+    const audioAccessOptions = createForm.locator('input[type="checkbox"]')
+    await expect(audioAccessOptions).toHaveCount(4)
+    await audioAccessOptions.nth(1).check()
+    await expect(audioAccessOptions.nth(1)).toBeChecked()
+
+    // Verify the import controls without starting a live Telegram channel read.
+    await adminOverlay.getByRole('button', { name: /Bulk Telegram Import/i }).first().click()
+    await expect(adminOverlay.getByRole('button', { name: /Scan Telegram/i })).toBeEnabled()
+    await expect(adminOverlay.getByText(/Active Telegram channel:/i)).toBeVisible()
+
+    const createWorkspace = adminOverlay.locator('.admin-v2').first()
     for (const width of [320, 360, 375, 390, 412, 430]) {
       await page.setViewportSize({ width, height: 844 })
-      await expect(bulkSection).toBeVisible()
-      const bulkMetrics = await bulkSection.evaluate((element) => {
+      const metrics = await createWorkspace.evaluate((element) => {
         const rect = element.getBoundingClientRect()
         return {
           left: rect.left,
@@ -168,13 +188,40 @@ test.describe('HJ GROUPS admin health', () => {
           width: rect.width,
           viewport: document.documentElement.clientWidth,
           scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
         }
       })
-      expect(bulkMetrics.left).toBeGreaterThanOrEqual(0)
-      expect(bulkMetrics.right).toBeLessThanOrEqual(bulkMetrics.viewport + 1)
-      expect(bulkMetrics.width).toBeGreaterThan(0)
-      expect(bulkMetrics.scrollWidth).toBeLessThanOrEqual(bulkMetrics.viewport + 1)
-      await expect(page.getByRole('button', { name: /Scan Telegram Messages/i })).toBeVisible()
+      expect(metrics.left).toBeGreaterThanOrEqual(0)
+      expect(metrics.right).toBeLessThanOrEqual(metrics.viewport + 1)
+      expect(metrics.width).toBeGreaterThan(0)
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1)
+    }
+
+    // Verify category-specific forms are available without creating any records.
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await adminOverlay.getByRole('button', { name: /Books/i }).first().click()
+    await expect(adminOverlay.locator('.admin-v2-form').getByPlaceholder('Book title')).toBeVisible()
+    await adminOverlay.getByRole('button', { name: /Videos/i }).first().click()
+    await expect(adminOverlay.locator('.admin-v2-form').getByPlaceholder('Video story title')).toBeVisible()
+
+    // Manage V2: verify safe management actions and target selectors; no delete/save is triggered.
+    await adminOverlay.getByRole('button', { name: /Manage/i }).first().click()
+    await expect(adminOverlay.getByRole('heading', { name: /Manage Content/i })).toBeVisible()
+    for (const action of [/Edit/i, /Delete/i, /Bulk Edit/i, /Bulk Delete/i]) {
+      await expect(adminOverlay.getByRole('button', { name: action }).first()).toBeVisible()
+    }
+    await expect(adminOverlay.getByRole('button', { name: /Stories/i }).first()).toBeVisible()
+    await expect(adminOverlay.getByRole('button', { name: /Episodes/i }).first()).toBeVisible()
+    const manageWorkspace = adminOverlay.locator('.admin-v2').first()
+    for (const width of [320, 360, 375, 390, 412, 430]) {
+      await page.setViewportSize({ width, height: 844 })
+      const metrics = await manageWorkspace.evaluate((element) => ({
+        viewport: document.documentElement.clientWidth,
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+      }))
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1)
+      expect(metrics.clientWidth).toBeLessThanOrEqual(metrics.viewport + 1)
     }
 
     if (process.env.E2E_SECURITY_TRIGGER_PLAYWRIGHT === 'true') {
@@ -186,168 +233,99 @@ test.describe('HJ GROUPS admin health', () => {
 
     await page.setViewportSize({ width: 1280, height: 900 })
 
-    await adminOverlay.getByRole('button', { name: /Audio Stories/i }).first().click()
-    await expect(page.getByText(/Bulk Telegram Import/i)).toBeVisible()
-    await expect(adminOverlay.getByLabel('Audio story status')).toBeVisible()
-    await expect(adminOverlay.getByLabel('Audio story genres')).toBeVisible()
-    const genrePicker = adminOverlay.locator('.genre-multi-select').first()
-    const genreCheckboxes = genrePicker.locator('input[type="checkbox"]')
-    expect(await genreCheckboxes.count()).toBe(17)
-    for (const index of [1, 2, 3, 4]) {
-      await genreCheckboxes.nth(index).check()
-    }
-    await expect(genreCheckboxes).toHaveCount(17)
-    await expect(genrePicker.getByText('5/5 selected', { exact: true })).toBeVisible()
-    await expect(genreCheckboxes.nth(5)).toBeDisabled()
-    const audioStorySection = page.locator('section.admin-section').filter({ hasText: /Add New Audio Story|Edit Audio Story/i }).first()
-    const audioStoryForm = audioStorySection.locator('form.admin-form').first()
-    await expect(audioStoryForm.locator('select').nth(0)).toBeVisible()
-    await expect(audioStoryForm.locator('label').nth(0)).toBeVisible()
-    await expect(audioStoryForm.locator('label').nth(1)).toBeVisible()
-    await expect(audioStoryForm.locator('select').nth(1)).toBeVisible()
-    await expect(page.getByRole('button', { name: /Scan Telegram Messages/i })).toBeVisible()
-    const telegramStorySelect = page.locator('.bulk-telegram-section').first().locator('select').first()
-    const storyOptionCount = await telegramStorySelect.locator('option').count()
-    expect(storyOptionCount).toBeGreaterThan(1)
-    await telegramStorySelect.selectOption({ index: 1 })
-    await expect(telegramStorySelect).not.toHaveValue('')
-    const telegramMessagesResponsePromise = page.waitForResponse(
-      (response) => response.request().method() === 'GET' && response.url().includes('/telegram/messages'),
-      { timeout: 60_000 }
-    )
-    const scanButton = page.getByRole('button', { name: /Scan Telegram Messages/i })
-    await expect(scanButton).toBeEnabled()
-    await scanButton.click()
-    const telegramMessagesResponse = await telegramMessagesResponsePromise
-    const telegramMessagesPayload = await telegramMessagesResponse.json().catch(() => null)
-    console.log('LIVE_TELEGRAM_MESSAGES_STATUS', JSON.stringify({
-      status: telegramMessagesResponse.status(),
-      url: telegramMessagesResponse.url(),
-      count: Array.isArray(telegramMessagesPayload) ? telegramMessagesPayload.length : null,
-    }))
-    expect(
-      telegramMessagesResponse.status(),
-      'Telegram messages request failed: ' + JSON.stringify(telegramMessagesPayload)
-    ).toBe(200)
-    expect(Array.isArray(telegramMessagesPayload)).toBe(true)
-    await expect(page.getByText('Access Types', { exact: true }).first()).toBeVisible()
-    const audioVip = page.locator('input[name="bulk-audio-default-access_vip"]').first()
-    await expect(audioVip).toBeVisible()
-    await audioVip.check()
-    await expect(audioVip).toBeChecked()
-
-    await adminOverlay.getByRole('button', { name: /Books/i }).first().click()
-    await expect(page.getByText(/Bulk Telegram Book Import/i)).toBeVisible()
-    await expect(adminOverlay.getByLabel('Book status')).toBeVisible()
-    const bookForm = page.locator('section.admin-section').filter({ hasText: /Add New Book|Edit Book/i }).first().locator('form.admin-form').first()
-    await expect(bookForm.locator('label').nth(0)).toBeVisible()
-    await expect(bookForm.locator('label').nth(1)).toBeVisible()
-    await expect(bookForm.locator('select').nth(1)).toBeVisible()
-    await expect(bookForm.locator('select').nth(2)).toBeVisible()
-    await expect(page.getByRole('button', { name: /Scan Telegram Books/i })).toBeVisible()
-    const bookAds = page.locator('input[name="bulk-book-default-access_ads"]').first()
-    await expect(bookAds).toBeVisible()
-    await bookAds.check()
-    await expect(bookAds).toBeChecked()
-
-    await adminOverlay.getByRole('button', { name: /Videos/i }).first().click()
-    await expect(page.getByText(/Bulk Telegram Video Import/i)).toBeVisible()
-    await expect(adminOverlay.getByLabel('Video story status')).toBeVisible()
-    const videoForm = page.locator('section.admin-section').filter({ hasText: /Add New Video Story|Edit Video Story/i }).first().locator('form.admin-form').first()
-    await expect(videoForm.locator('label').nth(0)).toBeVisible()
-    await expect(videoForm.locator('label').nth(1)).toBeVisible()
-    await expect(videoForm.locator('select').nth(0)).toBeVisible()
-    await expect(videoForm.locator('select').nth(1)).toBeVisible()
-    await expect(page.getByRole('button', { name: /Scan Telegram Videos/i })).toBeVisible()
-    const videoPremium = page.locator('input[name="bulk-video-default-access_premium"]').first()
-    await expect(videoPremium).toBeVisible()
-    await videoPremium.check()
-    await expect(videoPremium).toBeChecked()
-
     await adminOverlay.getByRole('button', { name: /Analytics/i }).first().click()
     const analyticsSection = page.locator('.admin-episode-analytics').first()
     await expect(analyticsSection).toBeVisible()
 
-    const storyPicker = analyticsSection.getByRole('button', { name: /Search and select a story for analytics/i })
-    await expect(storyPicker).toBeVisible()
-    await expect(
-      analyticsSection.getByRole('button', { name: /Search and select an episode for analytics/i })
-    ).toHaveCount(0)
+    if (process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true') {
+      test.info().annotations.push({
+        type: 'environment',
+        description: 'Preview intentionally omits the production Supabase secret; admin analytics data checks run after the approved production deployment.',
+      })
+      await expect(analyticsSection.getByRole('alert')).toBeVisible()
+    } else {
+      const storyPicker = analyticsSection.getByRole('button', { name: /Search and select a story for analytics/i })
+      await expect(storyPicker).toBeVisible()
+      await expect(
+        analyticsSection.getByRole('button', { name: /Search and select an episode for analytics/i })
+      ).toHaveCount(0)
 
-    await storyPicker.click()
-    const storySearch = analyticsSection.getByRole('searchbox', { name: /Search stories/i })
-    await expect(storySearch).toBeVisible()
-    await storySearch.fill('2500')
-    const storyResult = analyticsSection.locator('.admin-episode-picker-results button').first()
-    await expect(storyResult).toBeVisible()
-    await expect(storyResult).toContainText('2500')
-    await storyResult.click()
+      await storyPicker.click()
+      const storySearch = analyticsSection.getByRole('searchbox', { name: /Search stories/i })
+      await expect(storySearch).toBeVisible()
+      await storySearch.fill('2500')
+      const storyResult = analyticsSection.locator('.admin-episode-picker-results button').first()
+      await expect(storyResult).toBeVisible()
+      await expect(storyResult).toContainText('2500')
+      await storyResult.click()
 
-    const episodePicker = analyticsSection.getByRole('button', { name: /Search and select an episode for analytics/i })
-    await expect(episodePicker).toBeVisible()
-    await episodePicker.click()
+      const episodePicker = analyticsSection.getByRole('button', { name: /Search and select an episode for analytics/i })
+      await expect(episodePicker).toBeVisible()
+      await episodePicker.click()
 
-    const episodeSearch = analyticsSection.getByRole('searchbox', { name: /Search episodes/i })
-    await expect(episodeSearch).toBeVisible()
+      const episodeSearch = analyticsSection.getByRole('searchbox', { name: /Search episodes/i })
+      await expect(episodeSearch).toBeVisible()
 
-    const episodePickerPanel = analyticsSection.locator('.admin-episode-picker-panel').filter({ has: episodeSearch }).last()
-    const blankEpisodeResults = episodePickerPanel.locator('.admin-episode-picker-results button')
-    await expect(blankEpisodeResults.first()).toBeVisible()
-    const firstEpisodeResult = blankEpisodeResults.first()
-    const firstEpisodeText = await firstEpisodeResult.innerText()
-    const firstEpisodeNumber = firstEpisodeText.match(/Episode\s+(\d+)/i)?.[1]
-    expect(firstEpisodeNumber).toBeTruthy()
+      const episodePickerPanel = analyticsSection.locator('.admin-episode-picker-panel').filter({ has: episodeSearch }).last()
+      const blankEpisodeResults = episodePickerPanel.locator('.admin-episode-picker-results button')
+      await expect(blankEpisodeResults.first()).toBeVisible()
+      const firstEpisodeResult = blankEpisodeResults.first()
+      const firstEpisodeText = await firstEpisodeResult.innerText()
+      const firstEpisodeNumber = firstEpisodeText.match(/Episode\s+(\d+)/i)?.[1]
+      expect(firstEpisodeNumber).toBeTruthy()
 
-    await episodeSearch.fill(String(firstEpisodeNumber))
-    await expect(blankEpisodeResults.filter({ hasText: new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i') }).first()).toBeVisible()
+      await episodeSearch.fill(String(firstEpisodeNumber))
+      await expect(blankEpisodeResults.filter({ hasText: new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i') }).first()).toBeVisible()
 
-    const normalizedEpisodeCode = 'EP' + String(firstEpisodeNumber).padStart(3, '0')
-    await episodeSearch.fill(normalizedEpisodeCode)
-    await expect(blankEpisodeResults.filter({ hasText: new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i') }).first()).toBeVisible()
+      const normalizedEpisodeCode = 'EP' + String(firstEpisodeNumber).padStart(3, '0')
+      await episodeSearch.fill(normalizedEpisodeCode)
+      await expect(blankEpisodeResults.filter({ hasText: new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i') }).first()).toBeVisible()
 
-    await episodeSearch.fill('2500 ' + normalizedEpisodeCode)
-    await expect(blankEpisodeResults.filter({ hasText: new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i') }).first()).toBeVisible()
+      await episodeSearch.fill('2500 ' + normalizedEpisodeCode)
+      await expect(blankEpisodeResults.filter({ hasText: new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i') }).first()).toBeVisible()
 
-    await blankEpisodeResults.filter({ hasText: new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i') }).first().click()
-    await expect(episodePicker).toContainText(new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i'))
+      await blankEpisodeResults.filter({ hasText: new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i') }).first().click()
+      await expect(episodePicker).toContainText(new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i'))
 
-    const batchSize = analyticsSection.getByRole('combobox', { name: /Analytics batch size/i })
-    await expect(batchSize).toBeVisible()
-    await batchSize.selectOption('10')
-    await analyticsSection.getByRole('button', { name: /OK — Show Batch/i }).click()
-    await expect(analyticsSection.locator('table tbody tr')).toHaveCount(10)
-    await expect(analyticsSection.locator('.admin-analytics-batch-summary').getByText('Total Plays', { exact: true })).toBeVisible()
-    await expect(analyticsSection.locator('thead').first()).toContainText('Shortener Completions')
-    await expect(analyticsSection.locator('thead').first()).toContainText('Actual Ad Unlocks')
-    await expect(analyticsSection.locator('thead').first()).toContainText('Actual Shortener Unlocks')
+      const batchSize = analyticsSection.getByRole('combobox', { name: /Analytics batch size/i })
+      await expect(batchSize).toBeVisible()
+      await batchSize.selectOption('10')
+      await analyticsSection.getByRole('button', { name: /OK — Show Batch/i }).click()
+      await expect(analyticsSection.locator('table tbody tr')).toHaveCount(10)
+      await expect(analyticsSection.locator('.admin-analytics-batch-summary').getByText('Total Plays', { exact: true })).toBeVisible()
+      await expect(analyticsSection.locator('thead').first()).toContainText('Shortener Completions')
+      await expect(analyticsSection.locator('thead').first()).toContainText('Actual Ad Unlocks')
+      await expect(analyticsSection.locator('thead').first()).toContainText('Actual Shortener Unlocks')
 
-    await episodePicker.click()
-    await expect(episodeSearch).toBeVisible()
-    await blankEpisodeResults.filter({ hasText: 'Episode 14' }).first().click()
-    await batchSize.selectOption('100')
-    await analyticsSection.getByRole('button', { name: /OK — Show Batch/i }).click()
-    await expect(analyticsSection.locator('table tbody tr')).toHaveCount(100)
+      await episodePicker.click()
+      await expect(episodeSearch).toBeVisible()
+      await blankEpisodeResults.filter({ hasText: 'Episode 14' }).first().click()
+      await batchSize.selectOption('100')
+      await analyticsSection.getByRole('button', { name: /OK — Show Batch/i }).click()
+      await expect(analyticsSection.locator('table tbody tr')).toHaveCount(100)
 
-    const episodeClear = analyticsSection.getByRole('button', { name: /^Clear$/i }).last()
-    await episodeClear.click()
-    await expect(episodePicker).toHaveText(/Select Episode/i)
+      const episodeClear = analyticsSection.getByRole('button', { name: /^Clear$/i }).last()
+      await episodeClear.click()
+      await expect(episodePicker).toHaveText(/Select Episode/i)
 
-    const storyClear = analyticsSection.getByRole('button', { name: /^Clear$/i }).first()
-    await storyClear.click()
-    await expect(storyPicker).toHaveText(/Select Story/i)
-    await expect(
-      analyticsSection.getByRole('button', { name: /Search and select an episode for analytics/i })
-    ).toHaveCount(0)
+      const storyClear = analyticsSection.getByRole('button', { name: /^Clear$/i }).first()
+      await storyClear.click()
+      await expect(storyPicker).toHaveText(/Select Story/i)
+      await expect(
+        analyticsSection.getByRole('button', { name: /Search and select an episode for analytics/i })
+      ).toHaveCount(0)
 
-    const userActivitySection = page.locator('.admin-section').filter({ hasText: 'User Activity' }).first()
-    await expect(userActivitySection.getByText('Rewarded Ad Unlocks', { exact: true })).toBeVisible()
-    await expect(userActivitySection.getByText('Shortener Unlocks', { exact: true }).first()).toBeVisible()
-    await expect(userActivitySection.getByText('Total Unlocks', { exact: true }).first()).toBeVisible()
-    const visitorSessionsSection = page.locator('.admin-section').filter({ hasText: 'Visitor Sessions' }).first()
-    await expect(visitorSessionsSection).toBeVisible()
-    await expect(visitorSessionsSection.getByText('Known Account', { exact: true })).toBeVisible()
-    await expect(visitorSessionsSection.getByText(/never signs in cannot be identified/i)).toBeVisible()
+      const userActivitySection = page.locator('.admin-section').filter({ hasText: 'User Activity' }).first()
+      await expect(userActivitySection.getByText('Rewarded Ad Unlocks', { exact: true })).toBeVisible()
+      await expect(userActivitySection.getByText('Shortener Unlocks', { exact: true }).first()).toBeVisible()
+      await expect(userActivitySection.getByText('Total Unlocks', { exact: true }).first()).toBeVisible()
+      const visitorSessionsSection = page.locator('.admin-section').filter({ hasText: 'Visitor Sessions' }).first()
+      await expect(visitorSessionsSection).toBeVisible()
+      await expect(visitorSessionsSection.getByText('Known Account', { exact: true })).toBeVisible()
+      await expect(visitorSessionsSection.getByText(/never signs in cannot be identified/i)).toBeVisible()
 
+
+    }
 
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(analyticsSection).toBeVisible()
@@ -362,9 +340,14 @@ test.describe('HJ GROUPS admin health', () => {
     await expect(managementSettingsButton).toHaveClass(/active/)
     await expect(page.getByText('Management & Settings', { exact: true })).toBeVisible()
 
-    await expect(adminOverlay.getByText('AroLinks: Configured', { exact: true })).toBeVisible()
-    await expect(adminOverlay.getByText('Earn4Link: Configured', { exact: true })).toBeVisible()
-    await expect(adminOverlay.getByText(/Health check:/i)).toHaveCount(0)
+    if (process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true') {
+      await expect(adminOverlay.getByText(/AroLinks:/i).first()).toBeVisible()
+      await expect(adminOverlay.getByText(/Earn4Link:/i).first()).toBeVisible()
+    } else {
+      await expect(adminOverlay.getByText('AroLinks: Configured', { exact: true })).toBeVisible()
+      await expect(adminOverlay.getByText('Earn4Link: Configured', { exact: true })).toBeVisible()
+      await expect(adminOverlay.getByText(/Health check:/i)).toHaveCount(0)
+    }
     await expect(page.getByText('CONTENT MANAGEMENT', { exact: true })).toBeVisible()
     await expect(page.getByText('ADS PROVIDER', { exact: true })).toBeVisible()
     await expect(page.getByText('PAYMENTS', { exact: true })).toBeVisible()
@@ -422,8 +405,22 @@ test.describe('HJ GROUPS admin health', () => {
     const settingsSave = adminOverlay.getByRole('button', { name: /Save All Settings/i })
     await expect(settingsSave).toBeVisible()
 
+    // Preview shares the production Supabase project. Exercise the save UX,
+    // but intercept both settings upserts so browser QA cannot mutate live data.
+    const mockedSettingsWrites = []
+    for (const table of ['app_settings', 'content_access_settings']) {
+      await page.route('**/rest/v1/' + table + '**', async (route) => {
+        const method = route.request().method().toUpperCase()
+        if (['POST', 'PATCH', 'PUT'].includes(method)) {
+          mockedSettingsWrites.push({ table, method })
+          await route.fulfill({ status: 204, body: '' })
+          return
+        }
+        await route.continue()
+      })
+    }
     const siteNameInput = adminOverlay.locator('.admin-settings-card').filter({ hasText: 'WEBSITE SETTINGS' }).locator('input').first()
-    await siteNameInput.fill('HJ GROUPS')
+    await siteNameInput.fill('HJ GROUPS QA PREVIEW')
     await settingsSave.click()
     const settingsSavedToast = page.getByTestId('admin-toast')
     await expect(settingsSavedToast).toBeVisible({ timeout: 15_000 })
@@ -433,6 +430,7 @@ test.describe('HJ GROUPS admin health', () => {
     await expect(page.locator('body > [data-testid="admin-toast"]')).toHaveCount(1)
     await expect(adminOverlay.getByText('Changes are not saved yet.', { exact: true })).toHaveCount(0)
     await expect(adminOverlay.getByText('Cloud save + local fallback enabled.', { exact: true })).toBeVisible()
+    expect(mockedSettingsWrites.map((write) => write.table).sort()).toEqual(['app_settings', 'content_access_settings'])
     await settingsSavedToast.getByRole('button', { name: 'Dismiss notification' }).click()
     await expect(page.getByTestId('admin-toast')).toHaveCount(0)
 
@@ -525,8 +523,16 @@ test.describe('HJ GROUPS admin health', () => {
 
     expect(pageErrors, 'unexpected page errors').toEqual([])
     console.log('ADMIN_BAD_RESPONSES', JSON.stringify(badResponses))
-    expect(consoleErrors, 'unexpected console errors: ' + JSON.stringify(badResponses)).toEqual([])
+    const previewWithoutServiceKey = process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true'
+    const filteredConsoleErrors = withoutExpectedPreviewApiNoise(
+      withoutCloudflareRumNoise(consoleErrors, telemetryFailures.length),
+      previewWithoutServiceKey,
+      badResponses,
+      process.env.E2E_PREVIEW_CORS_EXPECTED === 'false'
+    )
+    expect(filteredConsoleErrors, 'unexpected console errors: ' + JSON.stringify(badResponses)).toEqual([])
     expect(failedRequests, 'failed network requests').toEqual([])
-    expect(badResponses, 'HTTP 4xx/5xx responses').toEqual([])
+    const unexpectedBadResponses = withoutExpectedPreviewApiNoise(badResponses, previewWithoutServiceKey)
+    expect(unexpectedBadResponses, 'unexpected HTTP 4xx/5xx responses: ' + JSON.stringify(badResponses)).toEqual([])
   })
 })
