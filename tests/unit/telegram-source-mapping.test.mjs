@@ -73,5 +73,7 @@ test('Audio/video persistence uses channel-scoped import identity', () => {
   const imports = read('src/lib/telegramImport.js')
   assert.match(app, /\$\{supabaseId\}:\$\{String\(episode\.telegram_source_peer_id/)
   assert.match(app, /eq\('telegram_source_peer_id', sourcePeerId\)/)
-  assert.match(imports, /eq\('telegram_source_peer_id', sourcePeerId\)/)
+  assert.match(imports, /if \(sourcePeerId && peerId === sourcePeerId\)/)
+  assert.match(imports, /else if \(!peerId\)/)
+  assert.match(imports, /legacyEpisodesByMessageId/)
 })
