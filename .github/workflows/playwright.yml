@@ -3,13 +3,24 @@ name: HJ GROUPS Playwright Website Health
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "functions/**"
+      - "tests/**"
+      - "playwright.config.*"
+      - ".github/workflows/playwright.yml"
   workflow_dispatch:
   schedule:
     - cron: '30 14 * * *'
 
 jobs:
   e2e:
+    if: github.event_name != 'pull_request' || github.event.pull_request.number == 25
     runs-on: ubuntu-latest
+    env:
+      PLAYWRIGHT_BASE_URL: ${{ github.event_name == 'pull_request' && 'https://feat-hj-ui-refresh-20261219.hj-groups-web.pages.dev' || 'https://hj-groups-web.pages.dev' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -29,9 +40,24 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
+      - name: Wait for the Cloudflare Pages preview to be ready
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          for attempt in $(seq 1 30); do
+            status=$(curl -sS -o /dev/null -w '%{http_code}' "$PLAYWRIGHT_BASE_URL/" || true)
+            if [[ "$status" == "200" ]]; then
+              echo "Preview is ready: $PLAYWRIGHT_BASE_URL"
+              exit 0
+            fi
+            echo "Preview not ready yet (HTTP $status); retry $attempt/30."
+            sleep 10
+          done
+          echo "::error::Cloudflare Pages preview did not become ready within 5 minutes."
+          exit 1
+
       - name: Run public website health scan
         env:
-          PLAYWRIGHT_BASE_URL: https://hj-groups-web.pages.dev
           STRICT_QA: 'true'
           STRICT_TTS_QA: 'false'
           E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
