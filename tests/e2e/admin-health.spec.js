@@ -512,7 +512,8 @@ test.describe('HJ GROUPS admin health', () => {
     const filteredConsoleErrors = withoutExpectedPreviewApiNoise(
       withoutCloudflareRumNoise(consoleErrors, telemetryFailures.length),
       previewWithoutServiceKey,
-      badResponses
+      badResponses,
+      process.env.E2E_PREVIEW_CORS_EXPECTED === 'false'
     )
     expect(filteredConsoleErrors, 'unexpected console errors: ' + JSON.stringify(badResponses)).toEqual([])
     expect(failedRequests, 'failed network requests').toEqual([])
