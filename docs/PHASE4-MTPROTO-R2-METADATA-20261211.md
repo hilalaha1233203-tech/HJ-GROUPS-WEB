@@ -14,7 +14,7 @@ Status: **ADMIN IMPORT + PRIVATE MAPPING + CI VERIFIED; MIGRATION NOT APPLIED.**
 
 ## Migration
 
-File: `supabase/migrations/20261211120000_phase4_mtproto_r2_metadata.sql`
+File: `supabase/migrations/20261218124022_phase4_mtproto_r2_metadata.sql`
 
 The migration adds nullable `document_id`, `file_size`, `mime_type`, and `file_name` columns to the Phase 3 RLS-protected `telegram_source_mappings` table. It does not add metadata columns to publicly readable `episodes`, `video_episodes`, or `books` tables and does not backfill existing rows.
 
