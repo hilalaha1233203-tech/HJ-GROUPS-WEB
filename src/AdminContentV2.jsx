@@ -87,9 +87,6 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
       if (settingsError) throw settingsError
       const savedSource = String(settingsRow?.value?.telegram?.sourceChannel || '').trim()
       if (!savedSource) throw new Error('Set and save the Active Scan Channel in Admin → Management & Settings first.')
-      if (/^https:\/\/(?:www\.)?t\.me\/\+[A-Za-z0-9_-]+\/?$/i.test(savedSource)) {
-        throw new Error('The saved Active Scan Channel is an invite link. The authorized Telegram account must already have joined this private channel; replace it with a private message link such as https://t.me/c/<channel_id>/<message_id> in Management & Settings. No scan was started.')
-      }
       if (append && source && savedSource !== source) throw new Error('The Active Scan Channel changed after this scan. Start a fresh scan to avoid mixing episodes from two channels.')
       setSource(savedSource)
 
