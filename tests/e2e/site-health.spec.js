@@ -494,13 +494,20 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
     const storiesById = new Map((catalog.stories || []).map((story) => [Number(story.id), story]))
     const candidates = (catalog.episodes || [])
       .filter((episode) => {
-        const access = String(episode.access_type || 'free').toLowerCase()
+        const rawAccess = String(episode.access_type || 'free').toLowerCase()
+        let accessTypes
+        try {
+          const parsed = JSON.parse(rawAccess)
+          accessTypes = Array.isArray(parsed) ? parsed.map((value) => String(value).toLowerCase()) : [String(parsed).toLowerCase()]
+        } catch {
+          accessTypes = rawAccess.split(/[+,\s]+/)
+        }
         return (
           episode.available !== false &&
           Number(episode.telegram_message_id) > 0 &&
           /^-100\d+$/.test(String(episode.telegram_source_peer_id || '')) &&
-          access.split(/[+,\s]+/).includes('free') &&
-          !/(premium|vip|ads)/.test(access) &&
+          accessTypes.includes('free') &&
+          !accessTypes.some((value) => ['premium', 'vip', 'ads'].includes(value)) &&
           storiesById.has(Number(episode.story_id))
         )
       })
