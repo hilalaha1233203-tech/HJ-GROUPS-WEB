@@ -253,6 +253,16 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
         let nextEpisode = Number(state.maxNumber) || 0
         const existingMessageIds = new Set(state.existingMessageIds)
         const legacyEpisodesByMessageId = state.legacyEpisodesByMessageId || new Map()
+        const conflictingMessageIds = state.conflictingMessageIds || new Set()
+        const selectedChannelConflicts = ordered.filter((message) =>
+          conflictingMessageIds.has(Number(message.messageId))
+        )
+        if (selectedChannelConflicts.length > 0) {
+          return toast(
+            selectedChannelConflicts.length + ' selected message ID(s) are already linked to a different Telegram channel. They were skipped to prevent cross-channel media mismatches or duplicate records.',
+            'error'
+          )
+        }
         const selectedLegacyMatches = ordered.reduce((total, message) => {
           const candidates = legacyEpisodesByMessageId.get(Number(message.messageId)) || []
           return total + candidates.length
