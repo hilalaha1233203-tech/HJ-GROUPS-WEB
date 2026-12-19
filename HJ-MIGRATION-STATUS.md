@@ -1822,3 +1822,11 @@ No database rows were changed. No legacy episode was automatically mapped. The 9
 - “PASS” above means the named GitHub Actions checks or Preview browser tests completed successfully.
 - It does not mean a live Telegram session, live channel scan, production media playback, production XLSX download, or production cutover has been verified.
 - All implementation PRs remain Draft. Production main and its deployment remain unchanged.
+
+
+### Post-checkpoint update — 2026-12-19 18:11 UTC
+- Web PR #24 advanced to `a81617d17fb5424df9f6f1bd88667bc6ed275fc4`; Quality Check `50521718845`: PASS.
+- The selected-import UI now sends the saved private invite URL to the Worker membership check; it does not attempt to join the channel.
+- The channel scan URL helper now strips a single optional leading `?` consistently; regression assertion passed in the same Quality Check.
+- Live Supabase schema inspection confirms the legacy audio `episodes` table contains both `number` and `episode_number`, plus `telegram_source_channel` and `telegram_source_peer_id`. The `video_episodes` table contains `number` but not `episode_number`, confirming the PR #27 query correction.
+- No Supabase rows or schema were changed by these read-only checks.
