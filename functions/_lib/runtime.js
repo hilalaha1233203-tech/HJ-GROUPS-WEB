@@ -20,6 +20,18 @@ export function serviceRoleKey() {
   return envString('SUPABASE_SERVICE_ROLE_KEY') || envString('SUPABASE_SECRET_KEY');
 }
 
+export function supabaseServerFetch(serviceKey) {
+  const key = String(serviceKey || '').trim();
+  return async (input, init = {}) => {
+    const requestHeaders = new Headers(init?.headers);
+    requestHeaders.set('apikey', key);
+    if (key.startsWith('sb_secret_') && requestHeaders.get('authorization') === 'Bearer ' + key) {
+      requestHeaders.delete('authorization');
+    }
+    return fetch(input, { ...init, headers: requestHeaders });
+  };
+}
+
 export function publishableKey() {
   return envString('SUPABASE_PUBLISHABLE_KEY') || envString('VITE_SUPABASE_PUBLISHABLE_KEY') || envString('VITE_SUPABASE_ANON_KEY');
 }
@@ -126,7 +138,7 @@ export async function supabaseRequest(path, {
     Accept: 'application/json',
   });
   if (role === 'user') requestHeaders.set('Authorization', 'Bearer ' + String(headers.authorization || ''));
-  else requestHeaders.set('Authorization', 'Bearer ' + key);
+  else if (!key.startsWith('sb_secret_')) requestHeaders.set('Authorization', 'Bearer ' + key);
 
   for (const [name, value] of Object.entries(headers)) {
     if (value != null && name.toLowerCase() !== 'authorization') requestHeaders.set(name, String(value));
