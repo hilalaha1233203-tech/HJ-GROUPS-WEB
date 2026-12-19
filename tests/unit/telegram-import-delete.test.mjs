@@ -419,3 +419,8 @@ test('Telegram import allows private invite links to reach the Worker membership
   assert.match(v2, /source: savedSource/)
   assert.match(v2, /fetchTelegramChannelMessages\(params\.toString\(\)/)
 })
+
+test('channel scan helper strips a single optional leading query marker', () => {
+  const helper = read('src/lib/streamingUrl.js')
+  assert.ok(helper.includes("replace(/^\\?/, '')"))
+})
