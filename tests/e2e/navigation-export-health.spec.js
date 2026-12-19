@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { withoutCloudflareRumNoise, withoutExpectedPreviewApiNoise } from './healthNoise.js'
+import { isCloudflareRumRequest, withoutCloudflareRumNoise, withoutExpectedPreviewApiNoise } from './healthNoise.js'
 
 function createSilentWav() {
   const sampleRate = 8000
@@ -38,6 +38,7 @@ test.describe('HJ GROUPS navigation and export regression', () => {
     })
     page.on('pageerror', (error) => pageErrors.push(error?.message || String(error)))
     page.on('requestfailed', (request) => {
+      if (isCloudflareRumRequest(request.url())) return
       failedRequests.push(request.method() + ' ' + request.url() + ' :: ' + (request.failure()?.errorText || 'request failed'))
     })
     page.on('response', (response) => {
@@ -48,6 +49,13 @@ test.describe('HJ GROUPS navigation and export regression', () => {
     const silentWav = createSilentWav()
     await page.route('**/audio/message/**', (route) =>
       route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav })
+    )
+    await page.route('**/listener/**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, sessionId: 'e2e-listener-session' }),
+      })
     )
     test.info().annotations.push({
       type: 'media',
