@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test'
+import { isCloudflareRumRequest, withoutCloudflareRumNoise } from './healthNoise.js'
 
 async function collectHealth(page, action) {
   const consoleErrors = []
   const pageErrors = []
   const failedRequests = []
+  const telemetryFailures = []
   const badResponses = []
 
   const onConsole = (message) => {
@@ -18,6 +20,10 @@ async function collectHealth(page, action) {
   }
 
   const onRequestFailed = (request) => {
+    if (isCloudflareRumRequest(request.url())) {
+      telemetryFailures.push(request.url())
+      return
+    }
     const text = request.method() + ' ' + request.url() + ' :: ' + (request.failure()?.errorText || 'request failed')
     failedRequests.push(text)
   }
@@ -45,7 +51,12 @@ async function collectHealth(page, action) {
     page.off('response', onResponse)
   }
 
-  return { consoleErrors, pageErrors, failedRequests, badResponses }
+  return {
+    consoleErrors: withoutCloudflareRumNoise(consoleErrors, telemetryFailures.length),
+    pageErrors,
+    failedRequests,
+    badResponses,
+  }
 }
 
 function mergeHealth(items) {
@@ -90,9 +101,13 @@ test.describe('HJ GROUPS audio story description health', () => {
 
   test('Read More is independent per story and stays compact without mobile overflow', async ({ page }) => {
     const errors = []
+    const telemetryFailures = []
     page.on('pageerror', (error) => errors.push(error?.message || String(error)))
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text())
+    })
+    page.on('requestfailed', (request) => {
+      if (isCloudflareRumRequest(request.url())) telemetryFailures.push(request.url())
     })
 
     await mockStoryCatalogue(page)
@@ -141,7 +156,7 @@ test.describe('HJ GROUPS audio story description health', () => {
     await expect(veryLongDescription).toHaveText(stories[4].description.slice(0, 180).trimEnd() + '…')
     await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 
-    expect(errors).toEqual([])
+    expect(withoutCloudflareRumNoise(errors, telemetryFailures.length)).toEqual([])
   })
 })
 
