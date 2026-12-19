@@ -193,7 +193,8 @@ test.describe('HJ GROUPS navigation and export regression', () => {
       withoutExpectedPreviewApiNoise(
         withoutCloudflareRumNoise(consoleErrors),
         process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true',
-        badResponses
+        badResponses,
+        process.env.E2E_PREVIEW_CORS_EXPECTED === 'false'
       ),
       'unexpected console errors: ' + JSON.stringify(badResponses)
     ).toEqual([])
