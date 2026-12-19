@@ -1864,3 +1864,10 @@ Read-only Cloudflare Worker secret inventory confirms these secret names exist: 
 - Read-only verification after the run shows the visible settings remain at the established values: site name `HJ GROUPS`, free audio/video limits 10, book limit 50, Ads enabled, shortener enabled (AroLinks primary / Earn4Link fallback), payments disabled, and content-access limits 10/10/50. The row timestamps advanced to the E2E run time. No evidence of a changed setting value was found in these checked fields.
 - The test has now been changed on Web PR #25 to intercept both `app_settings` and `content_access_settings` upserts and return a mock success. It still verifies the save UX but cannot write to the shared Supabase database.
 - The updated Playwright/Quality Check run is pending. Do not treat the earlier 12-pass result as the final safe QA run until the updated workflow completes.
+
+
+### Final shared-Supabase-safe Preview E2E rerun — 2026-12-19 18:20 UTC
+- Web PR #25 head `ae6c25ddce9dae68e8efbce86fcf14630f17a795` Quality Check `50522594100`: PASS.
+- Playwright Preview run `50522594166`: **12 passed, 3 skipped, 0 failed**. Admin dashboard/tabs and settings UX test passed with both Supabase settings upserts intercepted in the browser.
+- Post-run read-only check confirms `app_settings.updated_at` remained `2026-12-19 18:01:58.338+00` and `content_access_settings.updated_at` remained `2026-12-19 18:01:58.638+00`; the new E2E run did not write to either production table.
+- Three skips remain: TTS (provider intentionally unconfigured), Worker preview CORS (Worker PR #19 not deployed), and real Telegram audio range playback (no source-pinned test media/session verification).
