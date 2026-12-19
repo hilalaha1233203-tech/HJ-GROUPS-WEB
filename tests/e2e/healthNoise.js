@@ -41,7 +41,45 @@ export function isExpectedPreviewApiFailure(message) {
   }
 }
 
-export function withoutExpectedPreviewApiNoise(messages, enabled = false) {
+export function withoutExpectedPreviewApiNoise(messages, enabled = false, badResponses = []) {
   if (!enabled) return messages
-  return messages.filter((message) => !isExpectedPreviewApiFailure(message))
+
+  const expectedStatusCounts = new Map()
+  for (const response of badResponses) {
+    if (!isExpectedPreviewApiFailure(response)) continue
+    const status = String(response).match(/^([0-9]{3})\\s/)?.[1]
+    if (status) expectedStatusCounts.set(status, (expectedStatusCounts.get(status) || 0) + 1)
+  }
+
+  let expectedWorkerCorsFailures = 0
+  const filtered = []
+  for (const message of messages) {
+    if (isExpectedPreviewApiFailure(message)) continue
+    if (message.includes('cloudflareinsights.com/cdn-cgi/rum')) continue
+
+    if (
+      /blocked by CORS policy/i.test(message) &&
+      /https:\\/\\/hj-telegram-streaming\\.hilalaha1233203\\.workers\\.dev\\//i.test(message)
+    ) {
+      expectedWorkerCorsFailures += 1
+      continue
+    }
+
+    const genericStatus = String(message).match(/Failed to load resource: the server responded with a status of ([0-9]{3})/i)
+    if (genericStatus) {
+      const count = expectedStatusCounts.get(genericStatus[1]) || 0
+      if (count > 0) {
+        expectedStatusCounts.set(genericStatus[1], count - 1)
+        continue
+      }
+    }
+
+    if (message === 'Failed to load resource: net::ERR_FAILED' && expectedWorkerCorsFailures > 0) {
+      expectedWorkerCorsFailures -= 1
+      continue
+    }
+
+    filtered.push(message)
+  }
+  return filtered
 }
