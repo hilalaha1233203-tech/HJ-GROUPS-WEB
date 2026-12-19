@@ -47,7 +47,7 @@ export function withoutExpectedPreviewApiNoise(messages, enabled = false, badRes
   const expectedStatusCounts = new Map()
   for (const response of badResponses) {
     if (!isExpectedPreviewApiFailure(response)) continue
-    const status = String(response).match(/^([0-9]{3})\\s/)?.[1]
+    const status = String(response).match(/^([0-9]{3})\s/)?.[1]
     if (status) expectedStatusCounts.set(status, (expectedStatusCounts.get(status) || 0) + 1)
   }
 
