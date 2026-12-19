@@ -217,26 +217,30 @@ test.describe('HJ GROUPS admin health', () => {
     expect(storyOptionCount).toBeGreaterThan(1)
     await telegramStorySelect.selectOption({ index: 1 })
     await expect(telegramStorySelect).not.toHaveValue('')
-    const telegramMessagesResponsePromise = page.waitForResponse(
-      (response) => response.request().method() === 'GET' && response.url().includes('/telegram/messages'),
-      { timeout: 60_000 }
-    )
     const scanButton = page.getByRole('button', { name: /Scan Telegram Messages/i })
     await expect(scanButton).toBeEnabled()
-    await scanButton.click()
-    const telegramMessagesResponse = await telegramMessagesResponsePromise
-    const telegramMessagesPayload = await telegramMessagesResponse.json().catch(() => null)
-    console.log('LIVE_TELEGRAM_MESSAGES_STATUS', JSON.stringify({
-      status: telegramMessagesResponse.status(),
-      url: telegramMessagesResponse.url(),
-      count: Array.isArray(telegramMessagesPayload) ? telegramMessagesPayload.length : null,
-    }))
-    expect(
-      telegramMessagesResponse.status(),
-      'Telegram messages request failed: ' + JSON.stringify(telegramMessagesPayload)
-    ).toBe(200)
-    expect(Array.isArray(telegramMessagesPayload)).toBe(true)
-    await expect(page.getByText('Access Types', { exact: true }).first()).toBeVisible()
+    // Live Telegram reads are reserved for the final authorized MTProto stage.
+    // The default browser suite verifies the control without initiating a channel scan.
+    if (process.env.E2E_TELEGRAM_SCAN === 'true') {
+      const telegramMessagesResponsePromise = page.waitForResponse(
+        (response) => response.request().method() === 'GET' && response.url().includes('/telegram/messages'),
+        { timeout: 60_000 }
+      )
+      await scanButton.click()
+      const telegramMessagesResponse = await telegramMessagesResponsePromise
+      const telegramMessagesPayload = await telegramMessagesResponse.json().catch(() => null)
+      console.log('LIVE_TELEGRAM_MESSAGES_STATUS', JSON.stringify({
+        status: telegramMessagesResponse.status(),
+        url: telegramMessagesResponse.url(),
+        count: Array.isArray(telegramMessagesPayload) ? telegramMessagesPayload.length : null,
+      }))
+      expect(
+        telegramMessagesResponse.status(),
+        'Telegram messages request failed: ' + JSON.stringify(telegramMessagesPayload)
+      ).toBe(200)
+      expect(Array.isArray(telegramMessagesPayload)).toBe(true)
+      await expect(page.getByText('Access Types', { exact: true }).first()).toBeVisible()
+    }
     const audioVip = page.locator('input[name="bulk-audio-default-access_vip"]').first()
     await expect(audioVip).toBeVisible()
     await audioVip.check()
