@@ -506,7 +506,7 @@ test.describe('HJ GROUPS admin health', () => {
     expect(withoutCloudflareRumNoise(consoleErrors, telemetryFailures.length), 'unexpected console errors: ' + JSON.stringify(badResponses)).toEqual([])
     expect(failedRequests, 'failed network requests').toEqual([])
     const unexpectedBadResponses = process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true'
-      ? badResponses.filter((entry) => !/^401\\s+.*\\/api\\/admin\\//.test(entry))
+      ? badResponses.filter((entry) => !/^401\s+.*\/api\/admin\//.test(entry))
       : badResponses
     expect(unexpectedBadResponses, 'unexpected HTTP 4xx/5xx responses: ' + JSON.stringify(badResponses)).toEqual([])
   })
