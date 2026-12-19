@@ -511,7 +511,8 @@ test.describe('HJ GROUPS admin health', () => {
     const previewWithoutServiceKey = process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true'
     const filteredConsoleErrors = withoutExpectedPreviewApiNoise(
       withoutCloudflareRumNoise(consoleErrors, telemetryFailures.length),
-      previewWithoutServiceKey
+      previewWithoutServiceKey,
+      badResponses
     )
     expect(filteredConsoleErrors, 'unexpected console errors: ' + JSON.stringify(badResponses)).toEqual([])
     expect(failedRequests, 'failed network requests').toEqual([])
