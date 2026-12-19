@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { serviceRoleKey, setRuntimeEnv, supabaseRequest } from '../../functions/_lib/runtime.js'
+import { serviceRoleKey, setRuntimeEnv, supabaseRequest, supabaseServerFetch } from '../../functions/_lib/runtime.js'
 
 test('serviceRoleKey accepts the Pages SUPABASE_SECRET_KEY alias', () => {
   setRuntimeEnv({ SUPABASE_SECRET_KEY: 'sb_secret_test_value' })
@@ -20,7 +20,7 @@ test('serviceRoleKey returns an empty string when no server key is configured', 
   assert.equal(serviceRoleKey(), '')
 })
 
-test('Supabase server requests use SUPABASE_SECRET_KEY for both API and bearer auth', async () => {
+test('Supabase server requests use SUPABASE_SECRET_KEY only as the API key', async () => {
   const originalFetch = globalThis.fetch
   let requestUrl = ''
   let requestHeaders
@@ -38,7 +38,7 @@ test('Supabase server requests use SUPABASE_SECRET_KEY for both API and bearer a
     assert.equal(response.status, 200)
     assert.equal(requestUrl, 'https://example.supabase.co/rest/v1/app_settings')
     assert.equal(requestHeaders.get('apikey'), 'sb_secret_test_value')
-    assert.equal(requestHeaders.get('authorization'), 'Bearer sb_secret_test_value')
+    assert.equal(requestHeaders.get('authorization'), null)
   } finally {
     globalThis.fetch = originalFetch
     setRuntimeEnv({})
@@ -46,3 +46,26 @@ test('Supabase server requests use SUPABASE_SECRET_KEY for both API and bearer a
 })
 
 test.after(() => setRuntimeEnv({}))
+
+test('server fetch removes only the secret-key bearer and preserves a user JWT', async () => {
+  const originalFetch = globalThis.fetch
+  const seen = []
+  globalThis.fetch = async (_input, init) => {
+    seen.push(new Headers(init?.headers))
+    return new Response('{}', { status: 200 })
+  }
+  try {
+    const serverFetch = supabaseServerFetch('sb_secret_server_key')
+    await serverFetch('https://example.supabase.co/rest/v1/episodes', {
+      headers: { Authorization: 'Bearer sb_secret_server_key' },
+    })
+    await serverFetch('https://example.supabase.co/auth/v1/user', {
+      headers: { Authorization: 'Bearer user.jwt.token' },
+    })
+    assert.equal(seen[0].get('apikey'), 'sb_secret_server_key')
+    assert.equal(seen[0].get('authorization'), null)
+    assert.equal(seen[1].get('authorization'), 'Bearer user.jwt.token')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
