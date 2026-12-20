@@ -19,3 +19,10 @@ test('playback heartbeat remains below the 60-second Worker lease expiry', () =>
   assert.match(app, /\}, 30_000\)/)
   assert.match(worker, /const PLAYBACK_SESSION_IDLE_TTL_MS = 60_000/)
 })
+
+test('protected PDF/EPUB preview fails clearly instead of requesting an unsupported Worker route', () => {
+  const secureMedia = fs.readFileSync('src/lib/secureMedia.js', 'utf8')
+  assert.match(secureMedia, /if \(previewOnly\)/)
+  assert.match(secureMedia, /A protected PDF\/EPUB preview file is not configured yet/)
+  assert.doesNotMatch(secureMedia, /document\/preview\/message/)
+})
