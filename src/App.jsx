@@ -2310,13 +2310,12 @@ export function App() {
           if (!metadataError && (!Array.isArray(metadataResponse.data) || metadataResponse.data.length !== 1 || Number(metadataResponse.data[0]?.id) !== targetId)) {
             throw new Error('Legacy episode metadata update did not affect the expected database row.')
           }
-          if (
-            metadataError &&
-            !/column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205/i.test(
+          if (metadataError) {
+            const schemaMismatch = /column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205/i.test(
               String(metadataError.message || '')
             )
-          ) {
-            throw metadataError
+            const requiredTelegramIdentity = ['telegram_message_id', 'telegram_source_peer_id', 'telegram_source_channel'].includes(column)
+            if (!schemaMismatch || requiredTelegramIdentity) throw metadataError
           }
         }
       }
