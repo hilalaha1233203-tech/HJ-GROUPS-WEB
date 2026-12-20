@@ -4467,14 +4467,18 @@ export function App() {
         }).then(async (heartbeatResponse) => {
           if (heartbeatResponse.status === 429 || heartbeatResponse.status === 410) {
             const heartbeatPayload = await heartbeatResponse.json().catch(() => null)
-            const retryAfter = Math.max(1, Number(heartbeatPayload?.retryAfter) || 60)
+            const retryAfter = heartbeatResponse.status === 429
+              ? Math.max(1, Number(heartbeatPayload?.retryAfter) || 60)
+              : 0
             await stopMediaListener()
             if (session.kind === 'document') teardownReader()
             else {
               const media = getMediaElement()
               if (media && !media.paused) media.pause()
             }
-            alert('Playback session expired or was temporarily paused. Please retry in ' + retryAfter + ' seconds.')
+            alert(retryAfter
+              ? 'Playback temporarily paused. Please retry in ' + retryAfter + ' seconds.'
+              : 'Playback session expired. Reopen the content to continue.')
           }
         }).catch((error) => {
           console.warn('Media listener heartbeat failed:', error)
