@@ -2022,7 +2022,18 @@ export function App() {
         ...(telegramImportKey ? { telegram_import_key: telegramImportKey } : {}),
       }
 
-      if (episode.telegram_source_channel || episode.telegram_source_peer_id || episode.telegram_source_access_hash) {
+      // Bulk Telegram scan persists the private source mapping on the Worker
+      // before returning message metadata. The importer intentionally sends only
+      // the public peer/message identity, so do not attempt a second incomplete
+      // upsert here. Keep the client upsert for callers that provide full metadata.
+      const hasCompleteTelegramSourceMetadata = Boolean(
+        episode.telegram_source_access_hash &&
+        episode.telegram_source_document_id &&
+        episode.telegram_source_file_size &&
+        episode.telegram_source_mime_type &&
+        episode.telegram_source_file_name
+      )
+      if (hasCompleteTelegramSourceMetadata) {
         await upsertTelegramSourceMapping({ mediaKind: 'audio', sourcePeerId: episode.telegram_source_peer_id, messageId, accessHash: episode.telegram_source_access_hash, documentId: episode.telegram_source_document_id, fileSize: episode.telegram_source_file_size, mimeType: episode.telegram_source_mime_type, fileName: episode.telegram_source_file_name })
       }
 
