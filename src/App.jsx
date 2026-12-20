@@ -4523,7 +4523,7 @@ export function App() {
       const url = new URL(String(source))
       if (url.protocol !== 'https:' && url.protocol !== 'http:') return source
       const playbackTraceId = window.crypto?.randomUUID?.()
-        || `hj-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+      if (!playbackTraceId) return source
       url.searchParams.set('hj_trace_id', playbackTraceId)
       return url.toString()
     } catch {
