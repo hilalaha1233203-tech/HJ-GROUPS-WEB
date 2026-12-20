@@ -2037,8 +2037,8 @@ The earlier architecture note in Section 4 that excluded listener/heartbeat Dura
 - Streaming Worker PR #21: https://github.com/hilalaha1233203-tech/HJ-Telegram-Streaming/pull/21
 - HJ Web PR #32: https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/pull/32
 - Maximum five active playback sessions per Cloudflare-observed public IP.
-- One active slot per browser/device identity; expired sessions are cleaned, and a sixth session is rejected for 60 seconds if all five are still active.
-- 30-second client heartbeat; 60-second session lease; session end releases immediately.
+- One active slot per browser/device identity; expired leases are cleaned first. If a session has had no heartbeat for at least 100 seconds, the oldest such idle lease is evicted for a sixth session; if all five are live, the sixth receives HTTP 429 with a retry window up to 120 seconds.
+- 45-second client heartbeat; 120-second session lease for mobile background-timer tolerance; session end releases immediately.
 - Device-only 60-second cooldown for five invalid ticket/session attempts per minute, 15 playback starts per minute, or media request bursts.
 - Actual media GET/HEAD/Range request guard uses the client device identity query parameter. Thresholds: 180 audio/video requests or 360 document requests per 60 seconds; the offending device alone is cooled down.
 - SQLite-backed Durable Object coordinates cross-isolate R2 cache fills. Lock leases renew every 120 seconds while a fill is active; waiters use exponential-backoff R2 HEAD polling rather than rapid 250ms polling.
