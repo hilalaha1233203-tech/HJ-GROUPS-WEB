@@ -64,3 +64,42 @@ Main-branch Playwright run [#49740384384](https://github.com/hilalaha1233203-tec
 - **NOT VERIFIED:** real Free-plan usage under the expected audience and media sizes.
 - **PENDING:** update stale Playwright selectors/network assumptions, provide a non-production QA fixture, and rerun browser E2E after the preview branch is testable.
 - All Phase 3/4 PRs remain draft. No PR was merged, no production deployment was made, and no production database migration was applied.
+
+
+---
+
+## 2026-12-19 continuation correction — supersedes stale statements above where noted
+
+The 2026-12-16 audit is retained as a historical checkpoint. The following read-only checks were performed on 2026-12-19:
+
+### Supabase Phase 3/4 schema and migration state — VERIFIED
+- `supabase_migrations.schema_migrations` contains `20261217093720` (Phase 3 Telegram source mapping) and `20261218124022` (Phase 4 MTProto/R2 metadata), as well as `20261204031511`.
+- `public.telegram_source_mappings` and `public.streaming_media_sources` both exist.
+- Both tables have RLS enabled. `telegram_source_mappings` has an authenticated `is_hj_admin()` policy; `streaming_media_sources` is service-role-only.
+- Required `episodes` source-peer/source-channel columns exist. `video_episodes` has `number`, `telegram_source_channel`, and `telegram_source_peer_id`; it does not have `episode_number`.
+- Current counts: 951 `episodes`; 0 `video_episodes`; 0 `telegram_source_mappings`; 0 `streaming_media_sources`. All 951 legacy audio/book episodes with Telegram message IDs remain unpinned. No data was changed.
+
+### Pages Production configuration — VERIFIED
+- Production now lists `SUPABASE_SECRET_KEY` and `SUPABASE_PUBLISHABLE_KEY` as `secret_text`; secret values were not read.
+- Production has `COVERS_BUCKET` and `MEDIA_CACHE` bindings. Preview intentionally has no Supabase secret; no production secret was copied to Preview.
+- `HJ_WEB_BACKEND_URL` remains a stale configured variable, but the current source/build guard rejects its use in `src/`, `functions/`, and `dist/`. It was not removed from Production.
+
+### R2 and Worker — VERIFIED configuration, live media NOT VERIFIED
+- `hj-groups-media` is bound as Worker `MEDIA_CACHE`.
+- Live lifecycle API: `streaming-cache/` expires after 172800 seconds (48 hours); `media/` expires after 600 seconds; `tts/` after 604800 seconds; `tts-usage/` after 172800 seconds.
+- R2 object listing returned 0 objects, including `streaming-cache/mtproto-media/`. No real MTProto cache fill/hit has been verified.
+- Worker secret inventory contains the names `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, and `TELEGRAM_SESSION`. Values were not read. Secret presence does not prove session authorization.
+- Worker telemetry over the last 24 hours returned zero events for `/telegram/scan` and `/audio/message/`; no live scan/playback was triggered in this continuation.
+
+### Current code/Preview verification
+- Web PR #25 Quality Check `50520738559`: PASS; Preview Playwright `50520738584`: 12 passed, 3 skipped, 0 failed. Skips are intentional for unconfigured TTS, Worker preview CORS awaiting Worker PR #19, and real Telegram playback awaiting channel-pinned test media/session authorization.
+- Web PR #24 Quality Check `50521718845`: PASS after private invite URL UI handling and channel-scan query normalization fix. PR #24 is retargeted to current main and GitHub reports mergeable/clean.
+- Web PR #26 Quality Check `50520370729`: PASS.
+- Web PR #27 Quality Check `50520273060`: PASS, including Pages and legacy server export schema tests. Authenticated production XLSX download remains not verified.
+- Worker PR #19 and #20 checks pass; both remain Draft and are not deployed.
+
+### Still not verified / still gated
+- MTProto session authorization and channel membership have not been tested. The authorized Telegram account must already be a member of the private channel; Worker PR #20 uses a read-only check and never auto-joins.
+- No live Admin scan, mapping write, first media fetch, R2 cache HIT, Range/HEAD, or browser playback has been performed.
+- No production PR merge/deploy was performed. Worker PR #19/#20 and Web PR #24/#25/#26/#27/#29 remain Draft.
+- Leaked Password Protection remains intentionally disabled per owner preference.

@@ -1745,3 +1745,284 @@ This section supersedes the earlier head/run numbers in Sections 28–29; it doe
 - Production Pages bindings/secrets, Worker `STORAGE_CHAT_ID`, and live R2 lifecycle remain unchanged. The malformed tab-prefixed TTS lifecycle rule remains in Production; corrected reference is in Worker PR #9 only.
 - No Production deployment, PR merge, Supabase migration, R2 lifecycle update, Telegram session regeneration, original media deletion, bulk mapping, or Episode Analytics change was performed. Voroa remains the rollback option.
 - **Final result: NO-GO for Production cutover.** Automated branch gates are green; live acceptance and owner-approved Production configuration are not complete.
+
+
+---
+
+## 2026-12-19 — current continuation checkpoint
+
+This addendum supersedes earlier historical checkpoint statements where they conflict with the current evidence below. Historical entries are retained as history, not current production status.
+
+### Production boundary
+
+- HJ GROUPS WEB production main remains at `5b4ecbed1d9f5e27d4464654c13e01f9659b2d2f` (PR #22 Supabase secret-key alias fix).
+- No PR listed below has been merged or promoted to production in this continuation.
+- No production deployment, Supabase schema migration, Telegram session regeneration, Telegram scan, bulk episode mapping, original-media deletion, or Episode Analytics change was performed.
+
+### HJ GROUPS WEB — current Draft PRs
+
+| PR | Scope | Current verification | Boundary |
+|---|---|---|---|
+| #24 | Selected-only legacy Telegram episode linking and source-peer persistence | Quality Check `50521372312`: PASS | No scan/import run; explicit confirmation required for each legacy-link batch. |
+| #25 | Website + admin UI refresh | Quality Check `50520738559`: PASS; Preview Playwright `50520738584`: **12 passed, 3 skipped, 0 failed** | Draft preview only; authenticated production export/data checks not claimed. |
+| #26 | Featured story artwork activation + player minimize | Quality Check latest run `50520370729`: PASS; unit regression checks added | Draft preview only; full real-media playback not claimed. |
+| #27 | Admin Excel export schema correction | Quality Check `50520273060`: PASS, including Pages and legacy fallback query regression | Authenticated XLSX download against production Supabase not verified; no production secret copied into Preview. |
+| #23 | Older overlapping E2E/UI patch | Open Draft; overlaps later #25 work | Retained for review; not treated as a separate production dependency. |
+
+PR #25 Preview browser coverage passed for admin dashboard/tabs, Create/Manage navigation, XLSX export action visibility, story description/read-more, home/featured hero, public tabs/modals, login/signup/recovery UI, Latest Episodes ordering, and mobile episode range controls.
+
+The three intentional Playwright skips are:
+1. TTS endpoint — no official TTS provider configured; this is intentional.
+2. Worker streaming CORS preflight — preview-origin CORS change is isolated in Worker PR #19 and is not deployed.
+3. Actual preview audio range playback — no channel-pinned test episode is available.
+
+### Telegram Worker — current Draft PRs
+
+- Worker PR #19, “Allow Cloudflare Pages preview origins in streaming CORS”: integration tests, dependency audit, Wrangler dry-run, and containerless guard passed. Deploy job was **skipped** because this is a Draft PR. It allows only validated HTTPS origins under the exact HJ Pages project hostname; no wildcard origin was added.
+- Worker PR #20, “Allow MTProto scans from already-joined private invite links”: Worker integration tests and isolated Teleproto bundle proof passed. It uses Telegram's read-only invite membership check and never calls an invite-join method. If the authorized account is not already a member, the scan is rejected.
+- Both Worker PRs remain Draft and are not deployed.
+- Worker main remains `1c534088e501a3e5540a7a3de5d2041957fd66f3`; the deployed Worker has not received PR #19 or #20.
+
+### Telegram import UI dependency update
+
+- Web PR #24 now allows the saved private invite URL to reach the Worker membership check instead of rejecting it locally.
+- The invite URL is not a credential for joining. The authorized MTProto account must already be a member; the Worker must include PR #20 for the read-only membership resolution.
+- PR #24 Quality Check `50521372312` passed after this adjustment.
+- The private invite link itself is not reproduced in this report.
+
+### Live Supabase data snapshot — read-only query
+
+Project: `yajkfglagnyvenddyvok`.
+
+| Measure | Current result |
+|---|---:|
+| `public.episodes` | 951 |
+| `public.video_episodes` | 0 |
+| `public.telegram_source_mappings` | 0 |
+| `public.streaming_media_sources` | 0 |
+| Audio/book episodes with message ID but no source peer ID | 951 |
+| Video episodes with message ID but no source peer ID | 0 |
+
+The saved Active Scan Channel setting is a private Telegram invite URL. The value was classified without copying its hash into this report.
+
+No database rows were changed. No legacy episode was automatically mapped. The 951 records remain untouched pending an authorized scan and explicit selected import/link action.
+
+### Current blockers / user-side final-stage prerequisites
+
+1. MTProto session authorization is still not verified. Do not infer authorization from configured secret presence or the Bot API status endpoint.
+2. The Telegram account represented by that session must already be a member of the saved private channel. No automatic join is implemented.
+3. After Worker PR #20 is reviewed and deployed with explicit approval, perform one bounded metadata-only channel scan; inspect the results before selecting any episode.
+4. Only explicitly selected episodes may be linked/imported. No bulk mapping of the 951 legacy rows.
+5. End-to-end playback (GET, Range, HEAD), source-peer mapping persistence, R2 cache fill/hit, and two-day auto-expiry remain NOT VERIFIED with real Telegram media.
+6. Authenticated Excel file download and production analytics data remain NOT VERIFIED until the production Pages binding is reviewed and the change is approved for production verification.
+7. TTS remains intentionally unavailable until an official provider is configured; no Sarvam key is expected.
+
+### Verification language
+
+- “PASS” above means the named GitHub Actions checks or Preview browser tests completed successfully.
+- It does not mean a live Telegram session, live channel scan, production media playback, production XLSX download, or production cutover has been verified.
+- All implementation PRs remain Draft. Production main and its deployment remain unchanged.
+
+
+### Post-checkpoint update — 2026-12-19 18:11 UTC
+- Web PR #24 advanced to `a81617d17fb5424df9f6f1bd88667bc6ed275fc4`; Quality Check `50521718845`: PASS.
+- The selected-import UI now sends the saved private invite URL to the Worker membership check; it does not attempt to join the channel.
+- The channel scan URL helper now strips a single optional leading `?` consistently; regression assertion passed in the same Quality Check.
+- Live Supabase schema inspection confirms the legacy audio `episodes` table contains both `number` and `episode_number`, plus `telegram_source_channel` and `telegram_source_peer_id`. The `video_episodes` table contains `number` but not `episode_number`, confirming the PR #27 query correction.
+- No Supabase rows or schema were changed by these read-only checks.
+
+
+### R2 live configuration re-check — 2026-12-19 18:13 UTC
+- R2 bucket `hj-groups-media` exists and is bound to Worker `MEDIA_CACHE`.
+- Live lifecycle API confirms `streaming-cache/` objects expire after `172800` seconds (48 hours); the MTProto cache key prefix is `streaming-cache/`.
+- The same bucket also has a separate `media/` expiration rule of 600 seconds, `tts/` of 604800 seconds, and `tts-usage/` of 172800 seconds. These rules were read only and not changed.
+- Live object listing returned **0 objects** in the bucket, including `streaming-cache/mtproto-media/` and `streaming-cache/`. This is consistent with no verified live MTProto playback/cache fill yet; do not claim cache HIT or media playback.
+- Worker telemetry query over the last 24 hours returned 0 events for `/telegram/scan`, `/audio/message/21`, and `/audio/message/`. No live scan or playback request was triggered during this continuation.
+
+
+### Pages Production bindings and secret-name check — 2026-12-19 18:15 UTC
+Read-only Cloudflare Pages project metadata confirms:
+- Production has `SUPABASE_SECRET_KEY` configured as `secret_text`; the secret value was not read or exposed. Production also has `SUPABASE_PUBLISHABLE_KEY` as `secret_text`.
+- Production has both `COVERS_BUCKET -> hj-groups-covers` and `MEDIA_CACHE -> hj-groups-media` bindings.
+- Preview intentionally has no `SUPABASE_SECRET_KEY` secret; only non-production public settings are present. The production secret was not copied to Preview.
+- `HJ_WEB_BACKEND_URL` still appears in the Cloudflare Pages environment configuration, but the current source/CI guard rejects its use in `src/`, `functions/`, and built output. It is a stale configured variable, not evidence of an active runtime dependency. It was not removed because that would be a production configuration mutation.
+- This corrects the older historical status paragraphs that said the Production secret or R2 bindings were absent. No secret values were accessed.
+
+
+### Worker MTProto secret inventory — names only — 2026-12-19 18:16 UTC
+Read-only Cloudflare Worker secret inventory confirms these secret names exist: `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, and `TELEGRAM_SESSION`, alongside the existing Bot API and Supabase secrets. No secret values were read, copied, logged, or changed. Secret presence is not proof that the MTProto session is authorized or usable. The only safe verification is an approved authenticated MTProto status/scan operation; none was triggered here because no admin JWT/browser session is available through the connected tools.
+
+
+### PR #24 branch alignment — 2026-12-19 18:17 UTC
+- Retargeted Web PR #24 to current `main` at `5b4ecbed1d9f5e27d4464654c13e01f9659b2d2f`; no code rebase or production change was performed.
+- GitHub recomputed the PR as `mergeable=true`, `mergeable_state=clean` on head `a81617d17fb5424df9f6f1bd88667bc6ed275fc4`.
+- The head's Quality Check `50521718845` remains PASS.
+
+
+### Preview E2E shared-database write guard — 2026-12-19 18:18 UTC
+- Review of `tests/e2e/admin-health.spec.js` found the earlier Preview browser run clicked `Save All Settings`. Preview uses the same Supabase project as Production, so that QA action upserted the current admin settings and content-access defaults.
+- Read-only verification after the run shows the visible settings remain at the established values: site name `HJ GROUPS`, free audio/video limits 10, book limit 50, Ads enabled, shortener enabled (AroLinks primary / Earn4Link fallback), payments disabled, and content-access limits 10/10/50. The row timestamps advanced to the E2E run time. No evidence of a changed setting value was found in these checked fields.
+- The test has now been changed on Web PR #25 to intercept both `app_settings` and `content_access_settings` upserts and return a mock success. It still verifies the save UX but cannot write to the shared Supabase database.
+- The updated Playwright/Quality Check run is pending. Do not treat the earlier 12-pass result as the final safe QA run until the updated workflow completes.
+
+
+### Final shared-Supabase-safe Preview E2E rerun — 2026-12-19 18:20 UTC
+- Web PR #25 head `ae6c25ddce9dae68e8efbce86fcf14630f17a795` Quality Check `50522594100`: PASS.
+- Playwright Preview run `50522594166`: **12 passed, 3 skipped, 0 failed**. Admin dashboard/tabs and settings UX test passed with both Supabase settings upserts intercepted in the browser.
+- Post-run read-only check confirms `app_settings.updated_at` remained `2026-12-19 18:01:58.338+00` and `content_access_settings.updated_at` remained `2026-12-19 18:01:58.638+00`; the new E2E run did not write to either production table.
+- Three skips remain: TTS (provider intentionally unconfigured), Worker preview CORS (Worker PR #19 not deployed), and real Telegram audio range playback (no source-pinned test media/session verification).
+
+
+## Section 31 — Cross-platform read-only continuation audit (2026-12-20 IST)
+
+### GitHub and Pages state
+- Web repository `main` remains at `5b4ecbed1d9f5e27d4464654c13e01f9659b2d2f`; no Production merge or deployment was performed.
+- Web PR #25 UI refresh head `ae6c25ddce9dae68e8efbce86fcf14630f17a795`: Quality Check, Pages Preview and Playwright E2E all PASS; Playwright result is 12 passed, 3 intentionally skipped, 0 failed.
+- Web PR #24 selected legacy Telegram linking: Quality Check and Pages Preview PASS. Actual channel authorization, scan, selected import and playback remain NOT VERIFIED.
+- Web PR #27 admin XLSX schema correction: Quality Check and Pages Preview PASS. Authenticated XLSX download remains NOT VERIFIED because Preview intentionally lacks the production Supabase secret.
+- Worker PR #19 preview CORS and PR #20 already-joined private invite resolution: their current-head verification checks PASS; both remain Draft and undeployed.
+- Latest Pages Preview deployment is successful. Canonical Production deployment remains the existing main deployment at commit `5b4ecbed...`.
+- Pages Production and Preview are configured with the expected Supabase and R2 bindings; secret values were not read or changed.
+
+### Live Cloudflare configuration — read-only
+- `hj-telegram-streaming` is deployed and its Worker settings include the `MEDIA_CACHE` binding to `hj-groups-media`, `STORAGE_CHAT_ID`, and secret bindings for Telegram/MTProto and Supabase. Presence of the session secret binding does NOT prove that the MTProto session is valid or authorized.
+- The live R2 lifecycle is correctly configured for the active Worker key namespace: `streaming-cache/` objects expire after 172800 seconds (48 hours). The separate `media/` rule expires after 600 seconds, but the current Worker uses `MEDIA_CACHE_PREFIX = "streaming-cache/"`; therefore that 10-minute rule does not match the current streaming cache keys.
+- Current `hj-groups-media` listing has one object under `streaming-cache/`: `streaming-cache/public-catalog-v2.json` (514004 bytes). There are zero objects under the legacy `media/` and `tts/` prefixes. No actual media hot-cache fill or cache hit has been observed.
+- The legacy `hj-groups-web-backend` Worker has its workers.dev endpoint disabled. Pages still contains the legacy `HJ_WEB_BACKEND_URL` setting pointing to that endpoint. This needs a call-site/dependency audit before any setting is changed; do not enable or remove it speculatively.
+
+### Supabase — read-only verification
+- Project status: `ACTIVE_HEALTHY`.
+- `public.episodes`: 951 rows; all 951 have `telegram_message_id`.
+- Channel-pinned episodes: 0.
+- `public.telegram_source_mappings`: 0 rows.
+- `public.streaming_media_sources`: 0 rows.
+- No SQL writes, migration, bulk mapping, or media changes were performed.
+- Supabase security issue still present: Leaked Password Protection is disabled (warning).
+
+### Current release decision
+- **NO-GO for Production cutover.** The automated preview checks are green, but no channel-pinned media exists and live MTProto authorization, scan, selected import, media cache fill, playback/Range/HEAD/seeking and authenticated XLSX download are not verified.
+- Keep all PRs Draft and unmerged; do not deploy or modify Production settings, database schema/data, Telegram session, R2 lifecycle, original media or Episode Analytics without the required explicit approval.
+- The next safe engineering task is a source-level call-site audit of the legacy `HJ_WEB_BACKEND_URL` dependency, followed by review of the remaining PR set and Phase 5 regression gates. Final MTProto authorization/channel scan still requires the owner at the final stage.
+
+
+### Section 31 follow-up — legacy backend URL call-site audit (2026-12-20 IST)
+- GitHub code search on the current Web `main` for `HJ_WEB_BACKEND_URL` returned only the migration status document, a TTS unit-test fixture, and the Quality Check workflow's source guard.
+- The current `functions/` and `src/` source guard explicitly rejects runtime references to `HJ_WEB_BACKEND_URL`; the searched production source therefore has no direct call-site for this legacy Pages variable.
+- This makes the Pages `HJ_WEB_BACKEND_URL` variable a removal candidate, but it has NOT been removed: first verify all deployed/preview routes and any dynamically generated references in the complete source/build, then remove only in a separately reviewed configuration change. The old Worker remains disabled.
+
+
+### Section 31 follow-up — regression gate and PR consolidation audit (2026-12-20 IST)
+- Documentation PR #29 head `bbc4d2fd6388c6e80e48a6a7e5234da600f05c5c`: Quality Check `50555608279` completed PASS (dependency audits, lint, production build, unit tests, route smoke, security/startup checks); Cloudflare Pages Preview completed SUCCESS. Supabase Preview was SKIPPED because this docs branch has no Supabase branch. PR remains Draft/open.
+- Current Web PR #25, #24, #27 and #26 heads all report successful Quality Check and Cloudflare Preview; #25 additionally has a successful Playwright E2E check. This does not verify live Telegram playback or production-secret-dependent flows.
+- PR #20 (Phase 5 E2E branch) is stale: 202 commits ahead and 3 behind current Web main, and its historical E2E run failed 2 tests (12 passed, 1 skipped). The log identifies HTTP 500 from `/api/ads/entitlements` and `/api/shortener/entitlements`, plus a Supabase Google identity authorization 404 in its older Preview. Do not rerun or merge this stale branch as-is; rebase/rebuild it from current main and use the current Preview-safe mocks before considering its E2E gate resolved.
+- PR #23 is a superseded test/UI patch whose own description says its overlapping changes are included in PR #25; keep it out of any independent merge sequence.
+- PR #16 is an older non-Draft UI-only player/hero change based on an older merge base; the rebased replacement PR #26 contains that scope. Do not merge #16 independently.
+- Supabase Security Advisor currently reports one warning: Leaked Password Protection is disabled. This was not changed because it is an Auth policy setting and should be enabled only after owner approval and review of its sign-in/password-reset impact.
+- Consolidation recommendation: review #24, #25, #26, #27 and Worker #19/#20 as the current focused set; treat #23, #16 and the old Phase 5 PR #20 as superseded/stale. No PR was merged or closed in this audit.
+
+
+## Section 32 — December 20 continuation: mapping and deployed Worker verification
+
+### GitHub verification refresh
+- Documentation PR #29 latest head `b407a85b93d54ed2d5c7f01a967ab8a1286c96a4`: Quality Check completed PASS, including production dependency audits, lint, build, unit tests, Pages route smoke checks, frontend secret-identifier guard, and source sanity checks.
+- Focused Web PRs #24, #25, #26, #27 and Worker PRs #19, #20 remain Draft/open and unmerged. Their latest head Quality Check runs are successful; PR #25 Playwright remains 12 passed, 3 skipped, 0 failed.
+- Worker PR #19 and #20 are based directly on current Worker main with no behind commits at the time of comparison. #19 changes only preview CORS workflow/source/tests; #20 changes private invite membership resolution and its tests.
+- No merge, Production deployment, secret change, or production setting mutation was performed.
+
+### Supabase live schema and catalog counts — read-only
+- Supabase project remains `ACTIVE_HEALTHY`.
+- `public.episodes`: 951 rows; all 951 have `telegram_message_id`, `file_url`, and `audio_url`; 0 have a non-empty `telegram_source_peer_id`.
+- `public.episodes` schema includes `telegram_source_channel` and `telegram_source_peer_id`; `public.video_episodes` also includes both source identity columns.
+- `public.telegram_source_mappings`: 0 rows. `public.streaming_media_sources`: 0 rows.
+- No rows, migrations, source mappings, or media objects were written by this audit. Existing episode media URLs and Telegram message IDs remain intact.
+
+### Worker scan-to-mapping path — source review
+- Current Worker main source includes the authenticated `/telegram/scan` route. It requires an authenticated Supabase admin, performs the MTProto channel scan, then calls `persistPrivateTelegramSourceMappings` to upsert each scanned message's media kind, canonical peer ID, message ID, account-scoped access hash, and available document metadata into `telegram_source_mappings`.
+- The scan response uses `sanitizeTelegramScanMessages` and removes `sourceAccessHash` before returning messages to the browser. Mapping write failures fail the scan rather than returning an apparently successful but unplayable result.
+- Worker PR #20's invite-link path checks membership using Telegram's invite-check operation and resolves only an already-joined channel; it does not join the channel automatically. This change is tested but not deployed.
+- Worker PR #19 adds strict HTTPS Cloudflare Pages preview-origin CORS support. This change is tested but not deployed.
+
+### Live Cloudflare Worker and R2 — read-only
+- Current `hj-telegram-streaming` deployment API reports active deployment `cc146ee9-2891-4c58-a09f-e5365d8f20db`, version `77e55c53-162a-4116-9203-4d8fe2b71a16`, 100% traffic, created 2026-12-19 07:19 UTC.
+- Live Worker settings include the `MEDIA_CACHE -> hj-groups-media` binding and secret bindings for Telegram API ID/hash/session, Bot API and Supabase. Secret binding presence is not proof of MTProto session authorization.
+- Live R2 listing under `streaming-cache/` contains only `streaming-cache/public-catalog-v2.json` (514004 bytes). There are no media cache objects under that prefix and no objects under `media/`.
+- Lifecycle remains `streaming-cache/` = 172800 seconds (48 hours); `media/` = 600 seconds. The Worker cache prefix is `streaming-cache/`, so the 10-minute `media/` rule is not applied to current MTProto media cache keys.
+- This is not evidence of a live MTProto scan, media cache fill, cache hit, or playback. The Worker public endpoints were not accessible through the available read-only browser check; no scan or playback request was triggered.
+
+### Release gate
+- Production remains **NO-GO** for source-pinned streaming cutover. The production catalog is intact, but source peer IDs and private source mappings are still absent.
+- Next required owner-side verification remains a valid MTProto session status and an authorized admin scan of the already-joined source channel. The scan must report saved mappings before a selected legacy episode is linked; then verify real playback, R2 cache fill, GET/HEAD/Range and seeking.
+- Keep all focused PRs Draft/unmerged. Do not modify the Telegram session, run a bulk mapping/import, alter Episode Analytics, change R2 lifecycle, or deploy to Production without the required explicit approval.
+
+
+## Section 33 — December 20 continuation: legacy link regression gate
+
+### Web PR #24 — corrected test and verified preview
+- Latest head: `4bfa8b92ffda1e9b04925fcf65552232988880a7`.
+- Quality Check run `50580175932`: **PASS**. This run completed dependency audits, lint, production build, all 194 unit tests, Pages route smoke checks, frontend secret-identifier checks, Auth/settings/security sanity, and final source checks.
+- The prior head's only failing test was a test-harness assertion: its regular expression over-escaped the dot in `query.select('id')`, and its source-range delimiter searched for a literal backslash-n rather than a newline. Both test assertions were corrected; application code was not weakened to satisfy the test.
+- Cloudflare Pages Preview for the latest head completed successfully: `https://6d861900.hj-groups-web.pages.dev`.
+- PR #24 remains Draft/open and mergeable. No production deployment, merge, database write, or live Telegram scan was performed.
+
+### Focused PR verification refresh
+- Web PR #25 UI refresh: Quality Check `50522594100` PASS; Playwright `50522594166` PASS (12 passed, 3 skipped, 0 failed).
+- Web PR #26 featured-story/player fixes: Quality Check `50520370729` PASS.
+- Web PR #27 Admin XLSX schema query correction: Quality Check `50520273060` PASS; authenticated XLSX download remains NOT VERIFIED.
+- Worker PR #19 preview CORS: verification runs `50516970795`, `50516970831`, and `50516970820` PASS.
+- Worker PR #20 private invite membership resolution: verification runs `50518012966` and `50518012849` PASS.
+- These PRs remain Draft/open and unmerged. Worker PR #19/#20 are not deployed to the live Worker.
+
+### Older Worker PR disposition
+- Worker PR #11 (Phase 1 feasibility docs): 3 commits ahead / 3 behind current Worker main; GitHub reports diverged and not mergeable.
+- Worker PR #12 (Phase 2 proof): 24 commits ahead / 3 behind current Worker main; GitHub reports diverged and not mergeable.
+- Worker PR #13 (Phase 3 Admin Scan + Add): 104 commits ahead / 3 behind current Worker main; its base is the old PR #12 branch rather than current main. Do not merge these historical branches as-is; current live Worker main already contains the scan-to-private-mapping implementation, while the current focused deltas are PR #19 and #20.
+- No stale PR was merged, force-pushed, or closed.
+
+### Release boundary unchanged
+- Production remains **NO-GO** for source-pinned streaming cutover. The 951 legacy episode rows remain unpinned; source mapping tables remain empty.
+- MTProto authorization, already-joined channel scan, selected episode link, real GET/HEAD/Range/seeking playback, R2 media cache fill/hit, and authenticated XLSX download remain NOT VERIFIED.
+- No production deploy, schema/data write, bulk mapping, Telegram session change, original media deletion, R2 lifecycle change, or Episode Analytics change was performed.
+
+
+## Section 34 — December 20 continuation: Worker cache regression and Files boundary
+
+### Streaming Worker source/test audit — current main, read-only
+- Current Worker main commit remains `1c534088e501a3e5540a7a3de5d2041957fd66f3`; no Worker source changes were made in this continuation.
+- `cloudflare-worker/src/pure.js` defines the active media cache namespace as `streaming-cache/`, and the production R2 lifecycle for that prefix remains 172800 seconds (48 hours).
+- Current Worker `streaming.test.js` contains 40 named test cases. Coverage includes:
+  - R2 MISS → Telegram fetch → atomic R2 write → HIT;
+  - Range/seek, HEAD and unsatisfiable 416 behavior;
+  - chunk boundary and final-chunk ranges;
+  - source-pinned MTProto R2 fill, validated cache hits, and HEAD without an MTProto session;
+  - stale Telegram document identity, size and media-type validation;
+  - cache-fill failure cleanup and concurrent miss coalescing;
+  - entitlement enforcement and protected ticket binding to the original source peer.
+- These are mocked/unit integration tests. They do not establish that the production MTProto session is authorized, that a real channel scan has run, or that a real Telegram file has been cached and played. Live R2 media objects and source mappings remain absent as recorded above.
+
+### HJ-GROUPS-OF-FILES maintenance boundary — read-only
+- Main workflow `.github/workflows/telegram-maintenance.yml` is manual `workflow_dispatch` only; there is no cron schedule. Its legacy compression queue input defaults to `0`.
+- The workflow checks required secrets before checkout or media-tool installation; if configuration is absent it exits as intentionally idle. No workflow was dispatched during this continuation.
+- Files PR #9 remains Draft/open and diverged from current main (1 commit ahead, 4 behind); it contains only a status-document change. No rebase, merge, force-push, or workflow dispatch was performed.
+- HJ-GROUPS-OF-FILES remains independent maintenance tooling and is not a website/Worker runtime dependency. No Telegram media, session, Supabase data, or R2 objects were changed.
+
+### Current release boundary
+- Automated Worker tests validate the intended cache and range behavior at code level, but production playback is still NOT VERIFIED.
+- Keep all implementation PRs Draft/unmerged. The only remaining path to live streaming proof is the owner-authorized MTProto session/channel scan and one explicitly selected episode link, followed by actual playback/cache verification. No bulk operation is permitted.
+
+
+## Section 35 — December 20 continuation: focused PR release-readiness checkpoint
+
+### Current focused PR heads and CI
+- Web PR #24 legacy Telegram linking: head `4bfa8b92ffda1e9b04925fcf65552232988880a7`; Quality Check `50580175932` PASS; mergeable against current `main`; Draft/open.
+- Web PR #25 website/Admin UI refresh: head `ae6c25ddce9dae68e8efbce86fcf14630f17a795`; Quality Check `50522594100` PASS; Playwright `50522594166` PASS (12 passed, 3 skipped, 0 failed); mergeable; Draft/open.
+- Web PR #26 featured story/player minimize: head `20b7b83b9a9bde0c356c69db9229a26072b86642`; Quality Check `50520370729` PASS; mergeable; Draft/open.
+- Web PR #27 Admin XLSX video-episode schema correction: head `191a6b069627df4d2403a40c77d85bf82349e4e4`; Quality Check `50520273060` PASS; mergeable; Draft/open. Authenticated production XLSX download is still NOT VERIFIED.
+- Web PR #29 migration/status documentation: head `d285374a1edd58827531d83b4b93356888497a9d`; Quality Check `50583379698` PASS; mergeable; Draft/open.
+- Worker PR #19 preview CORS: head `8b86f233bb461bd1bd6c082f990f68595adb1258`; Worker verification, streaming verification and Teleproto bundle proof all PASS; mergeable; Draft/open; deploy job skipped.
+- Worker PR #20 already-joined private invite resolution: head `ad398172735651f5d1c1d13e9d2d505a5391861b`; Worker verification and Teleproto bundle proof PASS; mergeable; Draft/open.
+
+### Release-readiness decision
+- The seven focused PRs above have no currently reported failing required checks and GitHub reports each mergeable against its base. This is code/CI readiness only, not production acceptance.
+- Keep the PRs Draft and unmerged until the owner reviews and explicitly approves the release sequence. Do not deploy Worker PR #19/#20 or any website changes to production before approval.
+- PR #27's authenticated XLSX download remains a post-approval production verification item. PR #24's live Telegram scan, selected legacy link and playback remain gated by authorized MTProto session and channel membership.
+- Production main and live Worker remain unchanged by this checkpoint. No database writes, bulk mapping, Telegram session change, media deletion, R2 lifecycle change, or Episode Analytics change was performed.
