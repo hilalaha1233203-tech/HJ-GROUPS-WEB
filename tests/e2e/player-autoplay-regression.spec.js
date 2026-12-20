@@ -121,7 +121,7 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
       diagnostics: diagnostics.slice(-12),
       blockedActivityWrites,
       cause: error.message,
-    }))
+    }), { cause: error })
   } finally {
     await audio.evaluate((element) => element.pause()).catch(() => {})
     await autoplayPolicy.detach()
