@@ -4357,7 +4357,7 @@ export function App() {
       if (!anonymousListenerIdRef.current) {
         anonymousListenerIdRef.current = typeof crypto !== 'undefined' && crypto.randomUUID
           ? crypto.randomUUID()
-          : 'anon-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
+          : 'anon-' + window.location.origin + '-' + window.navigator.userAgent
       }
       return anonymousListenerIdRef.current
     }
