@@ -29,12 +29,14 @@ function sanitizeDiagnostic(value) {
   if (!value || typeof value !== 'object') return null
   const textFields = [
     'event', 'at', 'storyId', 'storyTitle', 'episodeId', 'episodeNumber',
-    'episodeTitle', 'telegramMessageId', 'sourcePeerId', 'mediaType',
-    'accessType', 'mediaPath', 'mediaErrorMessage', 'errorName', 'errorMessage',
-    'requestId', 'visibility',
+    'episodeTitle', 'telegramMessageId', 'sourcePeerId', 'sourceDocumentId',
+    'sourceMimeType', 'sourceFileName', 'sourceFileUniqueId', 'sourceMappingStatus',
+    'sourceMappingUpdatedAt', 'sourceMappingError', 'mediaType', 'accessType',
+    'mediaPath', 'mediaErrorMessage', 'errorName', 'errorMessage', 'requestId',
+    'visibility',
   ]
   const numberFields = [
-    'mediaErrorCode', 'networkState', 'readyState', 'currentTime', 'duration',
+    'mediaErrorCode', 'sourceFileSize', 'networkState', 'readyState', 'currentTime', 'duration',
   ]
   const result = {}
   for (const key of textFields) {
@@ -45,7 +47,7 @@ function sanitizeDiagnostic(value) {
   for (const key of numberFields) {
     if (value[key] !== null && value[key] !== undefined && value[key] !== '' && Number.isFinite(Number(value[key]))) result[key] = Number(value[key])
   }
-  for (const key of ['paused', 'ended', 'online']) {
+  for (const key of ['paused', 'ended', 'online', 'sourceAccessHashPresent']) {
     if (typeof value[key] === 'boolean') result[key] = value[key]
   }
   if (Array.isArray(value.buffered)) {
@@ -140,6 +142,13 @@ export default function SupportReportOverlay() {
       'Episode title: ' + safeText(current.episodeTitle || 'Not captured', 180),
       'Telegram message ID: ' + safeText(current.telegramMessageId || 'Not captured', 60),
       'Telegram source peer ID: ' + safeText(current.sourcePeerId || 'Not captured', 60),
+      'Telegram document ID: ' + safeText(current.sourceDocumentId || 'Not captured', 100),
+      'Source file size: ' + safeText(current.sourceFileSize ?? 'Not captured', 40),
+      'Source MIME / file name: ' + safeText(current.sourceMimeType || 'Not captured', 60) + ' / ' + safeText(current.sourceFileName || 'Not captured', 120),
+      'Source file unique ID: ' + safeText(current.sourceFileUniqueId || 'Not captured', 100),
+      'Source mapping status / updated: ' + safeText(current.sourceMappingStatus || 'Not captured', 80) + ' / ' + safeText(current.sourceMappingUpdatedAt || 'Not captured', 80),
+      'Source mapping error: ' + safeText(current.sourceMappingError || 'None captured', 160),
+      'Access hash present (value withheld): ' + (current.sourceAccessHashPresent === true ? 'yes' : current.sourceAccessHashPresent === false ? 'no' : 'not captured'),
       'Media type / access: ' + safeText(current.mediaType || 'unknown', 30) + ' / ' + safeText(current.accessType || 'unknown', 50),
       'Media route: ' + safeText(current.mediaPath || 'Not captured', 180),
       'Worker request ID: ' + safeText(current.requestId || 'Not captured', 100),
