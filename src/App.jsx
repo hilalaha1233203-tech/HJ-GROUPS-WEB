@@ -8486,6 +8486,7 @@ export function App() {
             onEmptied={handleMediaDiagnostic}
             onSeeking={handleMediaDiagnostic}
             onSeeked={handleMediaDiagnostic}
+            onPlay={handleMediaPlay}
             onPause={handleMediaPause}
             onTimeUpdate={
               handleTimeUpdate
