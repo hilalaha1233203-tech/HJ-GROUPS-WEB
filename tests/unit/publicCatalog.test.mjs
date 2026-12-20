@@ -217,3 +217,35 @@ test('public catalog projects immutable Telegram source peer IDs for audio and v
     else globalThis.caches = originalCaches
   }
 })
+
+test('fresh public-catalog refresh bypasses and replaces the canonical edge cache', async () => {
+  const originalFetch = globalThis.fetch
+  const originalCaches = globalThis.caches
+  const cache = makeCache()
+  const oldCatalog = { ...emptyCatalog, stories: [{ id: 1, title: 'stale' }] }
+  await cache.put(new Request('https://catalog-fresh.test/api/public-catalog'), new Response(JSON.stringify(oldCatalog)))
+  let fetchCalls = 0
+  globalThis.caches = { default: cache }
+  globalThis.fetch = async () => {
+    fetchCalls += 1
+    return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }
+  try {
+    const ctx = context('catalog-fresh.test', {
+      VITE_SUPABASE_URL: 'https://supabase.test',
+      VITE_HJ_CLIENT_KEY: 'sb_publishable_test',
+    })
+    ctx.request = new Request('https://catalog-fresh.test/api/public-catalog?refresh=after-admin-write')
+    const response = await onRequestGet(ctx)
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('X-HJ-Public-Catalog-Cache'), 'MISS')
+    assert.equal(fetchCalls, 5)
+    const canonical = await cache.match(new Request('https://catalog-fresh.test/api/public-catalog'))
+    assert.ok(canonical)
+    assert.deepEqual(await canonical.json(), emptyCatalog)
+  } finally {
+    globalThis.fetch = originalFetch
+    if (originalCaches === undefined) delete globalThis.caches
+    else globalThis.caches = originalCaches
+  }
+})
