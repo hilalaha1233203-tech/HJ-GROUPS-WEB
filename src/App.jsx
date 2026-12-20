@@ -2732,7 +2732,16 @@ export function App() {
         available: episode.available !== false,
       }
 
-      if (episode.telegram_source_channel || episode.telegram_source_peer_id || episode.telegram_source_access_hash) {
+      // The Telegram scan Worker has already persisted the complete private mapping.
+      // Avoid a second incomplete browser upsert unless the full metadata tuple is present.
+      const hasCompleteTelegramSourceMetadata = Boolean(
+        episode.telegram_source_access_hash &&
+        episode.telegram_source_document_id &&
+        episode.telegram_source_file_size &&
+        episode.telegram_source_mime_type &&
+        episode.telegram_source_file_name
+      )
+      if (hasCompleteTelegramSourceMetadata) {
         await upsertTelegramSourceMapping({ mediaKind: 'video', sourcePeerId: episode.telegram_source_peer_id, messageId, accessHash: episode.telegram_source_access_hash, documentId: episode.telegram_source_document_id, fileSize: episode.telegram_source_file_size, mimeType: episode.telegram_source_mime_type, fileName: episode.telegram_source_file_name })
       }
 
