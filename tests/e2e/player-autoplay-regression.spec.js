@@ -102,6 +102,23 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
       })),
     }))
     expect(state.paused, JSON.stringify(state)).toBe(false)
+
+    const workerRequestId = mediaResponse.headers()['x-hj-request-id']
+    await expect.poll(
+      async () => page.evaluate((requestId) => (
+        (window.__hjPlaybackDiagnostics || []).some((item) => item?.requestId === requestId)
+      ), workerRequestId),
+      { timeout: 5_000 },
+      'the support diagnostics should correlate playback with the Worker request ID',
+    ).toBe(true)
+    const correlatedDiagnostic = await page.evaluate((requestId) => (
+      (window.__hjPlaybackDiagnostics || []).find((item) => item?.requestId === requestId) || null
+    ), workerRequestId)
+    expect(Number(correlatedDiagnostic?.storyId)).toBe(Number(episode.story_id))
+    expect(Number(correlatedDiagnostic?.episodeId)).toBe(Number(episode.id))
+    expect(Number(correlatedDiagnostic?.episodeNumber)).toBe(episodeNumber)
+    expect(Number(correlatedDiagnostic?.telegramMessageId)).toBe(25)
+    expect(String(correlatedDiagnostic?.sourcePeerId)).toBe('-1004407564857')
   } catch (error) {
     const state = await audio.evaluate((element) => ({
       paused: element.paused,
