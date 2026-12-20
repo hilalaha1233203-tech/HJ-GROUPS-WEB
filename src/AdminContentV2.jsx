@@ -58,7 +58,8 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
   const [parentId, setParentId] = useState('')
   const [messages, setMessages] = useState([])
   const [selected, setSelected] = useState([])
-  const [linkLegacyMatches, setLinkLegacyMatches] = useState(false)
+  const [linkLegacyMatches, setLinkLegacyMatches] = useState(true)
+  const [importAccessType, setImportAccessType] = useState(['free'])
   const [loading, setLoading] = useState(false)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [importing, setImporting] = useState(false)
@@ -73,7 +74,6 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
     append ? setLoadingOlder(true) : setLoading(true)
     if (!append) {
       setProgress(null)
-      setLinkLegacyMatches(false)
     }
     try {
       const { data: { session } = {} } = await supabase.auth.getSession()
@@ -334,7 +334,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                   telegram_source_channel: source,
                   telegram_source_peer_id: sourcePeerId,
                   available: true,
-                  accessType: ['free'],
+                  accessType: importAccessType,
                 })
               : await onAddVideoEpisode(parent.id, {
                   number: finalNumber,
@@ -345,7 +345,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                   telegram_source_channel: source,
                   telegram_source_peer_id: sourcePeerId,
                   available: true,
-                  accessType: ['free'],
+                  accessType: importAccessType,
                 })
 
             if (result?.status === 'duplicate') {
@@ -397,6 +397,19 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
 
     {messages.length > 0 && <><div className="admin-v2-import-head"><strong>{selected.length} selected / {messages.length}</strong><button type="button" onClick={() => setSelected(selected.length === messages.length ? [] : messages.map(m => m.messageId))}>{selected.length === messages.length ? 'Clear All' : 'Select All'}</button></div>
       <div className="admin-v2-import-list">{messages.map(m => <label key={m.messageId} className="admin-v2-import-row"><input type="checkbox" checked={selected.includes(m.messageId)} onChange={() => setSelected(s => s.includes(m.messageId) ? s.filter(x => String(x) !== String(m.messageId)) : [...s, m.messageId])}/><span>{buildTelegramMediaTitle(m, '', category === 'books' ? 'Book' : 'Episode')}<small>ID {m.messageId}</small></span></label>)}</div>
+      {category !== 'books' && <div className="admin-v2-hint" style={{marginTop:12}}>
+        <strong>Episode access</strong>
+        <div style={{display:'flex',gap:14,flexWrap:'wrap',marginTop:8}}>
+          {['free','premium','vip','ads'].map(value => <label key={value} style={{display:'inline-flex',gap:6,alignItems:'center',textTransform:'capitalize'}}>
+            <input type="checkbox" checked={importAccessType.includes(value)} onChange={e=>setImportAccessType(current => {
+              const next = e.target.checked ? [...current, value] : current.filter(item => item !== value)
+              return next.length ? next : ['free']
+            })}/>
+            {value === 'vip' ? 'VIP' : value === 'ads' ? 'Ads' : value === 'premium' ? 'Premium' : 'Free'}
+          </label>)}
+        </div>
+        <small style={{display:'block',marginTop:6}}>Applies to newly imported episodes. Existing episodes linked from the original channel keep their current access settings.</small>
+      </div>}
       {category === 'audio' && <label className="admin-v2-hint" style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:12}}><input type="checkbox" checked={linkLegacyMatches} onChange={e=>setLinkLegacyMatches(e.target.checked)} style={{marginTop:3}}/><span>I confirm this is the original Telegram channel for any matching old episodes. Link those existing records instead of creating duplicates.</span></label>}
       <button type="button" className="admin-submit" onClick={doImport} disabled={importing}>{importing ? '⬆️ Importing…' : '⬆️ Import Selected'}</button>
     </>}
