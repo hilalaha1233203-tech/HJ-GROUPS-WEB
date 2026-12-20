@@ -2026,3 +2026,69 @@ Read-only Cloudflare Worker secret inventory confirms these secret names exist: 
 - Keep the PRs Draft and unmerged until the owner reviews and explicitly approves the release sequence. Do not deploy Worker PR #19/#20 or any website changes to production before approval.
 - PR #27's authenticated XLSX download remains a post-approval production verification item. PR #24's live Telegram scan, selected legacy link and playback remain gated by authorized MTProto session and channel membership.
 - Production main and live Worker remain unchanged by this checkpoint. No database writes, bulk mapping, Telegram session change, media deletion, R2 lifecycle change, or Episode Analytics change was performed.
+
+
+## 2026-12-20 playback protection and regression audit addendum
+
+### Owner-requested playback protection — implemented in Draft PRs, NOT deployed
+
+The earlier architecture note in Section 4 that excluded listener/heartbeat Durable Objects is superseded only for the new owner-requested abuse/session guard. The media delivery architecture remains Cloudflare Worker + Telegram source + private R2 hot cache; Durable Objects are used only for coordination and short-lived abuse/session state.
+
+- Streaming Worker PR #21: https://github.com/hilalaha1233203-tech/HJ-Telegram-Streaming/pull/21
+- HJ Web PR #32: https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/pull/32
+- Maximum five active playback sessions per Cloudflare-observed public IP.
+- One active slot per browser/device identity; expired leases are cleaned first. If a session has had no heartbeat for at least 100 seconds, the oldest such idle lease is evicted for a sixth session; if all five are live, the sixth receives HTTP 429 with a retry window up to 120 seconds.
+- 45-second client heartbeat; 120-second session lease for mobile background-timer tolerance; session end releases immediately.
+- Device-only 60-second cooldown for five invalid ticket/session attempts per minute, 15 playback starts per minute, or media request bursts.
+- Actual media GET/HEAD/Range request guard uses the client device identity query parameter. Thresholds: 180 audio/video requests or 360 document requests per 60 seconds; the offending device alone is cooled down.
+- SQLite-backed Durable Object coordinates cross-isolate R2 cache fills. Lock leases renew every 120 seconds while a fill is active; waiters use exponential-backoff R2 HEAD polling rather than rapid 250ms polling.
+- Cache/origin log events include lock wait/acquire/renew/release and Telegram origin fetch start/completion.
+- Private media response policy remains `private, no-store`; no public CDN caching of premium/VIP media.
+
+### Verification state
+
+- Streaming Worker latest head `ce812521cbe1fdfa253d855f0f5ab7222f6c6e3b`: Verify and Deploy workflow #67 completed SUCCESS; Verify streaming server #439 completed SUCCESS; MTProto Worker proof #50 completed SUCCESS. Worker integration suite: 69 passed, 0 failed, including actual media-route cooldown, idle-session eviction, five-session cap, cache-lock renewal, PDF/EPUB MIME and real EPUB streaming. Dependency audit, containerless source guard and Wrangler dry-run all passed. Production deploy job was SKIPPED because this is a Draft PR.
+- HJ Web latest head `08daf1512033360c9da29607995fe6faf32481e3`: Quality Check #1648 completed SUCCESS; lint, production build, dependency audits, Pages route smoke tests and all 212 unit tests passed (212 passed, 0 failed).
+- Playwright Website Health #1205 completed SUCCESS on the PR #32 Cloudflare Preview: 13 passed, 2 skipped, 0 failed. Browser diagnostics: 0 console errors, 0 page errors, 0 failed requests and 0 bad responses. The two intentional skips are TTS (disabled/unconfigured) and preview-to-Worker CORS preflight (separate Worker deployment dependency). Episode 951 playback and latest-episode ordering checks now pass.
+- GitHub inline review threads/review submissions on PR #21 and PR #32: none observed at this checkpoint.
+- Both PRs remain Draft and unmerged. No production deployment was performed.
+
+### Document preview limitation
+
+- Worker MIME inference and private mapping support include PDF (`application/pdf`) and EPUB (`application/epub+zip`).
+- The current database audit found zero book records and zero document source mappings; therefore real Telegram PDF/EPUB scan/import/playback remains NOT VERIFIED.
+- Protected PDF/EPUB preview derivatives are not configured. The client now fails clearly rather than requesting an unsupported preview route; the Worker returns `DOCUMENT_PREVIEW_NOT_CONFIGURED` (501) rather than exposing the complete protected source document. Full protected books still require the secure media-ticket path.
+- Do not mark protected book free-preview functionality complete until a sanitized preview derivative and its authorization path are implemented and tested.
+
+### Remaining owner-side storage cleanup
+
+Two unreferenced Supabase Storage test objects remain in bucket `audio` (metadata query reconfirmed 2026-12-20):
+- `1/episode-1-1787929478633.m4a` — 23,161,001 bytes
+- `story-unassigned/1788253058402-Ep-605----.m4a` — 23,161,001 bytes
+
+The current Supabase connector exposes SQL/database actions but no Storage object-delete operation. Do not delete rows directly from `storage.objects`; that is not a safe substitute for the Storage API. Owner must delete exactly these two objects through Supabase Dashboard → Storage → audio. Telegram originals remain untouched.
+
+### Free-plan budget
+
+Cloudflare's current official Durable Objects Free allocation is 100,000 DO requests/day, 100,000 SQL rows written/day, 5 million rows read/day and 5 GB total SQLite storage. Media-request rate tracking writes one DO row per identified media request, in addition to listener heartbeats and cache coordination; monitor usage after rollout:
+- https://developers.cloudflare.com/durable-objects/platform/pricing/
+- https://developers.cloudflare.com/durable-objects/platform/limits/
+
+Strict five-per-public-IP enforcement can affect unrelated subscribers behind carrier-grade NAT/shared Wi-Fi. This is an explicit trade-off in the requested IP-wide cap; device cooldown remains isolated.
+
+### Preservation
+
+- Production merge/deploy: NO.
+- Episode Analytics: untouched.
+- 952 episodes and existing Telegram mappings: untouched.
+- Telegram originals, Supabase records and R2 lifecycle rules: untouched.
+- MTProto session: untouched.
+
+
+### Production deployment cross-check — 2026-12-20
+
+Cloudflare API read-only deployment inventory confirms the Draft PR branches have not changed Production:
+- Pages Production latest: deployment `c389a308-3244-40ea-963e-3981b693d494`, created `2026-12-20T07:34:19Z`, commit `ed110f7edb5c882c28d17c124a8db98ad040578b`, status success.
+- Streaming Worker latest deployment before this audit: deployment `0c2962c4-cf9f-49d5-a035-ff8eed663d7d`, created `2026-12-20T05:56:12Z`, version `f668e9e8-96e6-4ae9-88ad-b6115cc426fd`.
+- Both PR heads were updated after those production deployments. The Worker PR deploy job remained skipped; the Web PR has no production deploy step.
+- Production aliases remain unchanged. No production rollout was initiated by this audit.
