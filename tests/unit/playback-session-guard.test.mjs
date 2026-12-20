@@ -13,6 +13,12 @@ test('playback listener start requests are invalidated by pause or a newer start
   assert.match(app, /return false/)
 })
 
+
+test('stale pause events do not release the newly playing episode listener session', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  assert.match(app, /const handleMediaPause = \(\) => \{[\s\S]*?const media = getMediaElement\(\)[\s\S]*?if \(!media \|\| !media\.paused\) return[\s\S]*?void stopMediaListener\(\)/)
+})
+
 test('45-second playback heartbeat fits within the 120-second Worker lease', () => {
   const app = fs.readFileSync('src/App.jsx', 'utf8')
   assert.match(app, /\}, 45_000\)/)
