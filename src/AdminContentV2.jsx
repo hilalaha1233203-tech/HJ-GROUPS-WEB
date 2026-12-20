@@ -53,7 +53,7 @@ function ActionCards({ items, value, onChange, className = '' }) {
   )}</div>
 }
 
-function TelegramImport({ category, stories, books, videoStories, onAddEpisode, onUpdateEpisode, onUpdateBook, onAddVideoEpisode, toast }) {
+function TelegramImport({ category, stories, books, videoStories, onAddEpisode, onUpdateEpisode, onUpdateBook, onAddVideoEpisode, onRefreshContent, toast }) {
   const [source, setSource] = useState('')
   const [parentId, setParentId] = useState('')
   const [messages, setMessages] = useState([])
@@ -310,7 +310,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
                 telegram_message_id: messageId,
                 telegram_source_channel: source,
                 telegram_source_peer_id: sourcePeerId,
-              }, legacy.id)
+              }, legacy.id, { deferRefresh: true })
               linked++
               existingMessageIds.add(messageId)
             } catch (e) {
@@ -361,6 +361,14 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
           }
 
           setProgress({ processed: index + 1, total: ordered.length, imported, failed, duplicates })
+        }
+      }
+
+      if (linked > 0 && typeof onRefreshContent === 'function') {
+        try {
+          await onRefreshContent({ fresh: true })
+        } catch (refreshError) {
+          console.warn('Legacy episodes linked; fresh catalog refresh deferred:', refreshError)
         }
       }
 
@@ -418,7 +426,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
     {progress && <div className="admin-v2-progress">Processed {progress.processed}/{progress.total} · Imported {progress.imported} · Linked {progress.linked || 0} · Duplicates {progress.duplicates} · Failed {progress.failed}</div>}
   </section>
 }
-export default function AdminContentV2({mode, stories, books, videoStories, adminStoryIds, adminBookIds, adminVideoIds, onAddStory, onUpdateStory, onAddEpisode, onUpdateEpisode, onDeleteStory, onDeleteEpisode, onAddBook, onUpdateBook, onDeleteBook, onAddVideo, onUpdateVideo, onAddVideoEpisode, onUpdateVideoEpisode, onDeleteVideo, onDeleteVideoEpisode, toast}) {
+export default function AdminContentV2({mode, stories, books, videoStories, adminStoryIds, adminBookIds, adminVideoIds, onAddStory, onUpdateStory, onAddEpisode, onUpdateEpisode, onDeleteStory, onDeleteEpisode, onRefreshContent, onAddBook, onUpdateBook, onDeleteBook, onAddVideo, onUpdateVideo, onAddVideoEpisode, onUpdateVideoEpisode, onDeleteVideo, onDeleteVideoEpisode, toast}) {
   const [category,setCategory]=useState('audio')
   const [createAction,setCreateAction]=useState('new-story')
   const [manageAction,setManageAction]=useState('edit')
@@ -893,7 +901,7 @@ export default function AdminContentV2({mode, stories, books, videoStories, admi
   return <div className="admin-v2">
     <section className="admin-section"><h2>{mode==='create'?'➕ Create Content':'🛠️ Manage Content'}</h2><p className="admin-v2-hint">{mode==='create'?'Create / add / import only. Editing stays in Manage.':'Edit existing content only; lists are paginated and details are opened one item at a time.'}</p><CategoryCards value={category} onChange={onCat}/></section>
     {mode==='create' ? <section className="admin-section"><ActionCards items={actionItems} value={createAction} onChange={x=>{setCreateAction(x);clearForm()}}/>
-      {createAction==='telegram'?<TelegramImport category={category} stories={stories} books={books} videoStories={videoStories} onAddEpisode={onAddEpisode} onUpdateEpisode={onUpdateEpisode} onUpdateBook={onUpdateBook} onAddVideoEpisode={onAddVideoEpisode} toast={notify}/>:createAction==='other'?<div className="admin-v2-empty">Other existing creation options remain available through the existing workflows; no existing backend was replaced.</div>:renderForm(false,category)}</section>
+      {createAction==='telegram'?<TelegramImport category={category} stories={stories} books={books} videoStories={videoStories} onAddEpisode={onAddEpisode} onUpdateEpisode={onUpdateEpisode} onUpdateBook={onUpdateBook} onAddVideoEpisode={onAddVideoEpisode} onRefreshContent={onRefreshContent} toast={notify}/>:createAction==='other'?<div className="admin-v2-empty">Other existing creation options remain available through the existing workflows; no existing backend was replaced.</div>:renderForm(false,category)}</section>
     : <section className="admin-section">
       <ActionCards items={manageItems} value={manageAction} onChange={setManageActionAndReset} className="admin-v2-manage-actions"/>
       <div className="admin-v2-manage-subhead">
