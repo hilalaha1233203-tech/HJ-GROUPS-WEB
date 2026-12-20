@@ -92,7 +92,7 @@ The following account-level configuration was read back from Cloudflare after ap
 - Cloudflare issue summaries returned zero active issues and zero active occurrences for both Workers at the time of the check. This is a point-in-time result, not a guarantee that the services have no application bugs.
 - Query-string redaction is enabled to avoid exposing media tickets or other sensitive query values in request URLs. Application logs must still avoid logging secrets explicitly.
 
-These settings do not deploy application code or change production routing. The Worker trace-correlation code remains in a reviewable PR and must pass checks before any production deployment.
+These settings do not deploy application code or change production routing. The Worker trace-correlation change was subsequently merged to the Worker repository main branch and deployed to 100% of the production Worker version on 2026-12-20; the website-side support-report correlation change was subsequently merged to HJ-GROUPS-WEB main and its Pages production deployment completed successfully.
 
 ## Existing security monitoring reuse
 
