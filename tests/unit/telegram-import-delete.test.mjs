@@ -126,7 +126,7 @@ test('Story deletion refreshes Manage data after a successful database delete', 
   const end = app.indexOf('\n  const persistBooks', start)
   const block = app.slice(start, end)
   assert.match(block, /from\('stories'\)\.delete\(\)\.eq\('id', supabaseId\)/)
-  assert.match(block, /await refreshTelegramContent\(\)/)
+  assert.match(block, /await refreshTelegramContent\(\{ fresh: true \}\)/)
 })
 
 test('Video episode App CRUD uses verifiable primary-key mutations', () => {
