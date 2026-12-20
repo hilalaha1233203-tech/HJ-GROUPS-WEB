@@ -900,6 +900,7 @@ export function App() {
   const readerContainerRef = useRef(null)
   const readerBodyRef = useRef(null)
   const readerPositionRestoredRef = useRef(false)
+  const readerMediaSessionRunRef = useRef(0)
 
   const epubContainerRef = useRef(null)
   const epubBookRef = useRef(null)
@@ -4387,12 +4388,13 @@ export function App() {
     }
   }
 
-  const startMediaListener = async (durationSeconds = 0) => {
-    const episode = currentEpisode
-    if (!episode?.telegram_message_id || !STREAMING_SERVER_URL) return
+  const startMediaListener = async (durationSeconds = 0, options = {}) => {
+    const episode = options.item || currentEpisode
+    const sourceUrl = options.sourceUrl || currentMediaSrc
+    if (!(episode?.telegram_message_id || episode?.telegramMessageId) || !STREAMING_SERVER_URL) return
 
-    const kind = episode.type === 'video' ? 'video' : 'audio'
-    const messageId = Number(episode.telegram_message_id)
+    const kind = options.kind || (episode.type === 'video' ? 'video' : ['pdf', 'epub'].includes(String(episode.type || '').toLowerCase()) ? 'document' : 'audio')
+    const messageId = Number(episode.telegram_message_id ?? episode.telegramMessageId)
     if (!Number.isSafeInteger(messageId) || messageId <= 0) return
 
     await stopMediaListener()
@@ -4410,7 +4412,7 @@ export function App() {
       let ticket = ''
       let sourcePeerId = ''
       try {
-        const mediaUrl = new URL(String(currentMediaSrc || ''))
+        const mediaUrl = new URL(String(sourceUrl || ''))
         ticket = String(mediaUrl.searchParams.get('ticket') || '')
         sourcePeerId = String(mediaUrl.searchParams.get('source_peer_id') || '')
       } catch {}
@@ -4429,8 +4431,11 @@ export function App() {
         console.warn('Media listener start failed:', payload?.error || response.status)
         if (response.status === 429) {
           const retryAfter = Math.max(1, Number(payload?.retryAfter) || 60)
-          const media = getMediaElement()
-          if (media && !media.paused) media.pause()
+          if (kind === 'document') teardownReader()
+          else {
+            const media = getMediaElement()
+            if (media && !media.paused) media.pause()
+          }
           alert('Playback limit reached for this network/device. Please wait ' + retryAfter + ' seconds and try again.')
         }
         return false
@@ -4464,8 +4469,11 @@ export function App() {
             const heartbeatPayload = await heartbeatResponse.json().catch(() => null)
             const retryAfter = Math.max(1, Number(heartbeatPayload?.retryAfter) || 60)
             await stopMediaListener()
-            const media = getMediaElement()
-            if (media && !media.paused) media.pause()
+            if (session.kind === 'document') teardownReader()
+            else {
+              const media = getMediaElement()
+              if (media && !media.paused) media.pause()
+            }
             alert('Playback session expired or was temporarily paused. Please retry in ' + retryAfter + ' seconds.')
           }
         }).catch((error) => {
@@ -6064,6 +6072,8 @@ export function App() {
 
   const teardownReader =
     () => {
+      readerMediaSessionRunRef.current += 1
+      void stopMediaListener()
       stopReadAloud()
 
       const epubRendition = epubRenditionRef.current
@@ -6336,8 +6346,13 @@ export function App() {
       )
 
       setReaderFile('')
+      const readerSessionRunId = ++readerMediaSessionRunRef.current
       void resolveBookSource(book, { previewOnly }).then((source) => {
-        if (source) setReaderFile(source)
+        if (readerSessionRunId !== readerMediaSessionRunRef.current) return
+        if (source) {
+          setReaderFile(source)
+          void startMediaListener(0, { item: book, sourceUrl: source, kind: 'document' })
+        }
       }).catch((error) => {
         console.error('Book media access failed:', error)
         clearMediaLoadingNotice()
