@@ -1325,7 +1325,9 @@ export function App() {
           cache: 'no-store',
         })
 
-        if (!response.ok) return
+        // A normal sign-in has no returned ad-unlock cookie. The endpoint
+        // answers 204 for that expected no-op; only parse a real completion payload.
+        if (response.status === 204 || !response.ok) return
         const payload = await response.json()
         if (!payload?.ok || !payload.expiresAt) return
 
