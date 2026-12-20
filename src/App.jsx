@@ -4391,6 +4391,18 @@ export function App() {
     }
   }
 
+  const withMediaListenerIdentity = (source) => {
+    const listenerId = getMediaListenerIdentity()
+    if (!listenerId || !source) return source
+    try {
+      const url = new URL(String(source))
+      url.searchParams.set('listener_id', listenerId)
+      return url.toString()
+    } catch {
+      return source
+    }
+  }
+
   const startMediaListener = async (durationSeconds = 0, options = {}) => {
     const startRunId = ++mediaListenerStartRunRef.current
     const episode = options.item || currentEpisode
@@ -4662,8 +4674,9 @@ export function App() {
       const mediaSrc = await resolveMediaSource(episode)
       if (runId !== mediaResolveRunRef.current) return
       if (!mediaSrc) throw new Error('No playable media source was returned.')
-      setCurrentMediaSrc(mediaSrc)
-      loadAndPlay(episode, story, mediaSrc)
+      const guardedMediaSrc = withMediaListenerIdentity(mediaSrc)
+      setCurrentMediaSrc(guardedMediaSrc)
+      loadAndPlay(episode, story, guardedMediaSrc)
     } catch (error) {
       if (runId !== mediaResolveRunRef.current) return
       console.error('Media access failed:', error)
@@ -5445,10 +5458,12 @@ export function App() {
 
       void resolveBookSource(readerBook, { previewOnly: false })
         .then((source) => {
+          const guardedSource = withMediaListenerIdentity(source)
           setReaderPreviewOnly(false)
           setReaderLoading(true)
           setReaderResolvedFile(null)
-          setReaderFile(source)
+          setReaderFile(guardedSource)
+          void startMediaListener(0, { item: readerBook, sourceUrl: guardedSource, kind: 'document' })
         })
         .catch((error) => {
           pendingFullBookTargetRef.current = null
@@ -6375,8 +6390,9 @@ export function App() {
       void resolveBookSource(book, { previewOnly }).then((source) => {
         if (readerSessionRunId !== readerMediaSessionRunRef.current) return
         if (source) {
-          setReaderFile(source)
-          void startMediaListener(0, { item: book, sourceUrl: source, kind: 'document' })
+          const guardedSource = withMediaListenerIdentity(source)
+          setReaderFile(guardedSource)
+          void startMediaListener(0, { item: book, sourceUrl: guardedSource, kind: 'document' })
         }
       }).catch((error) => {
         console.error('Book media access failed:', error)
