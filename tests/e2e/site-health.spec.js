@@ -578,7 +578,7 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
     await rangeSelect.selectOption(matchingRange.value)
 
     const episodeButton = page.locator('.details-episodes button').filter({
-      hasText: new RegExp('^\\s*0*' + episodeNumber + '\\b'),
+      hasText: new RegExp('^\\s*0*' + episodeNumber + '(?=\\D|$)'),
     }).first()
     await expect(episodeButton).toBeVisible()
 
