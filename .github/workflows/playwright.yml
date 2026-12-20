@@ -17,10 +17,10 @@ on:
 
 jobs:
   e2e:
-    if: github.event_name != 'pull_request' || contains(fromJSON('[25,32,33,34,35]'), github.event.pull_request.number)
+    if: github.event_name != 'pull_request' || contains(fromJSON('[25,32,33,34,35,38]'), github.event.pull_request.number)
     runs-on: ubuntu-latest
     env:
-      PLAYWRIGHT_BASE_URL: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 32 && 'https://feat-playback-session-guard.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 33 && 'https://fix-e2e-shortener-noop-analy.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 34 && 'https://fix-legacy-episode-catalog-d.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 35 && 'https://fix-playback-switch-stale-pa.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && 'https://feat-hj-ui-refresh-20261219.hj-groups-web.pages.dev' || 'https://hj-groups-web.pages.dev' }}
+      PLAYWRIGHT_BASE_URL: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 32 && 'https://feat-playback-session-guard.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 33 && 'https://fix-e2e-shortener-noop-analy.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 34 && 'https://fix-legacy-episode-catalog-d.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 35 && 'https://fix-playback-switch-stale-pa.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 38 && 'https://test-player-autoplay-regress.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && 'https://feat-hj-ui-refresh-20261219.hj-groups-web.pages.dev' || 'https://hj-groups-web.pages.dev' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -65,7 +65,12 @@ jobs:
           E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
           PLAYWRIGHT_STREAMING_URL: https://hj-telegram-streaming.hilalaha1233203.workers.dev
-        run: npm run test:e2e
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" && "${{ github.event.pull_request.number }}" == "38" ]]; then
+            npx playwright test tests/e2e/player-autoplay-regression.spec.js
+          else
+            npm run test:e2e
+          fi
 
       - name: Upload Playwright report
         if: always()

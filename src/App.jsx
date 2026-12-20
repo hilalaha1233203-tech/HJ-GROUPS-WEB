@@ -4365,8 +4365,9 @@ export function App() {
   // Never include Telegram access hashes, tickets, auth headers, or URL query strings.
   const emitPlaybackDiagnostic = (eventName, media = getMediaElement(), extra = {}) => {
     if (typeof window === 'undefined') return
-    const episode = currentEpisode || {}
-    const story = currentStory || {}
+    const playbackContext = analyticsCurrentMediaRef.current || {}
+    const episode = playbackContext.episode || currentEpisode || {}
+    const story = playbackContext.story || currentStory || {}
     const sourceMapping = episode.telegram_source_mapping && typeof episode.telegram_source_mapping === 'object'
       ? episode.telegram_source_mapping
       : episode.source_mapping && typeof episode.source_mapping === 'object'
@@ -4400,10 +4401,18 @@ export function App() {
         return null
       }
     })()
+    const playbackTraceId = (() => {
+      try {
+        return new URL(mediaUrl, window.location.href).searchParams.get('hj_trace_id') || null
+      } catch {
+        return null
+      }
+    })()
     // Never include the Telegram access-hash value, MTProto session, media ticket, or auth token.
     const detail = {
       ...extra,
       requestId,
+      playbackTraceId,
       event: String(eventName || 'unknown').slice(0, 40),
       at: new Date().toISOString(),
       storyId: story.id ?? story.story_id ?? null,
@@ -4503,6 +4512,20 @@ export function App() {
     try {
       const url = new URL(String(source))
       url.searchParams.set('listener_id', listenerId)
+      return url.toString()
+    } catch {
+      return source
+    }
+  }
+
+  const withPlaybackTraceIdentity = (source) => {
+    if (!source) return source
+    try {
+      const url = new URL(String(source))
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') return source
+      const playbackTraceId = window.crypto?.randomUUID?.()
+      if (!playbackTraceId) return source
+      url.searchParams.set('hj_trace_id', playbackTraceId)
       return url.toString()
     } catch {
       return source
@@ -4792,7 +4815,7 @@ export function App() {
       const mediaSrc = await resolveMediaSource(episode)
       if (runId !== mediaResolveRunRef.current) return
       if (!mediaSrc) throw new Error('No playable media source was returned.')
-      const guardedMediaSrc = withMediaListenerIdentity(mediaSrc)
+      const guardedMediaSrc = withPlaybackTraceIdentity(withMediaListenerIdentity(mediaSrc))
       setCurrentMediaSrc(guardedMediaSrc)
       loadAndPlay(episode, story, guardedMediaSrc)
     } catch (error) {
