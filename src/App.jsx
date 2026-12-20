@@ -901,6 +901,7 @@ export function App() {
   const readerBodyRef = useRef(null)
   const readerPositionRestoredRef = useRef(false)
   const readerMediaSessionRunRef = useRef(0)
+  const teardownReaderRef = useRef(() => {})
 
   const epubContainerRef = useRef(null)
   const epubBookRef = useRef(null)
@@ -4431,7 +4432,7 @@ export function App() {
         console.warn('Media listener start failed:', payload?.error || response.status)
         if (response.status === 429) {
           const retryAfter = Math.max(1, Number(payload?.retryAfter) || 60)
-          if (kind === 'document') teardownReader()
+          if (kind === 'document') teardownReaderRef.current()
           else {
             const media = getMediaElement()
             if (media && !media.paused) media.pause()
@@ -4471,7 +4472,7 @@ export function App() {
               ? Math.max(1, Number(heartbeatPayload?.retryAfter) || 60)
               : 0
             await stopMediaListener()
-            if (session.kind === 'document') teardownReader()
+            if (session.kind === 'document') teardownReaderRef.current()
             else {
               const media = getMediaElement()
               if (media && !media.paused) media.pause()
@@ -6158,6 +6159,10 @@ export function App() {
             : kind
       )
     }
+
+  useEffect(() => {
+    teardownReaderRef.current = teardownReader
+  }, [teardownReader])
 
   const minimizeTtsPlayer =
     () => {
