@@ -31,7 +31,7 @@ function sanitizeDiagnostic(value) {
     'event', 'at', 'storyId', 'storyTitle', 'episodeId', 'episodeNumber',
     'episodeTitle', 'telegramMessageId', 'sourcePeerId', 'mediaType',
     'accessType', 'mediaPath', 'mediaErrorMessage', 'errorName', 'errorMessage',
-    'visibility',
+    'requestId', 'visibility',
   ]
   const numberFields = [
     'mediaErrorCode', 'networkState', 'readyState', 'currentTime', 'duration',
@@ -142,6 +142,7 @@ export default function SupportReportOverlay() {
       'Telegram source peer ID: ' + safeText(current.sourcePeerId || 'Not captured', 60),
       'Media type / access: ' + safeText(current.mediaType || 'unknown', 30) + ' / ' + safeText(current.accessType || 'unknown', 50),
       'Media route: ' + safeText(current.mediaPath || 'Not captured', 180),
+      'Worker request ID: ' + safeText(current.requestId || 'Not captured', 100),
       'Player state: ' + JSON.stringify(playerState),
       'Latest playback event: ' + safeText(current.event || 'Not captured', 40),
       'Detected browser error: ' + safeText(latestError || 'Not captured', 240),
