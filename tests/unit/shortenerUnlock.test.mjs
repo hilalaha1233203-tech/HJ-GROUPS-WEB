@@ -564,9 +564,9 @@ test('Pages completion probe runs only after the verified shortener return redir
     app.indexOf("const returnUrl = new URL(window.location.href)"),
     app.indexOf("/* =======================================================\\n     SEARCH", app.indexOf("const returnUrl = new URL(window.location.href)"))
   )
-  assert.ok(
-    completionEffect.indexOf('if (!response.ok) return') <
-      completionEffect.indexOf('clearShortenerReturnMarker()\\n\\n        if (payload?.source'),
+  assert.match(
+    completionEffect,
+    /if \(!response\.ok\) return[\s\S]*?clearShortenerReturnMarker\(\)\s+if \(payload\?\.source/,
     'transient completion errors must preserve the return marker for retry'
   )
 })
