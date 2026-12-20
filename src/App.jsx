@@ -1311,6 +1311,14 @@ export function App() {
 
   useEffect(() => {
     if (!user?.id) return undefined
+    const returnUrl = new URL(window.location.href)
+    if (returnUrl.searchParams.get('shortener_return') !== '1') return undefined
+    returnUrl.searchParams.delete('shortener_return')
+    window.history.replaceState(
+      window.history.state,
+      '',
+      returnUrl.pathname + returnUrl.search + returnUrl.hash
+    )
     let mounted = true
 
     const completeReturnedUnlock = async () => {
