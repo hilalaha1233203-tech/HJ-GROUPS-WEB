@@ -38,3 +38,9 @@ test('Playwright health workflow targets the playback guard preview for PR 32', 
   assert.match(workflow, /github\.event\.pull_request\.number == 32/)
   assert.match(workflow, /https:\/\/feat-playback-session-guard\.hj-groups-web\.pages\.dev/)
 })
+
+test('late full-book unlock responses cannot reopen a closed or replaced reader', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  assert.match(app, /const readerSessionRunId = readerMediaSessionRunRef\.current/)
+  assert.match(app, /if \(readerSessionRunId !== readerMediaSessionRunRef\.current\) return/)
+})
