@@ -13,6 +13,12 @@ test('playback listener start requests are invalidated by pause or a newer start
   assert.match(app, /return false/)
 })
 
+
+test('stale pause events do not release the newly playing episode listener session', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  assert.match(app, /const handleMediaPause = \(event\) => \{[\s\S]*?const media = event\?\.currentTarget \|\| getMediaElement\(\)[\s\S]*?media !== getMediaElement\(\)[\s\S]*?!media\.paused[\s\S]*?void stopMediaListener\(\)/)
+})
+
 test('45-second playback heartbeat fits within the 120-second Worker lease', () => {
   const app = fs.readFileSync('src/App.jsx', 'utf8')
   assert.match(app, /\}, 45_000\)/)
@@ -34,10 +40,12 @@ test('audio, video and Telegram book URLs carry the per-device media identity', 
 
 test('Playwright health workflow targets the playback guard preview for PR 32', () => {
   const workflow = fs.readFileSync('.github/workflows/playwright.yml', 'utf8')
-  assert.match(workflow, /fromJSON\('\[25,32,33,34\]'\)/)
+  assert.match(workflow, /fromJSON\('\[25,32,33,34,35\]'\)/)
   assert.match(workflow, /github\.event\.pull_request\.number == 32/)
   assert.match(workflow, /https:\/\/feat-playback-session-guard\.hj-groups-web\.pages\.dev/)
   assert.match(workflow, /https:\/\/fix-legacy-episode-catalog-d\.hj-groups-web\.pages\.dev/)
+  assert.match(workflow, /github\.event\.pull_request\.number == 35/)
+  assert.match(workflow, /https:\/\/fix-playback-switch-stale-pa\.hj-groups-web\.pages\.dev/)
 })
 
 test('late full-book unlock responses cannot reopen a closed or replaced reader', () => {

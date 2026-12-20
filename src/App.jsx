@@ -4912,7 +4912,13 @@ export function App() {
     void startMediaListener(Number.isFinite(mediaDuration) && mediaDuration > 0 ? mediaDuration : 0)
   }
 
-  const handleMediaPause = () => {
+  const handleMediaPause = (event) => {
+    // Ignore a delayed pause from a previous audio/video element after the
+    // player has switched to the other media kind.
+    const media = event?.currentTarget || getMediaElement()
+    if (!media || media !== getMediaElement() || !media.paused) return
+    // The shared element can dispatch a late pause for its previous source
+    // after a newly selected episode has already resumed playback.
     void stopMediaListener()
   }
 
