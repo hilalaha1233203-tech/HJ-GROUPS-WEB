@@ -77,3 +77,15 @@ test('Audio/video persistence uses channel-scoped import identity', () => {
   assert.match(imports, /else if \(!peerId\)/)
   assert.match(imports, /legacyEpisodesByMessageId/)
 })
+
+test('Legacy episode linking verifies exactly one updated database row before reporting success', () => {
+  const app = read('src/App.jsx')
+  const start = app.indexOf('const updateEpisode = async')
+  const end = app.indexOf('\\n  const deleteEpisode', start)
+  const block = app.slice(start, end)
+  assert.match(block, /return query\\.select\\('id'\\)/)
+  assert.match(block, /response\\.data\\.length !== 1/)
+  assert.match(block, /Legacy episode link did not update exactly the expected database row/)
+  assert.match(block, /Legacy episode metadata update did not affect the expected database row/)
+  assert.match(block, /Episode link did not update exactly the expected database row/)
+})
