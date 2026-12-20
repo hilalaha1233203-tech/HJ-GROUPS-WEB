@@ -2008,3 +2008,21 @@ Read-only Cloudflare Worker secret inventory confirms these secret names exist: 
 ### Current release boundary
 - Automated Worker tests validate the intended cache and range behavior at code level, but production playback is still NOT VERIFIED.
 - Keep all implementation PRs Draft/unmerged. The only remaining path to live streaming proof is the owner-authorized MTProto session/channel scan and one explicitly selected episode link, followed by actual playback/cache verification. No bulk operation is permitted.
+
+
+## Section 35 — December 20 continuation: focused PR release-readiness checkpoint
+
+### Current focused PR heads and CI
+- Web PR #24 legacy Telegram linking: head `4bfa8b92ffda1e9b04925fcf65552232988880a7`; Quality Check `50580175932` PASS; mergeable against current `main`; Draft/open.
+- Web PR #25 website/Admin UI refresh: head `ae6c25ddce9dae68e8efbce86fcf14630f17a795`; Quality Check `50522594100` PASS; Playwright `50522594166` PASS (12 passed, 3 skipped, 0 failed); mergeable; Draft/open.
+- Web PR #26 featured story/player minimize: head `20b7b83b9a9bde0c356c69db9229a26072b86642`; Quality Check `50520370729` PASS; mergeable; Draft/open.
+- Web PR #27 Admin XLSX video-episode schema correction: head `191a6b069627df4d2403a40c77d85bf82349e4e4`; Quality Check `50520273060` PASS; mergeable; Draft/open. Authenticated production XLSX download is still NOT VERIFIED.
+- Web PR #29 migration/status documentation: head `d285374a1edd58827531d83b4b93356888497a9d`; Quality Check `50583379698` PASS; mergeable; Draft/open.
+- Worker PR #19 preview CORS: head `8b86f233bb461bd1bd6c082f990f68595adb1258`; Worker verification, streaming verification and Teleproto bundle proof all PASS; mergeable; Draft/open; deploy job skipped.
+- Worker PR #20 already-joined private invite resolution: head `ad398172735651f5d1c1d13e9d2d505a5391861b`; Worker verification and Teleproto bundle proof PASS; mergeable; Draft/open.
+
+### Release-readiness decision
+- The seven focused PRs above have no currently reported failing required checks and GitHub reports each mergeable against its base. This is code/CI readiness only, not production acceptance.
+- Keep the PRs Draft and unmerged until the owner reviews and explicitly approves the release sequence. Do not deploy Worker PR #19/#20 or any website changes to production before approval.
+- PR #27's authenticated XLSX download remains a post-approval production verification item. PR #24's live Telegram scan, selected legacy link and playback remain gated by authorized MTProto session and channel membership.
+- Production main and live Worker remain unchanged by this checkpoint. No database writes, bulk mapping, Telegram session change, media deletion, R2 lifecycle change, or Episode Analytics change was performed.
