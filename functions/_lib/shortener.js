@@ -285,6 +285,7 @@ export async function handleShortener(request) {
         return Response.redirect(new URL('/?unlock_error=expired',request.url),303);
       }
       const target=new URL(safeReturnPath(intent.return_path),new URL(request.url).origin);
+      target.searchParams.set('shortener_return','1');
       const headers=new Headers();
       headers.set('Location',target.pathname+target.search+target.hash);
       headers.append('Set-Cookie',cookieHeader('hj_unlock_intent','',0,true));
