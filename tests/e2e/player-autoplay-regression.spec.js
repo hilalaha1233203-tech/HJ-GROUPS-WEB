@@ -73,7 +73,8 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
   expect(mediaResponse.headers()['content-type'] || '').toMatch(/^audio\//i)
   expect(mediaResponse.headers()['content-range'] || '').toMatch(/^bytes \d+-\d+\/20952828$/)
   expect(mediaResponse.headers()['x-hj-telegram-source']).toBe('mtproto-channel')
-  expect(mediaResponse.headers()['x-hj-request-id']).toBeTruthy()
+  const playbackTraceId = new URL(mediaResponse.url()).searchParams.get('hj_trace_id')
+  expect(playbackTraceId).toMatch(/^[A-Za-z0-9_-]{16,64}$/)
 
   const audio = page.locator('audio').first()
   await expect(audio).toHaveAttribute('src', /\/audio\/message\/25/)
@@ -105,15 +106,15 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
 
     const workerRequestId = mediaResponse.headers()['x-hj-request-id']
     await expect.poll(
-      async () => page.evaluate((requestId) => (
-        (window.__hjPlaybackDiagnostics || []).some((item) => item?.requestId === requestId)
-      ), workerRequestId),
+      async () => page.evaluate((traceId) => (
+        (window.__hjPlaybackDiagnostics || []).some((item) => item?.playbackTraceId === traceId)
+      ), playbackTraceId),
       { timeout: 5_000 },
-      'the support diagnostics should correlate playback with the Worker request ID',
+      'the support diagnostics should capture the playback trace ID while streaming',
     ).toBe(true)
-    const correlatedDiagnostic = await page.evaluate((requestId) => (
-      (window.__hjPlaybackDiagnostics || []).find((item) => item?.requestId === requestId) || null
-    ), workerRequestId)
+    const correlatedDiagnostic = await page.evaluate((traceId) => (
+      (window.__hjPlaybackDiagnostics || []).find((item) => item?.playbackTraceId === traceId) || null
+    ), playbackTraceId)
     expect(Number(correlatedDiagnostic?.storyId)).toBe(Number(episode.story_id))
     expect(Number(correlatedDiagnostic?.episodeId)).toBe(Number(episode.id))
     expect(Number(correlatedDiagnostic?.episodeNumber)).toBe(episodeNumber)
@@ -217,8 +218,8 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   expect(mediaResponse.headers()['content-type'] || '').toMatch(/^audio\//i)
   expect(mediaResponse.headers()['content-range'] || '').toMatch(/^bytes \d+-\d+\/30789665$/)
   expect(mediaResponse.headers()['x-hj-telegram-source']).toBe('mtproto-channel')
-  const workerRequestId = mediaResponse.headers()['x-hj-request-id']
-  expect(workerRequestId).toBeTruthy()
+  const playbackTraceId = new URL(mediaResponse.url()).searchParams.get('hj_trace_id')
+  expect(playbackTraceId).toMatch(/^[A-Za-z0-9_-]{16,64}$/)
 
   const audio = page.locator('audio').first()
   await expect(audio).toHaveAttribute('src', /\/audio\/message\/965/)
@@ -241,14 +242,14 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   expect(state.paused, JSON.stringify(state)).toBe(false)
 
   await expect.poll(
-    async () => page.evaluate((requestId) => (
-      (window.__hjPlaybackDiagnostics || []).some((item) => item?.requestId === requestId)
-    ), workerRequestId),
+    async () => page.evaluate((traceId) => (
+      (window.__hjPlaybackDiagnostics || []).some((item) => item?.playbackTraceId === traceId)
+    ), playbackTraceId),
     { timeout: 5_000 },
   ).toBe(true)
-  const diagnostic = await page.evaluate((requestId) => (
-    (window.__hjPlaybackDiagnostics || []).find((item) => item?.requestId === requestId) || null
-  ), workerRequestId)
+  const diagnostic = await page.evaluate((traceId) => (
+    (window.__hjPlaybackDiagnostics || []).find((item) => item?.playbackTraceId === traceId) || null
+  ), playbackTraceId)
   expect(Number(diagnostic?.storyId)).toBe(Number(episode.story_id))
   expect(Number(diagnostic?.episodeId)).toBe(Number(episode.id))
   expect(Number(diagnostic?.episodeNumber)).toBe(episodeNumber)
