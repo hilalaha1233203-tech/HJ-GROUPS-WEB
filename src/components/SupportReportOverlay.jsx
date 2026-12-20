@@ -13,8 +13,8 @@ const ISSUE_TYPES = [
 
 function safeText(value, maxLength = 240) {
   return String(value ?? '')
-    .replace(/(access[_-]?token|refresh[_-]?token|authorization|ticket|session|access[_-]?hash|api[_-]?hash|bot[_-]?token)=([^&\\s]+)/gi, '$1=[redacted]')
-    .replace(/https?:\\/\\/[^\\s"'<>]+/gi, (raw) => {
+    .replace(/(access[_-]?token|refresh[_-]?token|authorization|ticket|session|access[_-]?hash|api[_-]?hash|bot[_-]?token)=([^&\s]+)/gi, '$1=[redacted]')
+    .replace(/https?:\/\/[^\s"'<>]+/gi, (raw) => {
       try {
         const url = new URL(raw)
         return url.origin + url.pathname
@@ -43,7 +43,7 @@ function sanitizeDiagnostic(value) {
     }
   }
   for (const key of numberFields) {
-    if (Number.isFinite(Number(value[key]))) result[key] = Number(value[key])
+    if (value[key] !== null && value[key] !== undefined && value[key] !== '' && Number.isFinite(Number(value[key]))) result[key] = Number(value[key])
   }
   for (const key of ['paused', 'ended', 'online']) {
     if (typeof value[key] === 'boolean') result[key] = value[key]
