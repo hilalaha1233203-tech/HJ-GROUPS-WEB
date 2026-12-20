@@ -237,6 +237,13 @@ test.describe('HJ GROUPS admin health', () => {
     const analyticsSection = page.locator('.admin-episode-analytics').first()
     await expect(analyticsSection).toBeVisible()
 
+    // The default 7-day view can legitimately contain no episode rows.
+    // Use the full catalog for the picker/batch regression without changing analytics behavior.
+    await page.getByLabel('Analytics date range').selectOption('all')
+    if (process.env.E2E_PREVIEW_NO_SERVICE_KEY !== 'true') {
+      await expect(analyticsSection.getByRole('button', { name: /Search and select a story for analytics/i })).toBeVisible()
+    }
+
     if (process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true') {
       test.info().annotations.push({
         type: 'environment',

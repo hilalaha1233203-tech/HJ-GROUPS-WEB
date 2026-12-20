@@ -34,7 +34,7 @@ test('audio, video and Telegram book URLs carry the per-device media identity', 
 
 test('Playwright health workflow targets the playback guard preview for PR 32', () => {
   const workflow = fs.readFileSync('.github/workflows/playwright.yml', 'utf8')
-  assert.match(workflow, /fromJSON\('\[25,32\]'\)/)
+  assert.match(workflow, /fromJSON\('\[25,32,33\]'\)/)
   assert.match(workflow, /github\.event\.pull_request\.number == 32/)
   assert.match(workflow, /https:\/\/feat-playback-session-guard\.hj-groups-web\.pages\.dev/)
 })

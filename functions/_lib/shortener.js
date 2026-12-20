@@ -285,6 +285,7 @@ export async function handleShortener(request) {
         return Response.redirect(new URL('/?unlock_error=expired',request.url),303);
       }
       const target=new URL(safeReturnPath(intent.return_path),new URL(request.url).origin);
+      target.searchParams.set('shortener_return','1');
       const headers=new Headers();
       headers.set('Location',target.pathname+target.search+target.hash);
       headers.append('Set-Cookie',cookieHeader('hj_unlock_intent','',0,true));
@@ -364,7 +365,9 @@ export async function handleShortener(request) {
     if (path==='/api/shortener/complete' && request.method==='POST') {
       const cookies=parseCookies(request);
       const rawCode=String(cookies.hj_unlock_code||'').trim();
-      if (!rawCode) return jsonResponse(request,400,{error:'Unlock session is missing.'});
+      // Completion is probed after sign-in; absence of a return cookie is normal.
+      // Keep this idempotent no-op from surfacing as an HTTP 400 in ordinary sessions.
+      if (!rawCode) return new Response(null,{status:204,headers:{'Cache-Control':'no-store'}});
       const secret=envString('UNLOCK_TOKEN_SECRET');
       if (!secret) return jsonResponse(request,503,{error:'Temporary unlock is not configured.'});
       const hash=await hmacHex(secret,rawCode);
