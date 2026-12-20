@@ -456,7 +456,12 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
     const validRows = rows.filter((row) => {
       const messageId = row?.telegram_message_id
       const importKey = String(row?.telegram_import_key || '').trim()
-      const canonical = messageId ? String(row?.story_id) + ':' + String(messageId) : ''
+      const sourcePeerId = String(row?.telegram_source_peer_id || '').trim()
+      const canonical = messageId
+        ? (sourcePeerId
+          ? String(row?.story_id) + ':' + sourcePeerId + ':' + String(messageId)
+          : String(row?.story_id) + ':' + String(messageId))
+        : ''
       const duplicate = Boolean(messageId && importKey && canonical && importKey !== canonical)
       return !duplicate
     })
@@ -559,7 +564,19 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
     await expect(storyCard).toBeVisible({ timeout: 20_000 })
     await storyCard.click()
 
-    await expect(page.locator('.episode-range-select')).toBeVisible({ timeout: 20_000 })
+    const rangeSelect = page.locator('.episode-range-select')
+    await expect(rangeSelect).toBeVisible({ timeout: 20_000 })
+    const matchingRange = await rangeSelect.locator('option').evaluateAll((options, targetNumber) => (
+      options.map((option) => {
+        const bounds = String(option.textContent || '').match(/\\d+/g)?.map(Number) || []
+        return { value: option.value, bounds }
+      }).find(({ bounds }) => (
+        bounds.length >= 2 && targetNumber >= bounds[0] && targetNumber <= bounds[1]
+      )) || null
+    ), episodeNumber)
+    expect(matchingRange, 'episode range selector must expose the selected episode').not.toBeNull()
+    await rangeSelect.selectOption(matchingRange.value)
+
     const episodeButton = page.locator('.details-episodes button').filter({
       hasText: new RegExp('^\\s*0*' + episodeNumber + '\\b'),
     }).first()
