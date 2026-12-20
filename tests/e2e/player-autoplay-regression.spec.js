@@ -87,7 +87,8 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
       async () => audio.evaluate((element) => element.currentTime),
       { timeout: 20_000 },
       'audio currentTime should advance after the user selects episode 5',
-    ).toBeGreaterThan(0.75)
+    ).toBeGreaterThan(2.5)
+    await page.waitForTimeout(1000)
     const state = await audio.evaluate((element) => ({
       paused: element.paused,
       currentTime: element.currentTime,
