@@ -2047,8 +2047,9 @@ The earlier architecture note in Section 4 that excluded listener/heartbeat Dura
 
 ### Verification state
 
-- Streaming Worker latest head `6c531a13ea7949e0d315213300f1589aee8b60ac`: Verify and Deploy workflow #62 completed SUCCESS; Verify streaming server #434 completed SUCCESS; MTProto Worker proof #45 completed SUCCESS. Worker integration suite: 68 passed, 0 failed (including real media-route per-device cooldown, session cap, cache-lock renewal and PDF/EPUB preview safety). Dependency audit, containerless source guard and Wrangler dry-run all passed. Production deploy job was SKIPPED because this is a Draft PR.
-- HJ Web latest head `2c523e86e4514148d1a1050fbe234d8849ee49f0`: Quality Check #1638 completed SUCCESS; lint, production build, dependency audits, Pages route smoke tests and all 210 unit tests passed (210 passed, 0 failed). Playwright Website Health job was SKIPPED by its workflow gate; no live browser E2E result is claimed.
+- Streaming Worker latest head `ce812521cbe1fdfa253d855f0f5ab7222f6c6e3b`: Verify and Deploy workflow #67 completed SUCCESS; Verify streaming server #439 completed SUCCESS; MTProto Worker proof #50 completed SUCCESS. Worker integration suite: 69 passed, 0 failed, including actual media-route cooldown, idle-session eviction, five-session cap, cache-lock renewal, PDF/EPUB MIME and real EPUB streaming. Dependency audit, containerless source guard and Wrangler dry-run all passed. Production deploy job was SKIPPED because this is a Draft PR.
+- HJ Web latest head `08daf1512033360c9da29607995fe6faf32481e3`: Quality Check #1648 completed SUCCESS; lint, production build, dependency audits, Pages route smoke tests and all 212 unit tests passed (212 passed, 0 failed).
+- Playwright Website Health #1205 completed SUCCESS on the PR #32 Cloudflare Preview: 13 passed, 2 skipped, 0 failed. Browser diagnostics: 0 console errors, 0 page errors, 0 failed requests and 0 bad responses. The two intentional skips are TTS (disabled/unconfigured) and preview-to-Worker CORS preflight (separate Worker deployment dependency). Episode 951 playback and latest-episode ordering checks now pass.
 - GitHub inline review threads/review submissions on PR #21 and PR #32: none observed at this checkpoint.
 - Both PRs remain Draft and unmerged. No production deployment was performed.
 
