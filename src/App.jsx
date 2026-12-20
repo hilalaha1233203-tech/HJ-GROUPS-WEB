@@ -6398,6 +6398,7 @@ export function App() {
           void startMediaListener(0, { item: book, sourceUrl: guardedSource, kind: 'document' })
         }
       }).catch((error) => {
+        if (readerSessionRunId !== readerMediaSessionRunRef.current) return
         console.error('Book media access failed:', error)
         clearMediaLoadingNotice()
         setReaderError(error?.message || 'Unable to open this book.')
