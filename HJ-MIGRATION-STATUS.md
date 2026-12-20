@@ -1919,3 +1919,37 @@ Read-only Cloudflare Worker secret inventory confirms these secret names exist: 
 - PR #16 is an older non-Draft UI-only player/hero change based on an older merge base; the rebased replacement PR #26 contains that scope. Do not merge #16 independently.
 - Supabase Security Advisor currently reports one warning: Leaked Password Protection is disabled. This was not changed because it is an Auth policy setting and should be enabled only after owner approval and review of its sign-in/password-reset impact.
 - Consolidation recommendation: review #24, #25, #26, #27 and Worker #19/#20 as the current focused set; treat #23, #16 and the old Phase 5 PR #20 as superseded/stale. No PR was merged or closed in this audit.
+
+
+## Section 32 — December 20 continuation: mapping and deployed Worker verification
+
+### GitHub verification refresh
+- Documentation PR #29 latest head `b407a85b93d54ed2d5c7f01a967ab8a1286c96a4`: Quality Check completed PASS, including production dependency audits, lint, build, unit tests, Pages route smoke checks, frontend secret-identifier guard, and source sanity checks.
+- Focused Web PRs #24, #25, #26, #27 and Worker PRs #19, #20 remain Draft/open and unmerged. Their latest head Quality Check runs are successful; PR #25 Playwright remains 12 passed, 3 skipped, 0 failed.
+- Worker PR #19 and #20 are based directly on current Worker main with no behind commits at the time of comparison. #19 changes only preview CORS workflow/source/tests; #20 changes private invite membership resolution and its tests.
+- No merge, Production deployment, secret change, or production setting mutation was performed.
+
+### Supabase live schema and catalog counts — read-only
+- Supabase project remains `ACTIVE_HEALTHY`.
+- `public.episodes`: 951 rows; all 951 have `telegram_message_id`, `file_url`, and `audio_url`; 0 have a non-empty `telegram_source_peer_id`.
+- `public.episodes` schema includes `telegram_source_channel` and `telegram_source_peer_id`; `public.video_episodes` also includes both source identity columns.
+- `public.telegram_source_mappings`: 0 rows. `public.streaming_media_sources`: 0 rows.
+- No rows, migrations, source mappings, or media objects were written by this audit. Existing episode media URLs and Telegram message IDs remain intact.
+
+### Worker scan-to-mapping path — source review
+- Current Worker main source includes the authenticated `/telegram/scan` route. It requires an authenticated Supabase admin, performs the MTProto channel scan, then calls `persistPrivateTelegramSourceMappings` to upsert each scanned message's media kind, canonical peer ID, message ID, account-scoped access hash, and available document metadata into `telegram_source_mappings`.
+- The scan response uses `sanitizeTelegramScanMessages` and removes `sourceAccessHash` before returning messages to the browser. Mapping write failures fail the scan rather than returning an apparently successful but unplayable result.
+- Worker PR #20's invite-link path checks membership using Telegram's invite-check operation and resolves only an already-joined channel; it does not join the channel automatically. This change is tested but not deployed.
+- Worker PR #19 adds strict HTTPS Cloudflare Pages preview-origin CORS support. This change is tested but not deployed.
+
+### Live Cloudflare Worker and R2 — read-only
+- Current `hj-telegram-streaming` deployment API reports active deployment `cc146ee9-2891-4c58-a09f-e5365d8f20db`, version `77e55c53-162a-4116-9203-4d8fe2b71a16`, 100% traffic, created 2026-12-19 07:19 UTC.
+- Live Worker settings include the `MEDIA_CACHE -> hj-groups-media` binding and secret bindings for Telegram API ID/hash/session, Bot API and Supabase. Secret binding presence is not proof of MTProto session authorization.
+- Live R2 listing under `streaming-cache/` contains only `streaming-cache/public-catalog-v2.json` (514004 bytes). There are no media cache objects under that prefix and no objects under `media/`.
+- Lifecycle remains `streaming-cache/` = 172800 seconds (48 hours); `media/` = 600 seconds. The Worker cache prefix is `streaming-cache/`, so the 10-minute `media/` rule is not applied to current MTProto media cache keys.
+- This is not evidence of a live MTProto scan, media cache fill, cache hit, or playback. The Worker public endpoints were not accessible through the available read-only browser check; no scan or playback request was triggered.
+
+### Release gate
+- Production remains **NO-GO** for source-pinned streaming cutover. The production catalog is intact, but source peer IDs and private source mappings are still absent.
+- Next required owner-side verification remains a valid MTProto session status and an authorized admin scan of the already-joined source channel. The scan must report saved mappings before a selected legacy episode is linked; then verify real playback, R2 cache fill, GET/HEAD/Range and seeking.
+- Keep all focused PRs Draft/unmerged. Do not modify the Telegram session, run a bulk mapping/import, alter Episode Analytics, change R2 lifecycle, or deploy to Production without the required explicit approval.
