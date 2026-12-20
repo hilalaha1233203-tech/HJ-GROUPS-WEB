@@ -424,3 +424,22 @@ test('channel scan helper strips a single optional leading query marker', () => 
   const helper = read('src/lib/streamingUrl.js')
   assert.ok(helper.includes("replace(/^\\?/, '')"))
 })
+
+test('bulk legacy Telegram linking defers catalog refresh until the batch completes', () => {
+  const app = read('src/App.jsx')
+  const v2 = read('src/AdminContentV2.jsx')
+  assert.match(app, /options = \{\}\) => \{/)
+  assert.match(app, /if \(!options\.deferRefresh\)/)
+  assert.match(v2, /legacy\.id, \{ deferRefresh: true \}\)/)
+  assert.match(v2, /onRefreshContent\(\{ fresh: true \}\)/)
+})
+
+test('episode and story deletion refresh the canonical public catalog after database success', () => {
+  const app = read('src/App.jsx')
+  const episodeStart = app.indexOf('const deleteEpisode = async')
+  const episodeEnd = app.indexOf('const deleteAdminStory = async', episodeStart)
+  const storyStart = app.indexOf('const deleteAdminStory = async')
+  const storyEnd = app.indexOf('const persistBooks', storyStart)
+  assert.match(app.slice(episodeStart, episodeEnd), /refreshTelegramContent\(\{ fresh: true \}\)/)
+  assert.match(app.slice(storyStart, storyEnd), /refreshTelegramContent\(\{ fresh: true \}\)/)
+})
