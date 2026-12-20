@@ -17,10 +17,10 @@ on:
 
 jobs:
   e2e:
-    if: github.event_name != 'pull_request' || contains(fromJSON('[25,32,33]'), github.event.pull_request.number)
+    if: github.event_name != 'pull_request' || contains(fromJSON('[25,32,33,34]'), github.event.pull_request.number)
     runs-on: ubuntu-latest
     env:
-      PLAYWRIGHT_BASE_URL: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 32 && 'https://feat-playback-session-guard.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 33 && 'https://fix-e2e-shortener-noop-analy.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && 'https://feat-hj-ui-refresh-20261219.hj-groups-web.pages.dev' || 'https://hj-groups-web.pages.dev' }}
+      PLAYWRIGHT_BASE_URL: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 32 && 'https://feat-playback-session-guard.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 33 && 'https://fix-e2e-shortener-noop-analy.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 34 && 'https://fix-legacy-episode-catalog-d.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && 'https://feat-hj-ui-refresh-20261219.hj-groups-web.pages.dev' || 'https://hj-groups-web.pages.dev' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7

@@ -2276,7 +2276,7 @@ export function App() {
     return { status: 'imported-local' }
   }
 
-  const updateEpisode = async (storyId, episodeNumber, updates, episodeId = null) => {
+  const updateEpisode = async (storyId, episodeNumber, updates, episodeId = null, options = {}) => {
     const supabaseId = getSupabaseStoryId(storyId)
     if (supabaseId !== null) {
       const number = Number(updates.number ?? episodeNumber)
@@ -2357,9 +2357,11 @@ export function App() {
         throw new Error('Episode link did not update exactly the expected database row.')
       }
 
-      try {
-        await refreshTelegramContent()
-      } catch {}
+      if (!options.deferRefresh) {
+        try {
+          await refreshTelegramContent()
+        } catch {}
+      }
 
       return
     }
@@ -2415,7 +2417,7 @@ export function App() {
         throw new Error('Episode delete could not be verified; the database row still exists.')
       }
 
-      await refreshTelegramContent()
+      await refreshTelegramContent({ fresh: true })
       return { deletedId: numericEpisodeId }
     }
 
@@ -2443,7 +2445,7 @@ export function App() {
       const verify = await supabase.from('stories').select('id').eq('id', supabaseId).maybeSingle()
       if (verify.error) throw verify.error
       if (verify.data) throw new Error('Story delete could not be verified; the database row still exists.')
-      await refreshTelegramContent()
+      await refreshTelegramContent({ fresh: true })
       return
     }
     persistStories(adminStories.filter((story) => story.id !== storyId))
@@ -10895,6 +10897,9 @@ export function App() {
             }
             onDeleteStory={
               deleteAdminStory
+            }
+            onRefreshContent={
+              refreshTelegramContent
             }
             onAddBook={
               addBook

@@ -300,6 +300,7 @@ function AdminPanel({
   onDeleteEpisode,
 
   onDeleteStory,
+  onRefreshContent,
 
   onAddBook,
   onUpdateBook,
@@ -2728,6 +2729,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
             onUpdateEpisode={onUpdateEpisode}
             onDeleteStory={onDeleteStory}
             onDeleteEpisode={onDeleteEpisode}
+            onRefreshContent={onRefreshContent}
             onAddBook={onAddBook}
             onUpdateBook={onUpdateBook}
             onDeleteBook={onDeleteBook}

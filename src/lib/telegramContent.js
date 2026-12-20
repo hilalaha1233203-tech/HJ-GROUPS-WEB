@@ -18,6 +18,8 @@ export function fileUrlFromId(fileId, mediaType = 'audio') {
   return data.publicUrl
 }
 
+import { isTelegramDuplicateImportKey } from './telegramImportKey.js'
+
 function normalizeStories(storyRows, episodeRows) {
   const episodesByStory = new Map()
 
@@ -27,15 +29,9 @@ function normalizeStories(storyRows, episodeRows) {
     const mediaType = ep.type === 'video' ? 'video' : 'audio'
     const importKey = String(ep.telegram_import_key || '').trim()
     const sourcePeerId = String(ep.telegram_source_peer_id || '').trim()
-    const canonicalImportKey = messageId
-      ? (sourcePeerId ? String(ep.story_id) + ':' + sourcePeerId + ':' + String(messageId) : String(ep.story_id) + ':' + String(messageId))
-      : ''
-    const isTelegramDuplicate = Boolean(
-      messageId &&
-      importKey &&
-      canonicalImportKey &&
-      importKey !== canonicalImportKey
-    )
+    const isTelegramDuplicate = isTelegramDuplicateImportKey({
+      storyId: ep.story_id, messageId, sourcePeerId, importKey,
+    })
 
     const sourceQuery = sourcePeerId ? `?source_peer_id=${encodeURIComponent(sourcePeerId)}` : ''
     const streamUrl = messageId && STREAMING_SERVER_URL
