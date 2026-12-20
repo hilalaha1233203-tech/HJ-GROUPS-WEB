@@ -104,7 +104,6 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
     }))
     expect(state.paused, JSON.stringify(state)).toBe(false)
 
-    const workerRequestId = mediaResponse.headers()['x-hj-request-id']
     await expect.poll(
       async () => page.evaluate((traceId) => (
         (window.__hjPlaybackDiagnostics || []).some((item) => item?.playbackTraceId === traceId)
