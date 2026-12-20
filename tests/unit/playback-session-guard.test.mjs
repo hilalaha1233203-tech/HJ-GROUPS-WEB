@@ -13,7 +13,7 @@ test('playback listener start requests are invalidated by pause or a newer start
   assert.match(app, /return false/)
 })
 
-test('playback heartbeat remains below the 60-second Worker lease expiry', () => {
+test('45-second playback heartbeat fits within the 120-second Worker lease', () => {
   const app = fs.readFileSync('src/App.jsx', 'utf8')
   assert.match(app, /\}, 45_000\)/)
 })
