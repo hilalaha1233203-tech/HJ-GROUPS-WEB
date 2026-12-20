@@ -89,10 +89,14 @@ export async function onRequestGet(context) {
     );
   }
 
-  const cacheKey = new Request(url.toString(), { method: "GET" });
+  const isFresh = url.searchParams.has("refresh");
+  const canonicalUrl = new URL(url);
+  canonicalUrl.searchParams.delete("refresh");
+  const cacheKey = new Request(canonicalUrl.toString(), { method: "GET" });
   const cache = caches.default;
 
-  const cached = await cache.match(cacheKey);
+  // Fresh admin refreshes bypass and replace the shared canonical cache.
+  const cached = isFresh ? null : await cache.match(cacheKey);
   if (cached) {
     const headers = new Headers(cached.headers);
     headers.set("X-HJ-Public-Catalog-Cache", "HIT");
