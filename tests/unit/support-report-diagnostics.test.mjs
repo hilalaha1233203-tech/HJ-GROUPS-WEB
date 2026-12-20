@@ -27,7 +27,7 @@ test('player diagnostics include story, episode, Telegram source and media state
   const detailStart = helper.indexOf('const detail = {')
   const detailEnd = helper.indexOf('window.dispatchEvent', detailStart)
   const detail = helper.slice(detailStart, detailEnd)
-  assert.doesNotMatch(detail, /source_access_hash|accessHash|ticket|authorization/i)
+  assert.doesNotMatch(detail, /source_access_hash|(?:source)?accessHash(?!Present)|ticket|authorization/i)
 })
 
 test('audio and video emit buffering, failure and playback lifecycle events', () => {
@@ -59,7 +59,7 @@ test('support report redacts sensitive URL query values and never serializes acc
   const start = support.indexOf('const buildReportText')
   const end = support.indexOf('const submit', start)
   const builder = support.slice(start, end)
-  assert.doesNotMatch(builder, /sourceAccessHash(?!Present)|source_access_hash|accessHash|telegram_source_access_hash|bot_token/i)
+  assert.doesNotMatch(builder, /source_access_hash|(?:source)?accessHash(?!Present)|telegram_source_access_hash|bot_token/i)
   assert.match(builder, /sourceAccessHashPresent/)
   assert.match(support, /window\.location\.origin \+ window\.location\.pathname/)
 })
