@@ -40,7 +40,7 @@ test('fresh catalog reads bypass the browser cache and edge cache key', async ()
 test('episode creation forces a fresh catalog read after the database insert', async () => {
   const app = await readFile(new URL('../../src/App.jsx', import.meta.url), 'utf8')
   const addStart = app.indexOf('const addEpisodeToStory = async (storyId, episode) => {')
-  const updateStart = app.indexOf('const updateEpisode = async (storyId, episodeNumber, updates, episodeId = null) => {')
+  const updateStart = app.indexOf('const updateEpisode = async (storyId, episodeNumber, updates, episodeId = null, options = {}) => {')
   assert.ok(addStart >= 0 && updateStart > addStart)
   const addEpisode = app.slice(addStart, updateStart)
   assert.match(addEpisode, /await refreshTelegramContent\(\{ fresh: true \}\)/)
