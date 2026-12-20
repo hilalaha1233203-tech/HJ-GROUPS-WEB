@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { isCloudflareRumRequest, withoutCloudflareRumNoise } from './healthNoise.js'
+import { isTelegramDuplicateImportKey } from '../../src/lib/telegramImportKey.js'
 
 async function collectHealth(page, action) {
   const consoleErrors = []
@@ -453,18 +454,12 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
     const rows = payload.episodes
     expect(Array.isArray(rows)).toBe(true)
 
-    const validRows = rows.filter((row) => {
-      const messageId = row?.telegram_message_id
-      const importKey = String(row?.telegram_import_key || '').trim()
-      const sourcePeerId = String(row?.telegram_source_peer_id || '').trim()
-      const canonical = messageId
-        ? (sourcePeerId
-          ? String(row?.story_id) + ':' + sourcePeerId + ':' + String(messageId)
-          : String(row?.story_id) + ':' + String(messageId))
-        : ''
-      const duplicate = Boolean(messageId && importKey && canonical && importKey !== canonical)
-      return !duplicate
-    })
+    const validRows = rows.filter((row) => !isTelegramDuplicateImportKey({
+      storyId: row?.story_id,
+      messageId: row?.telegram_message_id,
+      sourcePeerId: row?.telegram_source_peer_id,
+      importKey: row?.telegram_import_key,
+    }))
 
     const expected = validRows
       .slice()
