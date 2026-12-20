@@ -12,14 +12,18 @@ test('player diagnostics include story, episode, Telegram source and media state
   const helper = app.slice(start, end)
   for (const field of [
     'storyId', 'storyTitle', 'episodeId', 'episodeNumber', 'episodeTitle',
-    'telegramMessageId', 'sourcePeerId', 'mediaType', 'accessType',
-    'mediaPath', 'mediaErrorCode', 'networkState', 'readyState',
-    'paused', 'ended', 'currentTime', 'duration', 'buffered',
+    'telegramMessageId', 'sourcePeerId', 'sourceDocumentId', 'sourceFileSize',
+    'sourceMimeType', 'sourceFileName', 'sourceFileUniqueId', 'sourceMappingStatus',
+    'sourceMappingUpdatedAt', 'sourceMappingError', 'sourceAccessHashPresent',
+    'requestId', 'mediaType', 'accessType', 'mediaPath', 'mediaErrorCode',
+    'networkState', 'readyState', 'paused', 'ended', 'currentTime', 'duration', 'buffered',
   ]) {
     assert.match(helper, new RegExp('\\b' + field + '\\b'), 'missing diagnostic field: ' + field)
   }
   assert.match(helper, /new CustomEvent\('hj-playback-diagnostic'/)
   assert.match(helper, /mediaUrl\.split\('\?'\)/)
+  assert.match(helper, /performance\.getEntriesByName\(mediaUrl\)/)
+  assert.match(helper, /serverTiming\?\.find\(\(item\) => item\.name === 'hj'\)/)
   const detailStart = helper.indexOf('const detail = {')
   const detailEnd = helper.indexOf('window.dispatchEvent', detailStart)
   const detail = helper.slice(detailStart, detailEnd)
@@ -38,8 +42,10 @@ test('audio and video emit buffering, failure and playback lifecycle events', ()
 test('support report includes exact content identity and a bounded playback event trail', () => {
   for (const field of [
     'Story ID:', 'Episode DB ID:', 'Episode number:', 'Telegram message ID:',
-    'Telegram source peer ID:', 'Media route:', 'Player state:',
-    'Recent playback events:',
+    'Telegram source peer ID:', 'Telegram document ID:', 'Source file size:',
+    'Source MIME / file name:', 'Source file unique ID:', 'Source mapping status / updated:',
+    'Access hash present (value withheld):', 'Media route:', 'Worker request ID:',
+    'Player state:', 'Recent playback events:',
   ]) assert.ok(support.includes(field), 'missing support report field: ' + field)
   assert.match(support, /diagnostics\.slice\(-10\)/)
   assert.match(support, /report\.slice\(0, 3800\)/)
@@ -53,7 +59,8 @@ test('support report redacts sensitive URL query values and never serializes acc
   const start = support.indexOf('const buildReportText')
   const end = support.indexOf('const submit', start)
   const builder = support.slice(start, end)
-  assert.doesNotMatch(builder, /sourceAccessHash|source_access_hash|accessHash|telegram_source_access_hash|bot_token/i)
+  assert.doesNotMatch(builder, /sourceAccessHash(?!Present)|source_access_hash|accessHash|telegram_source_access_hash|bot_token/i)
+  assert.match(builder, /sourceAccessHashPresent/)
   assert.match(support, /window\.location\.origin \+ window\.location\.pathname/)
 })
 
