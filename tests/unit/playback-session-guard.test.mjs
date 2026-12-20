@@ -15,7 +15,7 @@ test('playback listener start requests are invalidated by pause or a newer start
 
 test('playback heartbeat remains below the 60-second Worker lease expiry', () => {
   const app = fs.readFileSync('src/App.jsx', 'utf8')
-  assert.match(app, /\}, 30_000\)/)
+  assert.match(app, /\}, 45_000\)/)
 })
 
 test('protected PDF/EPUB preview fails clearly instead of requesting an unsupported Worker route', () => {
