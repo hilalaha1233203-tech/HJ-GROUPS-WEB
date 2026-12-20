@@ -4368,12 +4368,13 @@ export function App() {
     const episode = currentEpisode || {}
     const story = currentStory || {}
     const mediaUrl = String(media?.currentSrc || media?.src || currentMediaSrc || '')
-    let mediaPath = ''
-    try {
-      mediaPath = new URL(mediaUrl, window.location.href).pathname
-    } catch {
-      mediaPath = mediaUrl.split('?')[0].slice(0, 300)
-    }
+    const mediaPath = (() => {
+      try {
+        return new URL(mediaUrl, window.location.href).pathname
+      } catch {
+        return mediaUrl.split('?')[0].slice(0, 300)
+      }
+    })()
     const buffered = []
     try {
       for (let index = 0; media?.buffered && index < media.buffered.length && index < 4; index += 1) {
