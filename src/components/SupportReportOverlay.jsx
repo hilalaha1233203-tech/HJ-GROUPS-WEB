@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 const SUPPORT_BOT = 'https://t.me/hjgroups_contact_bot'
 const ISSUE_TYPES = [
