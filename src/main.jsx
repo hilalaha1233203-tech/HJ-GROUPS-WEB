@@ -1,6 +1,7 @@
 import { Component, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.jsx'
+import SupportReportOverlay from './components/SupportReportOverlay.jsx'
 import './index.css'
 import './hjExperienceRefresh.css'
 
@@ -35,5 +36,5 @@ if (!rootElement) {
   const appRoot = createRoot(rootElement)
   appRoot.render(<BootShell />)
   import('./readerEnhancements.js').catch((error) => console.error('Reader enhancements disabled:', error))
-  appRoot.render(<StrictMode><AppErrorBoundary><App /></AppErrorBoundary></StrictMode>)
+  appRoot.render(<StrictMode><AppErrorBoundary><><App /><SupportReportOverlay /></></AppErrorBoundary></StrictMode>)
 }
