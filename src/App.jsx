@@ -4354,7 +4354,12 @@ export function App() {
       anonymousListenerIdRef.current = created
       return created
     } catch {
-      return anonymousListenerIdRef.current || ''
+      if (!anonymousListenerIdRef.current) {
+        anonymousListenerIdRef.current = typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : 'anon-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
+      }
+      return anonymousListenerIdRef.current
     }
   }
 
