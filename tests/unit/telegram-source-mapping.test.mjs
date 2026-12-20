@@ -87,5 +87,6 @@ test('Legacy episode linking verifies exactly one updated database row before re
   assert.match(block, /response\\.data\\.length !== 1/)
   assert.match(block, /Legacy episode link did not update exactly the expected database row/)
   assert.match(block, /Legacy episode metadata update did not affect the expected database row/)
+  assert.match(block, /requiredTelegramIdentity = \['telegram_message_id', 'telegram_source_peer_id', 'telegram_source_channel'\]/)
   assert.match(block, /Episode link did not update exactly the expected database row/)
 })
