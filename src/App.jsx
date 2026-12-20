@@ -4365,8 +4365,9 @@ export function App() {
   // Never include Telegram access hashes, tickets, auth headers, or URL query strings.
   const emitPlaybackDiagnostic = (eventName, media = getMediaElement(), extra = {}) => {
     if (typeof window === 'undefined') return
-    const episode = currentEpisode || {}
-    const story = currentStory || {}
+    const playbackContext = analyticsCurrentMediaRef.current || {}
+    const episode = playbackContext.episode || currentEpisode || {}
+    const story = playbackContext.story || currentStory || {}
     const sourceMapping = episode.telegram_source_mapping && typeof episode.telegram_source_mapping === 'object'
       ? episode.telegram_source_mapping
       : episode.source_mapping && typeof episode.source_mapping === 'object'
