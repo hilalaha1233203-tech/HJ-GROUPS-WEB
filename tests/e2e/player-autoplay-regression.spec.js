@@ -148,10 +148,8 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
     'Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD to verify protected playback.',
   )
 
-  let blockedActivityWrites = 0
   await page.route('**/rest/v1/user_activity*', async (route) => {
     if (route.request().method() === 'POST') {
-      blockedActivityWrites += 1
       await route.fulfill({ status: 204, body: '' })
       return
     }
@@ -258,5 +256,4 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   expect(String(diagnostic?.sourcePeerId)).toBe('-1004407564857')
 
   await audio.evaluate((element) => element.pause()).catch(() => {})
-  expect(blockedActivityWrites).toBeGreaterThanOrEqual(0)
 })
