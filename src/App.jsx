@@ -4385,8 +4385,19 @@ export function App() {
       }
     } catch {}
 
+    const requestId = (() => {
+      try {
+        if (typeof performance === 'undefined') return null
+        const entries = performance.getEntriesByName(mediaUrl).filter((entry) => entry.entryType === 'resource')
+        const latestEntry = entries[entries.length - 1]
+        return latestEntry?.serverTiming?.find((item) => item.name === 'hj')?.description || null
+      } catch {
+        return null
+      }
+    })()
     const detail = {
       ...extra,
+      requestId,
       event: String(eventName || 'unknown').slice(0, 40),
       at: new Date().toISOString(),
       storyId: story.id ?? null,
