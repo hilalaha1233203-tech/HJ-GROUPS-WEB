@@ -1,0 +1,129 @@
+import { test, expect } from '@playwright/test'
+
+test.use({
+  viewport: { width: 412, height: 915 },
+  isMobile: true,
+  hasTouch: true,
+  deviceScaleFactor: 2,
+})
+
+test('mobile player keeps playing a previously failing cold-cache episode', async ({ page }) => {
+  const autoplayPolicy = await page.context().newCDPSession(page)
+  await autoplayPolicy.send('Emulation.setAutoplayPolicy', {
+    policy: 'document-user-activation-required',
+  })
+
+  let blockedActivityWrites = 0
+  await page.route('**/rest/v1/user_activity*', async (route) => {
+    if (route.request().method() === 'POST') {
+      blockedActivityWrites += 1
+      await route.fulfill({ status: 204, body: '' })
+      return
+    }
+    await route.continue()
+  })
+
+  await page.addInitScript(() => {
+    window.__hjPlaybackDiagnostics = []
+    window.addEventListener('hj-playback-diagnostic', (event) => {
+      window.__hjPlaybackDiagnostics.push(event.detail)
+    })
+  })
+
+  const catalogResponse = await page.request.get('/api/public-catalog')
+  expect(catalogResponse.ok()).toBe(true)
+  const catalog = await catalogResponse.json()
+  const episode = (catalog.episodes || []).find((item) => Number(item.telegram_message_id) === 25)
+  expect(episode, 'the previously failing free episode must exist in the public catalog').toBeTruthy()
+  const story = (catalog.stories || []).find((item) => Number(item.id) === Number(episode.story_id))
+  expect(story, 'the source story must exist in the public catalog').toBeTruthy()
+  const episodeNumber = Number(episode.number || episode.episode_number)
+  expect(episodeNumber).toBe(5)
+
+  await page.goto('/?qa-player-autoplay=' + Date.now(), { waitUntil: 'domcontentloaded' })
+  const storyCard = page.locator('.story-card').filter({ hasText: story.title }).first()
+  await expect(storyCard).toBeVisible({ timeout: 20_000 })
+  await storyCard.click()
+
+  const rangeSelect = page.locator('.episode-range-select')
+  await expect(rangeSelect).toBeVisible({ timeout: 20_000 })
+  const matchingRange = await rangeSelect.locator('option').evaluateAll((options, targetNumber) => (
+    options.map((option) => {
+      const bounds = String(option.textContent || '').match(/\d+/g)?.map(Number) || []
+      return { value: option.value, bounds }
+    }).find(({ bounds }) => bounds.length >= 2 && targetNumber >= bounds[0] && targetNumber <= bounds[1]) || null
+  ), episodeNumber)
+  expect(matchingRange, 'episode range selector must include episode 5').not.toBeNull()
+  await rangeSelect.selectOption(matchingRange.value)
+
+  const episodeButton = page.locator('.details-episodes button').filter({
+    hasText: new RegExp('^\\s*0*' + episodeNumber + '(?=\\D|$)'),
+  }).first()
+  await expect(episodeButton).toBeVisible()
+
+  const mediaResponsePromise = page.waitForResponse(
+    (response) => {
+      try {
+        return response.request().method() === 'GET' && new URL(response.url()).pathname === '/audio/message/25'
+      } catch {
+        return false
+      }
+    },
+    { timeout: 30_000 },
+  )
+  await episodeButton.click()
+  const mediaResponse = await mediaResponsePromise
+  expect(mediaResponse.status()).toBe(206)
+  expect(mediaResponse.headers()['content-type'] || '').toMatch(/^audio\//i)
+  expect(mediaResponse.headers()['content-range'] || '').toMatch(/^bytes \d+-\d+\/20952828$/)
+  expect(mediaResponse.headers()['x-hj-telegram-source']).toBe('mtproto-channel')
+  expect(mediaResponse.headers()['x-hj-request-id']).toBeTruthy()
+
+  const audio = page.locator('audio').first()
+  await expect(audio).toHaveAttribute('src', /\/audio\/message\/25/)
+  await expect.poll(
+    async () => audio.evaluate((element) => element.readyState),
+    { timeout: 15_000 },
+  ).toBeGreaterThanOrEqual(2)
+
+  try {
+    await expect.poll(
+      async () => audio.evaluate((element) => element.currentTime),
+      { timeout: 20_000 },
+      'audio currentTime should advance after the user selects episode 5',
+    ).toBeGreaterThan(0.75)
+    const state = await audio.evaluate((element) => ({
+      paused: element.paused,
+      currentTime: element.currentTime,
+      duration: element.duration,
+      readyState: element.readyState,
+      networkState: element.networkState,
+      errorCode: element.error?.code || null,
+      buffered: Array.from({ length: element.buffered.length }, (_, index) => ({
+        start: element.buffered.start(index),
+        end: element.buffered.end(index),
+      })),
+    }))
+    expect(state.paused, JSON.stringify(state)).toBe(false)
+  } catch (error) {
+    const state = await audio.evaluate((element) => ({
+      paused: element.paused,
+      currentTime: element.currentTime,
+      duration: element.duration,
+      readyState: element.readyState,
+      networkState: element.networkState,
+      errorCode: element.error?.code || null,
+      errorMessage: element.error?.message || null,
+    }))
+    const diagnostics = await page.evaluate(() => window.__hjPlaybackDiagnostics || [])
+    throw new Error('Mobile autoplay regression: ' + JSON.stringify({
+      state,
+      diagnostics: diagnostics.slice(-12),
+      blockedActivityWrites,
+      cause: error.message,
+    }))
+  } finally {
+    await audio.evaluate((element) => element.pause()).catch(() => {})
+    await autoplayPolicy.detach()
+  }
+})
