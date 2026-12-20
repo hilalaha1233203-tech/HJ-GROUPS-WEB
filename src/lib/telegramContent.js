@@ -18,6 +18,20 @@ export function fileUrlFromId(fileId, mediaType = 'audio') {
   return data.publicUrl
 }
 
+export function isTelegramDuplicateImportKey({ storyId, messageId, sourcePeerId, importKey }) {
+  const id = Number(messageId)
+  const key = String(importKey || '').trim()
+  if (!Number.isSafeInteger(id) || id <= 0 || !key) return false
+  const story = String(storyId)
+  const peer = String(sourcePeerId || '').trim()
+  const canonicalKey = peer ? story + ':' + peer + ':' + String(id) : story + ':' + String(id)
+  const legacyKey = story + ':' + String(id)
+  const isStablePeer = /^-100\d+$/.test(peer)
+  // Pre-mapping rows used story_id:message_id. Accept only that exact legacy
+  // key when the row now carries a valid immutable channel peer ID.
+  return key !== canonicalKey && !(isStablePeer && key === legacyKey)
+}
+
 function normalizeStories(storyRows, episodeRows) {
   const episodesByStory = new Map()
 
@@ -27,15 +41,9 @@ function normalizeStories(storyRows, episodeRows) {
     const mediaType = ep.type === 'video' ? 'video' : 'audio'
     const importKey = String(ep.telegram_import_key || '').trim()
     const sourcePeerId = String(ep.telegram_source_peer_id || '').trim()
-    const canonicalImportKey = messageId
-      ? (sourcePeerId ? String(ep.story_id) + ':' + sourcePeerId + ':' + String(messageId) : String(ep.story_id) + ':' + String(messageId))
-      : ''
-    const isTelegramDuplicate = Boolean(
-      messageId &&
-      importKey &&
-      canonicalImportKey &&
-      importKey !== canonicalImportKey
-    )
+    const isTelegramDuplicate = isTelegramDuplicateImportKey({
+      storyId: ep.story_id, messageId, sourcePeerId, importKey,
+    })
 
     const sourceQuery = sourcePeerId ? `?source_peer_id=${encodeURIComponent(sourcePeerId)}` : ''
     const streamUrl = messageId && STREAMING_SERVER_URL
