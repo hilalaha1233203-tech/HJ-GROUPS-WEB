@@ -152,6 +152,7 @@ export default function SupportReportOverlay() {
       'Media type / access: ' + safeText(current.mediaType || 'unknown', 30) + ' / ' + safeText(current.accessType || 'unknown', 50),
       'Media route: ' + safeText(current.mediaPath || 'Not captured', 180),
       'Worker request ID: ' + safeText(current.requestId || 'Not captured', 100),
+      'Playback trace ID: ' + safeText(current.playbackTraceId || 'Not captured', 80),
       'Player state: ' + JSON.stringify(playerState),
       'Latest playback event: ' + safeText(current.event || 'Not captured', 40),
       'Detected browser error: ' + safeText(latestError || 'Not captured', 240),
@@ -164,7 +165,7 @@ export default function SupportReportOverlay() {
       'Device/Browser: ' + device.device,
       'Recent playback events:',
       ...(recentEvents.length ? recentEvents : ['No playback events captured']),
-    ].join('\\n')
+    ].join('\n')
     return report.slice(0, 3800)
   }
 
