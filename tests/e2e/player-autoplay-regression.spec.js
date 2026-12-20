@@ -5,14 +5,10 @@ test.use({
   isMobile: true,
   hasTouch: true,
   deviceScaleFactor: 2,
+  launchOptions: { args: ['--autoplay-policy=user-gesture-required'] },
 })
 
 test('mobile player keeps playing a previously failing cold-cache episode', async ({ page }) => {
-  const autoplayPolicy = await page.context().newCDPSession(page)
-  await autoplayPolicy.send('Emulation.setAutoplayPolicy', {
-    policy: 'document-user-activation-required',
-  })
-
   let blockedActivityWrites = 0
   await page.route('**/rest/v1/user_activity*', async (route) => {
     if (route.request().method() === 'POST') {
@@ -124,6 +120,5 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
     }), { cause: error })
   } finally {
     await audio.evaluate((element) => element.pause()).catch(() => {})
-    await autoplayPolicy.detach()
   }
 })
