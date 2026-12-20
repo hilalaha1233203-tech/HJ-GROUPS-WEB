@@ -4373,11 +4373,9 @@ export function App() {
       url.searchParams.set('kind', session.kind)
       url.searchParams.set('messageId', String(session.messageId))
       url.searchParams.set('sessionId', session.sessionId)
-      if (session.ticket) url.searchParams.set('ticket', session.ticket)
-      else {
-        const listenerId = getMediaListenerIdentity()
-        if (listenerId) url.searchParams.set('listenerId', listenerId)
-      }
+      const listenerId = session.listenerId || getMediaListenerIdentity()
+      if (listenerId) url.searchParams.set('listenerId', listenerId)
+      if (session.sourcePeerId) url.searchParams.set('source_peer_id', session.sourcePeerId)
       await fetch(url.toString(), { method: 'POST', cache: 'no-store' })
     } catch (error) {
       console.warn('Media listener end failed:', error)
@@ -4405,16 +4403,17 @@ export function App() {
       }
 
       let ticket = ''
+      let sourcePeerId = ''
       try {
         const mediaUrl = new URL(String(currentMediaSrc || ''))
         ticket = String(mediaUrl.searchParams.get('ticket') || '')
+        sourcePeerId = String(mediaUrl.searchParams.get('source_peer_id') || '')
       } catch {}
 
+      const listenerId = getMediaListenerIdentity()
+      if (listenerId) url.searchParams.set('listenerId', listenerId)
       if (ticket) url.searchParams.set('ticket', ticket)
-      else {
-        const listenerId = getMediaListenerIdentity()
-        if (listenerId) url.searchParams.set('listenerId', listenerId)
-      }
+      if (sourcePeerId) url.searchParams.set('source_peer_id', sourcePeerId)
 
       const response = await fetch(url.toString(), {
         method: 'POST',
@@ -4423,7 +4422,13 @@ export function App() {
       const payload = await response.json().catch(() => null)
       if (!response.ok || !payload?.sessionId) {
         console.warn('Media listener start failed:', payload?.error || response.status)
-        return
+        if (response.status === 429) {
+          const retryAfter = Math.max(1, Number(payload?.retryAfter) || 60)
+          const media = getMediaElement()
+          if (media && !media.paused) media.pause()
+          alert('Playback limit reached for this network/device. Please wait ' + retryAfter + ' seconds and try again.')
+        }
+        return false
       }
 
       mediaListenerSessionRef.current = {
@@ -4431,6 +4436,8 @@ export function App() {
         kind,
         messageId,
         ticket,
+        listenerId,
+        sourcePeerId,
       }
 
       mediaListenerHeartbeatRef.current = window.setInterval(() => {
@@ -4441,19 +4448,26 @@ export function App() {
         heartbeatUrl.searchParams.set('kind', session.kind)
         heartbeatUrl.searchParams.set('messageId', String(session.messageId))
         heartbeatUrl.searchParams.set('sessionId', session.sessionId)
-        if (session.ticket) heartbeatUrl.searchParams.set('ticket', session.ticket)
-        else {
-          const listenerId = getMediaListenerIdentity()
-          if (listenerId) heartbeatUrl.searchParams.set('listenerId', listenerId)
-        }
+        if (session.listenerId) heartbeatUrl.searchParams.set('listenerId', session.listenerId)
+        if (session.sourcePeerId) heartbeatUrl.searchParams.set('source_peer_id', session.sourcePeerId)
 
         void fetch(heartbeatUrl.toString(), {
           method: 'POST',
           cache: 'no-store',
+        }).then(async (heartbeatResponse) => {
+          if (heartbeatResponse.status === 429 || heartbeatResponse.status === 410) {
+            const heartbeatPayload = await heartbeatResponse.json().catch(() => null)
+            const retryAfter = Math.max(1, Number(heartbeatPayload?.retryAfter) || 60)
+            await stopMediaListener()
+            const media = getMediaElement()
+            if (media && !media.paused) media.pause()
+            alert('Playback session expired or was temporarily paused. Please retry in ' + retryAfter + ' seconds.')
+          }
         }).catch((error) => {
           console.warn('Media listener heartbeat failed:', error)
         })
-      }, 20_000)
+      }, 30_000)
+      return true
     } catch (error) {
       console.warn('Media listener start failed:', error)
     }
