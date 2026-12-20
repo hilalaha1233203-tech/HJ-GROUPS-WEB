@@ -1953,3 +1953,32 @@ Read-only Cloudflare Worker secret inventory confirms these secret names exist: 
 - Production remains **NO-GO** for source-pinned streaming cutover. The production catalog is intact, but source peer IDs and private source mappings are still absent.
 - Next required owner-side verification remains a valid MTProto session status and an authorized admin scan of the already-joined source channel. The scan must report saved mappings before a selected legacy episode is linked; then verify real playback, R2 cache fill, GET/HEAD/Range and seeking.
 - Keep all focused PRs Draft/unmerged. Do not modify the Telegram session, run a bulk mapping/import, alter Episode Analytics, change R2 lifecycle, or deploy to Production without the required explicit approval.
+
+
+## Section 33 — December 20 continuation: legacy link regression gate
+
+### Web PR #24 — corrected test and verified preview
+- Latest head: `4bfa8b92ffda1e9b04925fcf65552232988880a7`.
+- Quality Check run `50580175932`: **PASS**. This run completed dependency audits, lint, production build, all 194 unit tests, Pages route smoke checks, frontend secret-identifier checks, Auth/settings/security sanity, and final source checks.
+- The prior head's only failing test was a test-harness assertion: its regular expression over-escaped the dot in `query.select('id')`, and its source-range delimiter searched for a literal backslash-n rather than a newline. Both test assertions were corrected; application code was not weakened to satisfy the test.
+- Cloudflare Pages Preview for the latest head completed successfully: `https://6d861900.hj-groups-web.pages.dev`.
+- PR #24 remains Draft/open and mergeable. No production deployment, merge, database write, or live Telegram scan was performed.
+
+### Focused PR verification refresh
+- Web PR #25 UI refresh: Quality Check `50522594100` PASS; Playwright `50522594166` PASS (12 passed, 3 skipped, 0 failed).
+- Web PR #26 featured-story/player fixes: Quality Check `50520370729` PASS.
+- Web PR #27 Admin XLSX schema query correction: Quality Check `50520273060` PASS; authenticated XLSX download remains NOT VERIFIED.
+- Worker PR #19 preview CORS: verification runs `50516970795`, `50516970831`, and `50516970820` PASS.
+- Worker PR #20 private invite membership resolution: verification runs `50518012966` and `50518012849` PASS.
+- These PRs remain Draft/open and unmerged. Worker PR #19/#20 are not deployed to the live Worker.
+
+### Older Worker PR disposition
+- Worker PR #11 (Phase 1 feasibility docs): 3 commits ahead / 3 behind current Worker main; GitHub reports diverged and not mergeable.
+- Worker PR #12 (Phase 2 proof): 24 commits ahead / 3 behind current Worker main; GitHub reports diverged and not mergeable.
+- Worker PR #13 (Phase 3 Admin Scan + Add): 104 commits ahead / 3 behind current Worker main; its base is the old PR #12 branch rather than current main. Do not merge these historical branches as-is; current live Worker main already contains the scan-to-private-mapping implementation, while the current focused deltas are PR #19 and #20.
+- No stale PR was merged, force-pushed, or closed.
+
+### Release boundary unchanged
+- Production remains **NO-GO** for source-pinned streaming cutover. The 951 legacy episode rows remain unpinned; source mapping tables remain empty.
+- MTProto authorization, already-joined channel scan, selected episode link, real GET/HEAD/Range/seeking playback, R2 media cache fill/hit, and authenticated XLSX download remain NOT VERIFIED.
+- No production deploy, schema/data write, bulk mapping, Telegram session change, original media deletion, R2 lifecycle change, or Episode Analytics change was performed.
