@@ -5455,9 +5455,11 @@ export function App() {
 
       pendingFullBookTargetRef.current = targetPage
       pendingFullBookActionRef.current = onGranted
+      const readerSessionRunId = readerMediaSessionRunRef.current
 
       void resolveBookSource(readerBook, { previewOnly: false })
         .then((source) => {
+          if (readerSessionRunId !== readerMediaSessionRunRef.current) return
           const guardedSource = withMediaListenerIdentity(source)
           setReaderPreviewOnly(false)
           setReaderLoading(true)
@@ -5466,6 +5468,7 @@ export function App() {
           void startMediaListener(0, { item: readerBook, sourceUrl: guardedSource, kind: 'document' })
         })
         .catch((error) => {
+          if (readerSessionRunId !== readerMediaSessionRunRef.current) return
           pendingFullBookTargetRef.current = null
           pendingFullBookActionRef.current = null
           setReaderError(error?.message || 'Unable to load the unlocked book.')
