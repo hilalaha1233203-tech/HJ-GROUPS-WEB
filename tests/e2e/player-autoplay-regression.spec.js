@@ -132,7 +132,7 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
 
     await expect.poll(
       async () => page.evaluate((traceId) => (
-        (window.__hjPlaybackDiagnostics || []).some((item) => item?.playbackTraceId === traceId)
+        (window.__hjPlaybackDiagnostics || []).some((item) => (item && item.playbackTraceId) === traceId)
       ), playbackTraceId),
       { timeout: 5_000 },
       'the support diagnostics should capture the playback trace ID while streaming',
@@ -175,7 +175,7 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
     playbackProbe.dialogs.push({ type: dialog.type(), message: String(dialog.message()).slice(0, 240) })
     await dialog.dismiss().catch(() => {})
   })
-  page.on('pageerror', (error) => playbackProbe.pageErrors.push(String(error?.message || error).slice(0, 300)))
+  page.on('pageerror', (error) => playbackProbe.pageErrors.push(String((error && error.message) || error).slice(0, 300)))
   page.on('console', (message) => {
     if (message.type() === 'error') playbackProbe.consoleErrors.push(String(message.text()).slice(0, 300))
   })
