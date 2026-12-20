@@ -2047,8 +2047,8 @@ The earlier architecture note in Section 4 that excluded listener/heartbeat Dura
 
 ### Verification state
 
-- Streaming Worker integration tests, dependency audit and Wrangler dry-run have passed on the previous guard revision. Latest follow-up commit is undergoing a fresh CI cycle; do not call the latest head VERIFIED until all latest-head workflows complete.
-- HJ Web lint, production build, dependency audits and unit tests passed after the stale listener-start race and document-preview safety changes. Latest Web Quality Check commit: `e668541908c547651a93609174e80c54253a9126`.
+- Streaming Worker latest head `6c531a13ea7949e0d315213300f1589aee8b60ac`: Verify and Deploy workflow #62 completed SUCCESS; Verify streaming server #434 completed SUCCESS; MTProto Worker proof #45 completed SUCCESS. Worker integration suite: 68 passed, 0 failed (including real media-route per-device cooldown, session cap, cache-lock renewal and PDF/EPUB preview safety). Dependency audit, containerless source guard and Wrangler dry-run all passed. Production deploy job was SKIPPED because this is a Draft PR.
+- HJ Web latest head `2c523e86e4514148d1a1050fbe234d8849ee49f0`: Quality Check #1638 completed SUCCESS; lint, production build, dependency audits, Pages route smoke tests and all 210 unit tests passed (210 passed, 0 failed). Playwright Website Health job was SKIPPED by its workflow gate; no live browser E2E result is claimed.
 - GitHub inline review threads/review submissions on PR #21 and PR #32: none observed at this checkpoint.
 - Both PRs remain Draft and unmerged. No production deployment was performed.
 
