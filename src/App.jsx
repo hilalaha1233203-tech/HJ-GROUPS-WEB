@@ -2270,7 +2270,7 @@ export function App() {
         } else {
           query = query.eq(legacy ? 'episode_number' : 'number', Number(episodeNumber))
         }
-        return query
+        return query.select('id')
       }
 
       let response = await buildUpdateQuery('episodes', baseUpdate)
@@ -2288,6 +2288,9 @@ export function App() {
         }
         response = await buildUpdateQuery('episodes', legacyRow, true)
         if (response.error) throw response.error
+        if (!Array.isArray(response.data) || response.data.length !== 1 || Number(response.data[0]?.id) !== targetId) {
+          throw new Error('Legacy episode link did not update exactly the expected database row.')
+        }
 
         const metadata = {
           ...(updates.accessType !== undefined ? { access_type: serializeAccessType(updates.accessType) } : {}),
@@ -2302,7 +2305,11 @@ export function App() {
 
         for (const [column, value] of Object.entries(metadata)) {
           const metadataQuery = buildUpdateQuery('episodes', { [column]: value }, true)
-          const { error: metadataError } = await metadataQuery
+          const metadataResponse = await metadataQuery
+          const metadataError = metadataResponse.error
+          if (!metadataError && (!Array.isArray(metadataResponse.data) || metadataResponse.data.length !== 1 || Number(metadataResponse.data[0]?.id) !== targetId)) {
+            throw new Error('Legacy episode metadata update did not affect the expected database row.')
+          }
           if (
             metadataError &&
             !/column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205/i.test(
@@ -2312,6 +2319,10 @@ export function App() {
             throw metadataError
           }
         }
+      }
+
+      if (!Array.isArray(response.data) || response.data.length !== 1 || Number(response.data[0]?.id) !== targetId) {
+        throw new Error('Episode link did not update exactly the expected database row.')
       }
 
       try {
