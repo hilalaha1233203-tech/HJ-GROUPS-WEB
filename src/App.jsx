@@ -4913,6 +4913,11 @@ export function App() {
   }
 
   const handleMediaPause = () => {
+    // A pause event from the previous source can arrive after a new episode
+    // has already started on the shared media element. Do not let that stale
+    // event terminate the new episode's listener session.
+    const media = getMediaElement()
+    if (!media || !media.paused) return
     void stopMediaListener()
   }
 
