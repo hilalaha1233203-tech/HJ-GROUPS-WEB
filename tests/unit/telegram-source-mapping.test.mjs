@@ -65,6 +65,7 @@ test('Catalog and player preserve source peer identity for audio, video and book
   assert.match(normalizer, /telegram_source_peer_id/)
   assert.match(normalizer, /telegramSourcePeerId/)
   assert.match(secureMedia, /source_peer_id=/)
+  assert.match(secureMedia, /\^-100\\d\+\$/)
   assert.match(secureMedia, /immutable channel peer\/access mapping/)
 })
 
