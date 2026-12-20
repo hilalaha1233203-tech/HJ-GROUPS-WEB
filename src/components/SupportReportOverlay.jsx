@@ -164,7 +164,7 @@ export default function SupportReportOverlay() {
       'Device/Browser: ' + device.device,
       'Recent playback events:',
       ...(recentEvents.length ? recentEvents : ['No playback events captured']),
-    ].join('\\n')
+    ].join('\n')
     return report.slice(0, 3800)
   }
 
