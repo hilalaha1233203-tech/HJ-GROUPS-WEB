@@ -4367,6 +4367,11 @@ export function App() {
     if (typeof window === 'undefined') return
     const episode = currentEpisode || {}
     const story = currentStory || {}
+    const sourceMapping = episode.telegram_source_mapping && typeof episode.telegram_source_mapping === 'object'
+      ? episode.telegram_source_mapping
+      : episode.source_mapping && typeof episode.source_mapping === 'object'
+        ? episode.source_mapping
+        : {}
     const mediaUrl = String(media?.currentSrc || media?.src || currentMediaSrc || '')
     const mediaPath = (() => {
       try {
@@ -4400,13 +4405,23 @@ export function App() {
       requestId,
       event: String(eventName || 'unknown').slice(0, 40),
       at: new Date().toISOString(),
-      storyId: story.id ?? null,
-      storyTitle: String(story.title || '').slice(0, 120),
-      episodeId: episode.id ?? null,
-      episodeNumber: episode.number ?? episode.episode_number ?? null,
-      episodeTitle: String(episode.title || '').slice(0, 160),
-      telegramMessageId: episode.telegram_message_id ?? episode.telegramMessageId ?? null,
-      sourcePeerId: episode.telegram_source_peer_id ?? episode.telegramSourcePeerId ?? null,
+      storyId: story.id ?? story.story_id ?? null,
+      storyTitle: String(story.title || story.name || '').slice(0, 120),
+      episodeId: episode.id ?? episode.episode_id ?? null,
+      episodeNumber: episode.number ?? episode.episode_number ?? episode.episodeNumber ?? null,
+      episodeTitle: String(episode.title || episode.episode_title || '').slice(0, 160),
+      telegramMessageId: episode.telegram_message_id ?? episode.telegramMessageId ?? sourceMapping.message_id ?? sourceMapping.telegram_message_id ?? null,
+      sourcePeerId: episode.telegram_source_peer_id ?? episode.telegramSourcePeerId ?? episode.source_peer_id ?? sourceMapping.peer_id ?? sourceMapping.source_peer_id ?? null,
+      sourceDocumentId: episode.telegram_source_document_id ?? episode.telegramSourceDocumentId ?? sourceMapping.document_id ?? sourceMapping.telegram_source_document_id ?? null,
+      sourceFileSize: episode.telegram_source_file_size ?? episode.telegramSourceFileSize ?? episode.file_size ?? episode.fileSize ?? sourceMapping.file_size ?? null,
+      sourceMimeType: episode.telegram_source_mime_type ?? episode.telegramSourceMimeType ?? episode.mime_type ?? episode.mimeType ?? sourceMapping.mime_type ?? null,
+      sourceFileName: episode.telegram_source_file_name ?? episode.telegramSourceFileName ?? episode.file_name ?? episode.fileName ?? sourceMapping.file_name ?? null,
+      sourceFileUniqueId: episode.telegram_source_file_unique_id ?? episode.telegramSourceFileUniqueId ?? sourceMapping.file_unique_id ?? sourceMapping.telegram_source_file_unique_id ?? null,
+      sourceMappingStatus: episode.telegram_source_mapping_status ?? episode.source_mapping_status ?? sourceMapping.status ?? null,
+      sourceMappingUpdatedAt: episode.telegram_source_mapped_at ?? episode.source_mapping_updated_at ?? sourceMapping.updated_at ?? sourceMapping.created_at ?? null,
+      sourceMappingError: episode.telegram_source_mapping_error ?? sourceMapping.error ?? null,
+      sourceAccessHashPresent: Boolean(episode.telegram_source_access_hash ?? episode.telegramSourceAccessHash ?? sourceMapping.access_hash),
+      // Never include the access-hash value, MTProto session, ticket, or auth token.
       mediaType: episode.type || null,
       accessType: episode.accessType ?? episode.access_type ?? null,
       mediaPath,
