@@ -68,7 +68,33 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
     { timeout: 30_000 },
   )
   await episodeButton.click()
-  const mediaResponse = await mediaResponsePromise
+  let mediaResponse
+  try {
+    mediaResponse = await mediaResponsePromise
+  } catch (error) {
+    const browserState = await page.evaluate(() => {
+      const audio = document.querySelector('audio')
+      return {
+        url: location.pathname,
+        audioPresent: Boolean(audio),
+        audioSrc: audio ? (audio.currentSrc || audio.src || '').split('?')[0] : null,
+        paused: audio?.paused ?? null,
+        readyState: audio?.readyState ?? null,
+        networkState: audio?.networkState ?? null,
+        errorCode: audio?.error?.code ?? null,
+        playerVisible: Boolean(document.querySelector('.audio-player, .full-player, [class*="player"]')),
+        adminNavVisible: Boolean(document.querySelector('.bottom-nav.admin-bottom-nav')),
+      }
+    })
+    throw new Error('Protected playback did not issue the expected Worker request: ' + JSON.stringify({
+      browserState,
+      playbackProbe: {
+        ...playbackProbe,
+        diagnostics: (window.__hjPlaybackDiagnostics || []).slice(-12),
+      },
+      cause: error.message,
+    }), { cause: error })
+  }
   expect(mediaResponse.status()).toBe(206)
   expect(mediaResponse.headers()['content-type'] || '').toMatch(/^audio\//i)
   expect(mediaResponse.headers()['content-range'] || '').toMatch(/^bytes \d+-\d+\/20952828$/)
@@ -144,6 +170,27 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
 
 
 test('admin-authorized mobile player streams a protected cold-cache episode without pausing', async ({ page }) => {
+  const playbackProbe = { dialogs: [], pageErrors: [], consoleErrors: [], requests: [], responses: [] }
+  page.on('dialog', async (dialog) => {
+    playbackProbe.dialogs.push({ type: dialog.type(), message: String(dialog.message()).slice(0, 240) })
+    await dialog.dismiss().catch(() => {})
+  })
+  page.on('pageerror', (error) => playbackProbe.pageErrors.push(String(error?.message || error).slice(0, 300)))
+  page.on('console', (message) => {
+    if (message.type() === 'error') playbackProbe.consoleErrors.push(String(message.text()).slice(0, 300))
+  })
+  page.on('request', (request) => {
+    try {
+      const url = new URL(request.url())
+      if (/\\/(audio|video|media-ticket|api)\\//.test(url.pathname)) playbackProbe.requests.push({ method: request.method(), path: url.pathname })
+    } catch {}
+  })
+  page.on('response', (response) => {
+    try {
+      const url = new URL(response.url())
+      if (/\\/(audio|video|media-ticket|api)\\//.test(url.pathname)) playbackProbe.responses.push({ status: response.status(), path: url.pathname })
+    } catch {}
+  })
   test.skip(
     !process.env.E2E_ADMIN_EMAIL || !process.env.E2E_ADMIN_PASSWORD,
     'Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD to verify protected playback.',
