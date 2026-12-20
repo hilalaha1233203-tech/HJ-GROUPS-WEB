@@ -4389,7 +4389,7 @@ body:has(.reader-overlay:not(.reader-minimized)),
     height: auto;
     min-height: 0;
     padding: 16px;
-    gap: 12px;
+    gap: 10px;
     align-items: stretch;
   }
 
@@ -4405,6 +4405,7 @@ body:has(.reader-overlay:not(.reader-minimized)),
 
   .hero-copy p {
     margin-bottom: 0;
+    -webkit-line-clamp: 2;
   }
 
   .hero-actions {
