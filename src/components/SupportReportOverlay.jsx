@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 
 const SUPPORT_BOT = 'https://t.me/hjgroups_contact_bot'
 const ISSUE_TYPES = [
@@ -11,12 +11,61 @@ const ISSUE_TYPES = [
   'Other',
 ]
 
+function safeText(value, maxLength = 240) {
+  return String(value ?? '')
+    .replace(/(access[_-]?token|refresh[_-]?token|authorization|ticket|session|access[_-]?hash|api[_-]?hash|bot[_-]?token)=([^&\\s]+)/gi, '$1=[redacted]')
+    .replace(/https?:\\/\\/[^\\s"'<>]+/gi, (raw) => {
+      try {
+        const url = new URL(raw)
+        return url.origin + url.pathname
+      } catch {
+        return raw.split('?')[0]
+      }
+    })
+    .slice(0, maxLength)
+}
+
+function sanitizeDiagnostic(value) {
+  if (!value || typeof value !== 'object') return null
+  const textFields = [
+    'event', 'at', 'storyId', 'storyTitle', 'episodeId', 'episodeNumber',
+    'episodeTitle', 'telegramMessageId', 'sourcePeerId', 'mediaType',
+    'accessType', 'mediaPath', 'mediaErrorMessage', 'errorName', 'errorMessage',
+    'visibility',
+  ]
+  const numberFields = [
+    'mediaErrorCode', 'networkState', 'readyState', 'currentTime', 'duration',
+  ]
+  const result = {}
+  for (const key of textFields) {
+    if (value[key] !== undefined && value[key] !== null && value[key] !== '') {
+      result[key] = safeText(value[key], key === 'mediaPath' ? 180 : 160)
+    }
+  }
+  for (const key of numberFields) {
+    if (Number.isFinite(Number(value[key]))) result[key] = Number(value[key])
+  }
+  for (const key of ['paused', 'ended', 'online']) {
+    if (typeof value[key] === 'boolean') result[key] = value[key]
+  }
+  if (Array.isArray(value.buffered)) {
+    result.buffered = value.buffered.slice(0, 4).map((range) => ({
+      start: Number(Number(range.start).toFixed(2)),
+      end: Number(Number(range.end).toFixed(2)),
+    }))
+  }
+  return result
+}
+
 function getDeviceDetails() {
   return {
-    page: window.location.href,
+    page: window.location.origin + window.location.pathname,
     time: new Date().toISOString(),
-    device: navigator.userAgent,
-    language: navigator.language || 'unknown',
+    device: safeText(navigator.userAgent, 260),
+    platform: safeText(navigator.userAgentData?.platform || navigator.platform || 'unknown', 80),
+    language: safeText(navigator.language || 'unknown', 40),
+    online: navigator.onLine,
+    viewport: window.innerWidth + 'x' + window.innerHeight,
   }
 }
 
@@ -26,47 +75,95 @@ export default function SupportReportOverlay() {
   const [details, setDetails] = useState('')
   const [screenshot, setScreenshot] = useState(null)
   const [latestError, setLatestError] = useState('')
+  const [diagnostics, setDiagnostics] = useState([])
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     const onError = (event) => {
-      const message = String(event?.message || event?.error?.message || 'Unexpected website error').slice(0, 240)
+      const message = safeText(event?.message || event?.error?.message || 'Unexpected website error', 240)
       setLatestError(message)
-      setStatus('An error was detected. You can report it to HJ GROUPS Support.')
+      setStatus('A browser error was detected. You can report it to HJ GROUPS Support.')
     }
     const onRejection = (event) => {
-      const message = String(event?.reason?.message || event?.reason || 'Unexpected background error').slice(0, 240)
+      const message = safeText(event?.reason?.message || event?.reason || 'Unexpected background error', 240)
       setLatestError(message)
       setStatus('A background error was detected. You can report it to HJ GROUPS Support.')
     }
+    const onPlaybackDiagnostic = (event) => {
+      const diagnostic = sanitizeDiagnostic(event?.detail)
+      if (!diagnostic) return
+      setDiagnostics((previous) => [...previous.slice(-19), diagnostic])
+      if (['error', 'play_rejected', 'media_load_failed', 'source_resolve_failed', 'stalled'].includes(diagnostic.event)) {
+        setLatestError(safeText(
+          diagnostic.errorMessage || diagnostic.mediaErrorMessage ||
+          diagnostic.event + (diagnostic.mediaErrorCode ? ' (media error ' + diagnostic.mediaErrorCode + ')' : ''),
+          240,
+        ))
+        setStatus('A playback problem was detected. The report will include story, episode and Telegram source details.')
+      }
+    }
     window.addEventListener('error', onError)
     window.addEventListener('unhandledrejection', onRejection)
+    window.addEventListener('hj-playback-diagnostic', onPlaybackDiagnostic)
     return () => {
       window.removeEventListener('error', onError)
       window.removeEventListener('unhandledrejection', onRejection)
+      window.removeEventListener('hj-playback-diagnostic', onPlaybackDiagnostic)
     }
   }, [])
 
-  const reportText = useMemo(() => {
+  const buildReportText = () => {
     const device = getDeviceDetails()
-    return [
+    const current = diagnostics[diagnostics.length - 1] || {}
+    const playerState = {
+      mediaErrorCode: current.mediaErrorCode ?? null,
+      mediaErrorMessage: current.mediaErrorMessage || null,
+      networkState: current.networkState ?? null,
+      readyState: current.readyState ?? null,
+      paused: current.paused ?? null,
+      ended: current.ended ?? null,
+      currentTime: current.currentTime ?? null,
+      duration: current.duration ?? null,
+      buffered: current.buffered || [],
+      online: current.online ?? device.online,
+    }
+    const recentEvents = diagnostics.slice(-10).map((item) => JSON.stringify(item))
+    const report = [
       'HJ GROUPS — SUPPORT REPORT',
       'Issue: ' + issueType,
-      'Details: ' + (details.trim() || 'Not provided'),
-      'Detected error: ' + (latestError || 'Not captured'),
+      'User description: ' + safeText(details.trim() || 'Not provided', 900),
+      'Story title: ' + safeText(current.storyTitle || 'Not captured', 140),
+      'Story ID: ' + safeText(current.storyId || 'Not captured', 100),
+      'Episode DB ID: ' + safeText(current.episodeId || 'Not captured', 80),
+      'Episode number: ' + safeText(current.episodeNumber || 'Not captured', 40),
+      'Episode title: ' + safeText(current.episodeTitle || 'Not captured', 180),
+      'Telegram message ID: ' + safeText(current.telegramMessageId || 'Not captured', 60),
+      'Telegram source peer ID: ' + safeText(current.sourcePeerId || 'Not captured', 60),
+      'Media type / access: ' + safeText(current.mediaType || 'unknown', 30) + ' / ' + safeText(current.accessType || 'unknown', 50),
+      'Media route: ' + safeText(current.mediaPath || 'Not captured', 180),
+      'Player state: ' + JSON.stringify(playerState),
+      'Latest playback event: ' + safeText(current.event || 'Not captured', 40),
+      'Detected browser error: ' + safeText(latestError || 'Not captured', 240),
       'Page: ' + device.page,
       'Time (UTC): ' + device.time,
+      'Online: ' + device.online,
+      'Viewport: ' + device.viewport,
+      'Platform: ' + device.platform,
       'Language: ' + device.language,
       'Device/Browser: ' + device.device,
-    ].join('\n')
-  }, [issueType, details, latestError])
+      'Recent playback events:',
+      ...(recentEvents.length ? recentEvents : ['No playback events captured']),
+    ].join('\\n')
+    return report.slice(0, 3800)
+  }
 
   const submit = async (event) => {
     event.preventDefault()
     setBusy(true)
     setStatus('')
     try {
+      const reportText = buildReportText()
       const files = screenshot ? [screenshot] : []
       const canShareFiles = files.length && navigator.canShare?.({ files })
       if (navigator.share && (!files.length || canShareFiles)) {
@@ -75,7 +172,7 @@ export default function SupportReportOverlay() {
           text: reportText,
           ...(canShareFiles ? { files } : {}),
         })
-        setStatus('Share sheet opened. Select @hjgroups_contact_bot and tap Send.')
+        setStatus('Share sheet opened. Select Telegram, open @hjgroups_contact_bot and tap Send.')
         setOpen(false)
         return
       }
@@ -92,16 +189,16 @@ export default function SupportReportOverlay() {
         document.execCommand('copy')
         input.remove()
       }
+      setStatus('Report copied. Opening @hjgroups_contact_bot…')
       window.location.href = SUPPORT_BOT
-      setStatus(screenshot
-        ? 'Report copied. In Telegram, open the bot, paste the report and attach your selected screenshot.'
-        : 'Report copied. In Telegram, open the bot, paste the report and tap Send.')
     } catch (error) {
       if (error?.name !== 'AbortError') setStatus('Could not open the share sheet. Please try again or open the support bot directly.')
     } finally {
       setBusy(false)
     }
   }
+
+  const latestDiagnostic = diagnostics[diagnostics.length - 1]
 
   return (
     <>
@@ -125,19 +222,24 @@ export default function SupportReportOverlay() {
         </div>
       )}
       <button className="hj-support-launcher" type="button" onClick={() => setOpen(true)} aria-label="Report a problem to HJ GROUPS Support">
-        <span className="hj-support-dot" /> {latestError ? 'Report an Error' : 'Report a Problem'}
+        <span className="hj-support-dot" /> {latestError ? 'Report a Playback Error' : 'Report a Problem'}
       </button>
       {open && (
         <div className="hj-support-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false) }}>
           <form className="hj-support-modal" onSubmit={submit} aria-label="HJ GROUPS support report">
             <h2>Report a Problem</h2>
-            <p>Issue details and page/device information will be added automatically. You can attach a screenshot before sending it to our Telegram support bot.</p>
+            <p>Story, episode, Telegram message ID, player state and recent playback events are added automatically. You can attach a screenshot before sharing the report to our Telegram support bot.</p>
+            {latestDiagnostic && (
+              <div className="hj-support-status">
+                Captured: {safeText(latestDiagnostic.storyTitle || 'Story', 80)} · Episode {safeText(latestDiagnostic.episodeNumber || '—', 20)} · Telegram message {safeText(latestDiagnostic.telegramMessageId || '—', 30)}
+              </div>
+            )}
             <label htmlFor="hj-support-type">Issue type</label>
             <select id="hj-support-type" value={issueType} onChange={(event) => setIssueType(event.target.value)}>
               {ISSUE_TYPES.map((item) => <option key={item}>{item}</option>)}
             </select>
             <label htmlFor="hj-support-details">Describe the issue</label>
-            <textarea id="hj-support-details" value={details} onChange={(event) => setDetails(event.target.value)} placeholder="Example: Episode 25 loads but audio does not start…" maxLength={2000} />
+            <textarea id="hj-support-details" value={details} onChange={(event) => setDetails(event.target.value)} placeholder="Example: Episode 25 loads but audio does not start…" maxLength={1200} />
             <label htmlFor="hj-support-shot">Screenshot (optional, max 8 MB)</label>
             <input id="hj-support-shot" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => {
               const file = event.target.files?.[0] || null
@@ -153,7 +255,7 @@ export default function SupportReportOverlay() {
             {latestError && <div className="hj-support-status">Detected error: {latestError}</div>}
             <div className="hj-support-actions">
               <button type="button" onClick={() => setOpen(false)}>Cancel</button>
-              <button type="submit" disabled={busy}>{busy ? 'Preparing…' : 'Send to Telegram'}</button>
+              <button type="submit" disabled={busy}>{busy ? 'Preparing…' : 'Share with Telegram'}</button>
             </div>
             {status && <div className="hj-support-status" role="status">{status}</div>}
             <p style={{marginTop:12,marginBottom:0}}>Telegram: <a href={SUPPORT_BOT} target="_blank" rel="noreferrer" style={{color:'#aeb4ff'}}>@hjgroups_contact_bot</a></p>
