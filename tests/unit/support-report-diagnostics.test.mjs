@@ -1,0 +1,71 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+
+const app = fs.readFileSync('src/App.jsx', 'utf8')
+const support = fs.readFileSync('src/components/SupportReportOverlay.jsx', 'utf8')
+
+test('player diagnostics include story, episode, Telegram source and media state', () => {
+  const start = app.indexOf('const emitPlaybackDiagnostic')
+  const end = app.indexOf('const getMediaListenerIdentity', start)
+  assert.ok(start >= 0 && end > start, 'playback diagnostic helper must exist')
+  const helper = app.slice(start, end)
+  for (const field of [
+    'storyId', 'storyTitle', 'episodeId', 'episodeNumber', 'episodeTitle',
+    'telegramMessageId', 'sourcePeerId', 'sourceDocumentId', 'sourceFileSize',
+    'sourceMimeType', 'sourceFileName', 'sourceFileUniqueId', 'sourceMappingStatus',
+    'sourceMappingUpdatedAt', 'sourceMappingError', 'sourceAccessHashPresent',
+    'requestId', 'mediaType', 'accessType', 'mediaPath', 'mediaErrorCode',
+    'networkState', 'readyState', 'paused', 'ended', 'currentTime', 'duration', 'buffered',
+  ]) {
+    assert.match(helper, new RegExp('\\b' + field + '\\b'), 'missing diagnostic field: ' + field)
+  }
+  assert.match(helper, /new CustomEvent\('hj-playback-diagnostic'/)
+  assert.match(helper, /mediaUrl\.split\('\?'\)/)
+  assert.match(helper, /performance\.getEntriesByName\(mediaUrl\)/)
+  assert.match(helper, /serverTiming\?\.find\(\(item\) => item\.name === 'hj'\)/)
+  const detailStart = helper.indexOf('const detail = {')
+  const detailEnd = helper.indexOf('window.dispatchEvent', detailStart)
+  const detail = helper.slice(detailStart, detailEnd)
+  assert.doesNotMatch(detail, /(?:telegram_)?source_access_hash\s*[:=]|(?:source)?accessHash\s*[:=]|ticket\s*[:=]|authorization\s*[:=]/i)
+  assert.match(detail, /sourceAccessHashPresent:\s*Boolean\(/)
+})
+
+test('audio and video emit buffering, failure and playback lifecycle events', () => {
+  for (const eventName of ['onLoadStart', 'onCanPlay', 'onPlaying', 'onWaiting', 'onStalled', 'onError']) {
+    assert.ok(app.includes(eventName + '={handleMediaDiagnostic}') || app.includes(eventName + '={(event)'), 'missing media event: ' + eventName)
+  }
+  assert.match(app, /emitPlaybackDiagnostic\('play_rejected'/)
+  assert.match(app, /emitPlaybackDiagnostic\('source_resolve_failed'/)
+  assert.match(app, /emitPlaybackDiagnostic\('pause'/)
+})
+
+test('support report includes exact content identity and a bounded playback event trail', () => {
+  for (const field of [
+    'Story ID:', 'Episode DB ID:', 'Episode number:', 'Telegram message ID:',
+    'Telegram source peer ID:', 'Telegram document ID:', 'Source file size:',
+    'Source MIME / file name:', 'Source file unique ID:', 'Source mapping status / updated:',
+    'Access hash present (value withheld):', 'Media route:', 'Worker request ID:',
+    'Player state:', 'Recent playback events:',
+  ]) assert.ok(support.includes(field), 'missing support report field: ' + field)
+  assert.match(support, /diagnostics\.slice\(-10\)/)
+  assert.match(support, /report\.slice\(0, 3800\)/)
+  assert.match(support, /hj-playback-diagnostic/)
+  assert.match(support, /https:\/\/t\.me\/hjgroups_contact_bot/)
+})
+
+test('support report redacts sensitive URL query values and never serializes access hashes', () => {
+  assert.match(support, /access\[_-\]\?hash/)
+  assert.match(support, /authorization/)
+  const start = support.indexOf('const buildReportText')
+  const end = support.indexOf('const submit', start)
+  const builder = support.slice(start, end)
+  assert.doesNotMatch(builder, /current\.(?:sourceAccessHash|accessHash|telegram_source_access_hash)\b(?!Present)|bot_token/i)
+  assert.match(builder, /current\.sourceAccessHashPresent/)
+  assert.match(support, /window\.location\.origin \+ window\.location\.pathname/)
+})
+
+test('support screenshot remains optional and size-limited', () => {
+  assert.match(support, /file\.size > 8 \* 1024 \* 1024/)
+  assert.match(support, /accept="image\/png,image\/jpeg,image\/webp"/)
+})

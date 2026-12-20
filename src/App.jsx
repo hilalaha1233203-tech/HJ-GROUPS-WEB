@@ -4361,6 +4361,91 @@ export function App() {
         ? videoRef.current
         : audioRef.current
 
+  // Emit a privacy-safe playback snapshot for the in-app support report.
+  // Never include Telegram access hashes, tickets, auth headers, or URL query strings.
+  const emitPlaybackDiagnostic = (eventName, media = getMediaElement(), extra = {}) => {
+    if (typeof window === 'undefined') return
+    const episode = currentEpisode || {}
+    const story = currentStory || {}
+    const sourceMapping = episode.telegram_source_mapping && typeof episode.telegram_source_mapping === 'object'
+      ? episode.telegram_source_mapping
+      : episode.source_mapping && typeof episode.source_mapping === 'object'
+        ? episode.source_mapping
+        : {}
+    const mediaUrl = String(media?.currentSrc || media?.src || currentMediaSrc || '')
+    const mediaPath = (() => {
+      try {
+        return new URL(mediaUrl, window.location.href).pathname
+      } catch {
+        return mediaUrl.split('?')[0].slice(0, 300)
+      }
+    })()
+    const buffered = []
+    try {
+      for (let index = 0; media?.buffered && index < media.buffered.length && index < 4; index += 1) {
+        buffered.push({
+          start: Number(media.buffered.start(index).toFixed(2)),
+          end: Number(media.buffered.end(index).toFixed(2)),
+        })
+      }
+    } catch {}
+
+    const requestId = (() => {
+      try {
+        if (typeof performance === 'undefined') return null
+        const entries = performance.getEntriesByName(mediaUrl).filter((entry) => entry.entryType === 'resource')
+        const latestEntry = entries[entries.length - 1]
+        return latestEntry?.serverTiming?.find((item) => item.name === 'hj')?.description || null
+      } catch {
+        return null
+      }
+    })()
+    // Never include the Telegram access-hash value, MTProto session, media ticket, or auth token.
+    const detail = {
+      ...extra,
+      requestId,
+      event: String(eventName || 'unknown').slice(0, 40),
+      at: new Date().toISOString(),
+      storyId: story.id ?? story.story_id ?? null,
+      storyTitle: String(story.title || story.name || '').slice(0, 120),
+      episodeId: episode.id ?? episode.episode_id ?? null,
+      episodeNumber: episode.number ?? episode.episode_number ?? episode.episodeNumber ?? null,
+      episodeTitle: String(episode.title || episode.episode_title || '').slice(0, 160),
+      telegramMessageId: episode.telegram_message_id ?? episode.telegramMessageId ?? episode.telegram_source_message_id ?? episode.source_message_id ?? sourceMapping.message_id ?? sourceMapping.telegram_message_id ?? null,
+      sourcePeerId: episode.telegram_source_peer_id ?? episode.telegramSourcePeerId ?? episode.source_peer_id ?? episode.telegram_channel_id ?? episode.channel_id ?? sourceMapping.peer_id ?? sourceMapping.source_peer_id ?? sourceMapping.channel_id ?? null,
+      sourceDocumentId: episode.telegram_source_document_id ?? episode.telegramSourceDocumentId ?? episode.telegram_document_id ?? episode.document_id ?? sourceMapping.document_id ?? sourceMapping.telegram_source_document_id ?? null,
+      sourceFileSize: episode.telegram_source_file_size ?? episode.telegramSourceFileSize ?? episode.telegram_file_size ?? episode.file_size ?? episode.fileSize ?? sourceMapping.file_size ?? null,
+      sourceMimeType: episode.telegram_source_mime_type ?? episode.telegramSourceMimeType ?? episode.telegram_mime_type ?? episode.mime_type ?? episode.mimeType ?? sourceMapping.mime_type ?? null,
+      sourceFileName: episode.telegram_source_file_name ?? episode.telegramSourceFileName ?? episode.telegram_file_name ?? episode.file_name ?? episode.fileName ?? sourceMapping.file_name ?? null,
+      sourceFileUniqueId: episode.telegram_source_file_unique_id ?? episode.telegramSourceFileUniqueId ?? episode.telegram_file_unique_id ?? sourceMapping.file_unique_id ?? sourceMapping.telegram_source_file_unique_id ?? null,
+      sourceMappingStatus: episode.telegram_source_mapping_status ?? episode.source_mapping_status ?? sourceMapping.status ?? null,
+      sourceMappingUpdatedAt: episode.telegram_source_mapped_at ?? episode.source_mapping_updated_at ?? sourceMapping.updated_at ?? sourceMapping.created_at ?? null,
+      sourceMappingError: episode.telegram_source_mapping_error ?? sourceMapping.error ?? null,
+      sourceAccessHashPresent: Boolean(episode.telegram_source_access_hash ?? episode.telegramSourceAccessHash ?? sourceMapping.access_hash),
+      mediaType: episode.type || null,
+      accessType: episode.accessType ?? episode.access_type ?? null,
+      mediaPath,
+      mediaErrorCode: media?.error?.code ?? null,
+      mediaErrorMessage: String(media?.error?.message || '').slice(0, 240),
+      networkState: media?.networkState ?? null,
+      readyState: media?.readyState ?? null,
+      paused: typeof media?.paused === 'boolean' ? media.paused : null,
+      ended: typeof media?.ended === 'boolean' ? media.ended : null,
+      currentTime: Number.isFinite(Number(media?.currentTime)) ? Number(media.currentTime.toFixed(2)) : null,
+      duration: Number.isFinite(Number(media?.duration)) ? Number(media.duration.toFixed(2)) : null,
+      buffered,
+      online: typeof navigator !== 'undefined' ? navigator.onLine : null,
+      visibility: typeof document !== 'undefined' ? document.visibilityState : null,
+    }
+    window.dispatchEvent(new CustomEvent('hj-playback-diagnostic', { detail }))
+  }
+
+  const handleMediaDiagnostic = (event) => {
+    const media = event?.currentTarget || getMediaElement()
+    if (!media || media !== getMediaElement()) return
+    emitPlaybackDiagnostic(event?.type || 'media_event', media)
+  }
+
   const getMediaListenerIdentity = () => {
     if (typeof window === 'undefined') return ''
     if (anonymousListenerIdRef.current) return anonymousListenerIdRef.current
@@ -4590,7 +4675,11 @@ export function App() {
         await media.play()
 
         setIsPlaying(true)
-      } catch {
+      } catch (error) {
+        emitPlaybackDiagnostic('play_rejected', media, {
+          errorName: String(error?.name || 'Error').slice(0, 80),
+          errorMessage: String(error?.message || error || 'Media play was rejected').slice(0, 240),
+        })
         setIsPlaying(false)
       }
     }
@@ -4665,11 +4754,19 @@ export function App() {
         const playPromise = media.play()
         playPromise?.then(() => setIsPlaying(true)).catch((error) => {
           console.error('Media play failed:', error)
+          emitPlaybackDiagnostic('play_rejected', media, {
+            errorName: String(error?.name || 'Error').slice(0, 80),
+            errorMessage: String(error?.message || error || 'Media play was rejected').slice(0, 240),
+          })
           clearMediaLoadingNotice()
           setIsPlaying(false)
         })
       } catch (error) {
         console.error('Media load failed:', error)
+        emitPlaybackDiagnostic('media_load_failed', media, {
+          errorName: String(error?.name || 'Error').slice(0, 80),
+          errorMessage: String(error?.message || error || 'Media load failed').slice(0, 240),
+        })
         clearMediaLoadingNotice()
         setIsPlaying(false)
       }
@@ -4701,6 +4798,10 @@ export function App() {
     } catch (error) {
       if (runId !== mediaResolveRunRef.current) return
       console.error('Media access failed:', error)
+      emitPlaybackDiagnostic('source_resolve_failed', getMediaElement(), {
+        errorName: String(error?.name || 'Error').slice(0, 80),
+        errorMessage: String(error?.message || error || 'Media source could not be resolved').slice(0, 240),
+      })
       clearMediaLoadingNotice()
       setIsPlaying(false)
       alert(error?.message || 'Unable to start this content. Please sign in or unlock it first.')
@@ -4889,6 +4990,7 @@ export function App() {
     }
 
   const handleMediaPlay = () => {
+    emitPlaybackDiagnostic('play', getMediaElement())
     const analyticsMedia = analyticsCurrentMediaRef.current
     const episode = analyticsMedia?.episode || currentEpisode
     const story = analyticsMedia?.story || currentStory
@@ -4917,6 +5019,7 @@ export function App() {
     // player has switched to the other media kind.
     const media = event?.currentTarget || getMediaElement()
     if (!media || media !== getMediaElement() || !media.paused) return
+    emitPlaybackDiagnostic('pause', media)
     // The shared element can dispatch a late pause for its previous source
     // after a newly selected episode has already resumed playback.
     void stopMediaListener()
@@ -4929,6 +5032,7 @@ export function App() {
 
       clearMediaLoadingNotice()
       if (!media) return
+      emitPlaybackDiagnostic('loadedmetadata', media)
 
       setDuration(
         Number.isFinite(
@@ -4941,6 +5045,7 @@ export function App() {
 
   const handleEnded =
     () => {
+      emitPlaybackDiagnostic('ended', getMediaElement())
       void stopMediaListener()
       const analyticsMedia = analyticsCurrentMediaRef.current
       const episode = analyticsMedia?.episode || currentEpisode
@@ -8360,6 +8465,16 @@ export function App() {
             onLoadedMetadata={
               handleLoadedMetadata
             }
+            onLoadStart={handleMediaDiagnostic}
+            onCanPlay={handleMediaDiagnostic}
+            onPlaying={handleMediaDiagnostic}
+            onWaiting={handleMediaDiagnostic}
+            onStalled={handleMediaDiagnostic}
+            onSuspend={handleMediaDiagnostic}
+            onAbort={handleMediaDiagnostic}
+            onEmptied={handleMediaDiagnostic}
+            onSeeking={handleMediaDiagnostic}
+            onSeeked={handleMediaDiagnostic}
             onPlay={handleMediaPlay}
             onPause={handleMediaPause}
             onTimeUpdate={
@@ -8368,10 +8483,11 @@ export function App() {
             onEnded={
               handleEnded
             }
-            onError={() => {
+            onError={(event) => {
+              handleMediaDiagnostic(event)
               console.error('Media playback failed:', currentEpisode?.src)
               clearMediaLoadingNotice()
-               setIsPlaying(false)
+              setIsPlaying(false)
             }}
           />
         )}
@@ -8387,6 +8503,17 @@ export function App() {
             onLoadedMetadata={
               handleLoadedMetadata
             }
+            onLoadStart={handleMediaDiagnostic}
+            onCanPlay={handleMediaDiagnostic}
+            onPlaying={handleMediaDiagnostic}
+            onWaiting={handleMediaDiagnostic}
+            onStalled={handleMediaDiagnostic}
+            onSuspend={handleMediaDiagnostic}
+            onAbort={handleMediaDiagnostic}
+            onEmptied={handleMediaDiagnostic}
+            onSeeking={handleMediaDiagnostic}
+            onSeeked={handleMediaDiagnostic}
+            onPlay={handleMediaPlay}
             onPause={handleMediaPause}
             onTimeUpdate={
               handleTimeUpdate
@@ -8394,7 +8521,8 @@ export function App() {
             onEnded={
               handleEnded
             }
-             onError={() => {
+             onError={(event) => {
+               handleMediaDiagnostic(event)
                console.error('Media playback failed:', currentEpisode?.src)
                clearMediaLoadingNotice()
                setIsPlaying(false)
