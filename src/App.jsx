@@ -4400,6 +4400,7 @@ export function App() {
         return null
       }
     })()
+    // Never include the Telegram access-hash value, MTProto session, media ticket, or auth token.
     const detail = {
       ...extra,
       requestId,
@@ -4421,7 +4422,6 @@ export function App() {
       sourceMappingUpdatedAt: episode.telegram_source_mapped_at ?? episode.source_mapping_updated_at ?? sourceMapping.updated_at ?? sourceMapping.created_at ?? null,
       sourceMappingError: episode.telegram_source_mapping_error ?? sourceMapping.error ?? null,
       sourceAccessHashPresent: Boolean(episode.telegram_source_access_hash ?? episode.telegramSourceAccessHash ?? sourceMapping.access_hash),
-      // Never include the access-hash value, MTProto session, ticket, or auth token.
       mediaType: episode.type || null,
       accessType: episode.accessType ?? episode.access_type ?? null,
       mediaPath,
