@@ -80,3 +80,20 @@ Suggested initial thresholds (tune after a 7-day baseline):
 7. Verification: automated tests, staging/preview end-to-end tests, synthetic checks, alert delivery test, security/RLS review, and only then production release.
 
 Definition of done: a deliberately triggered test failure is visible in the admin monitor with its correlation ID and sanitized diagnostics; a configured notification is delivered; quota thresholds produce warnings; recovery closes or updates the incident; no secrets or sensitive payloads are retained; all tests pass.
+
+
+## Verified Cloudflare baseline — 2026-12-20
+
+The following account-level configuration was read back from Cloudflare after applying the low-risk observability settings:
+
+- `hj-groups-web-backend`: Workers Logs enabled, invocation logs enabled, persistence enabled, 10% head sampling, query-string redaction enabled, and real-time Issues enabled. Traces remain disabled to limit telemetry volume.
+- `hj-telegram-streaming`: Workers Logs enabled, invocation logs enabled, persistence enabled, 100% head sampling (existing setting preserved), query-string redaction enabled, and real-time Issues enabled. Traces remain disabled.
+- Cloudflare Observability usage limit currently reports a Free plan daily limit of 500,000,000 bytes. This is an observability ingestion limit, not a website traffic limit.
+- Cloudflare issue summaries returned zero active issues and zero active occurrences for both Workers at the time of the check. This is a point-in-time result, not a guarantee that the services have no application bugs.
+- Query-string redaction is enabled to avoid exposing media tickets or other sensitive query values in request URLs. Application logs must still avoid logging secrets explicitly.
+
+These settings do not deploy application code or change production routing. The Worker trace-correlation code remains in a reviewable PR and must pass checks before any production deployment.
+
+## Existing security monitoring reuse
+
+The repository already contains a Security & Health admin area and a security-monitoring migration with scan/finding records. The live telemetry implementation should extend or link from this existing admin experience where appropriate, but must keep runtime incidents and user-submitted problem reports distinct from security findings. Do not duplicate Episode Analytics or repurpose its user activity records as error telemetry.
