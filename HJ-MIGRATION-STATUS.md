@@ -1982,3 +1982,29 @@ Read-only Cloudflare Worker secret inventory confirms these secret names exist: 
 - Production remains **NO-GO** for source-pinned streaming cutover. The 951 legacy episode rows remain unpinned; source mapping tables remain empty.
 - MTProto authorization, already-joined channel scan, selected episode link, real GET/HEAD/Range/seeking playback, R2 media cache fill/hit, and authenticated XLSX download remain NOT VERIFIED.
 - No production deploy, schema/data write, bulk mapping, Telegram session change, original media deletion, R2 lifecycle change, or Episode Analytics change was performed.
+
+
+## Section 34 — December 20 continuation: Worker cache regression and Files boundary
+
+### Streaming Worker source/test audit — current main, read-only
+- Current Worker main commit remains `1c534088e501a3e5540a7a3de5d2041957fd66f3`; no Worker source changes were made in this continuation.
+- `cloudflare-worker/src/pure.js` defines the active media cache namespace as `streaming-cache/`, and the production R2 lifecycle for that prefix remains 172800 seconds (48 hours).
+- Current Worker `streaming.test.js` contains 40 named test cases. Coverage includes:
+  - R2 MISS → Telegram fetch → atomic R2 write → HIT;
+  - Range/seek, HEAD and unsatisfiable 416 behavior;
+  - chunk boundary and final-chunk ranges;
+  - source-pinned MTProto R2 fill, validated cache hits, and HEAD without an MTProto session;
+  - stale Telegram document identity, size and media-type validation;
+  - cache-fill failure cleanup and concurrent miss coalescing;
+  - entitlement enforcement and protected ticket binding to the original source peer.
+- These are mocked/unit integration tests. They do not establish that the production MTProto session is authorized, that a real channel scan has run, or that a real Telegram file has been cached and played. Live R2 media objects and source mappings remain absent as recorded above.
+
+### HJ-GROUPS-OF-FILES maintenance boundary — read-only
+- Main workflow `.github/workflows/telegram-maintenance.yml` is manual `workflow_dispatch` only; there is no cron schedule. Its legacy compression queue input defaults to `0`.
+- The workflow checks required secrets before checkout or media-tool installation; if configuration is absent it exits as intentionally idle. No workflow was dispatched during this continuation.
+- Files PR #9 remains Draft/open and diverged from current main (1 commit ahead, 4 behind); it contains only a status-document change. No rebase, merge, force-push, or workflow dispatch was performed.
+- HJ-GROUPS-OF-FILES remains independent maintenance tooling and is not a website/Worker runtime dependency. No Telegram media, session, Supabase data, or R2 objects were changed.
+
+### Current release boundary
+- Automated Worker tests validate the intended cache and range behavior at code level, but production playback is still NOT VERIFIED.
+- Keep all implementation PRs Draft/unmerged. The only remaining path to live streaming proof is the owner-authorized MTProto session/channel scan and one explicitly selected episode link, followed by actual playback/cache verification. No bulk operation is permitted.
