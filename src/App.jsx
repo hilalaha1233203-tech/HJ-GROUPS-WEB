@@ -1313,12 +1313,16 @@ export function App() {
     if (!user?.id) return undefined
     const returnUrl = new URL(window.location.href)
     if (returnUrl.searchParams.get('shortener_return') !== '1') return undefined
-    returnUrl.searchParams.delete('shortener_return')
-    window.history.replaceState(
-      window.history.state,
-      '',
-      returnUrl.pathname + returnUrl.search + returnUrl.hash
-    )
+    const clearShortenerReturnMarker = () => {
+      const currentUrl = new URL(window.location.href)
+      if (currentUrl.searchParams.get('shortener_return') !== '1') return
+      currentUrl.searchParams.delete('shortener_return')
+      window.history.replaceState(
+        window.history.state,
+        '',
+        currentUrl.pathname + currentUrl.search + currentUrl.hash
+      )
+    }
     let mounted = true
 
     const completeReturnedUnlock = async () => {
@@ -1335,9 +1339,14 @@ export function App() {
 
         // A normal sign-in has no returned ad-unlock cookie. The endpoint
         // answers 204 for that expected no-op; only parse a real completion payload.
-        if (response.status === 204 || !response.ok) return
+        if (response.status === 204) {
+          clearShortenerReturnMarker()
+          return
+        }
+        if (!response.ok) return
         const payload = await response.json()
         if (!payload?.ok || !payload.expiresAt) return
+        clearShortenerReturnMarker()
 
         if (payload?.source === 'shortener_unlock' || payload?.reusedExisting === false) {
           void trackUserActivity('shortener_unlock_completed', {
