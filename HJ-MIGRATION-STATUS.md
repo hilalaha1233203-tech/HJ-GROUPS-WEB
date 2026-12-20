@@ -2082,3 +2082,12 @@ Strict five-per-public-IP enforcement can affect unrelated subscribers behind ca
 - 952 episodes and existing Telegram mappings: untouched.
 - Telegram originals, Supabase records and R2 lifecycle rules: untouched.
 - MTProto session: untouched.
+
+
+### Production deployment cross-check — 2026-12-20
+
+Cloudflare API read-only deployment inventory confirms the Draft PR branches have not changed Production:
+- Pages Production latest: deployment `c389a308-3244-40ea-963e-3981b693d494`, created `2026-12-20T07:34:19Z`, commit `ed110f7edb5c882c28d17c124a8db98ad040578b`, status success.
+- Streaming Worker latest deployment before this audit: deployment `0c2962c4-cf9f-49d5-a035-ff8eed663d7d`, created `2026-12-20T05:56:12Z`, version `f668e9e8-96e6-4ae9-88ad-b6115cc426fd`.
+- Both PR heads were updated after those production deployments. The Worker PR deploy job remained skipped; the Web PR has no production deploy step.
+- Production aliases remain unchanged. No production rollout was initiated by this audit.
