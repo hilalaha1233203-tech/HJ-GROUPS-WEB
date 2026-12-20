@@ -4512,7 +4512,7 @@ export function App() {
         }).catch((error) => {
           console.warn('Media listener heartbeat failed:', error)
         })
-      }, 30_000)
+      }, 45_000)
       return true
     } catch (error) {
       console.warn('Media listener start failed:', error)
