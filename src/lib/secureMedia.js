@@ -154,7 +154,7 @@ export async function resolveBookSource(book, { previewOnly = false } = {}) {
     if (!isProtectedBook) {
       return STREAMING_SERVER_URL + '/document/message/' + encodeURIComponent(messageId) + sourceQuery
     }
-    return STREAMING_SERVER_URL + '/document/preview/message/' + encodeURIComponent(messageId) + sourceQuery
+    throw new Error('A protected PDF/EPUB preview file is not configured yet. Unlock the full book to continue.')
   }
 
   await assertServerAccess(book, 'book', contentId, false)
