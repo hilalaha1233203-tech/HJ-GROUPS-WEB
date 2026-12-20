@@ -2254,13 +2254,14 @@ export function App() {
         title: updates.title,
         type: updates.type || 'audio',
         file_url: updates.src || null,
-        file_path: updates.filePath || '',
-        file_id: null,
-        access_type: serializeAccessType(updates.accessType),
-        language: updates.language || 'Tamil',
-        available: updates.available !== false,
+        ...(updates.filePath !== undefined ? { file_path: updates.filePath || '' } : {}),
+        ...(updates.accessType !== undefined ? { access_type: serializeAccessType(updates.accessType) } : {}),
+        ...(updates.language !== undefined ? { language: updates.language || 'Tamil' } : {}),
+        ...(updates.available !== undefined ? { available: updates.available !== false } : {}),
       }
       if (updates.telegram_message_id) baseUpdate.telegram_message_id = Number(updates.telegram_message_id)
+      if (updates.telegram_source_peer_id) baseUpdate.telegram_source_peer_id = String(updates.telegram_source_peer_id)
+      if (updates.telegram_source_channel) baseUpdate.telegram_source_channel = String(updates.telegram_source_channel)
 
       const buildUpdateQuery = (table, row, legacy = false) => {
         let query = supabase.from(table).update(row).eq('story_id', supabaseId)
@@ -2269,7 +2270,7 @@ export function App() {
         } else {
           query = query.eq(legacy ? 'episode_number' : 'number', Number(episodeNumber))
         }
-        return query
+        return query.select('id')
       }
 
       let response = await buildUpdateQuery('episodes', baseUpdate)
@@ -2287,28 +2288,40 @@ export function App() {
         }
         response = await buildUpdateQuery('episodes', legacyRow, true)
         if (response.error) throw response.error
+        if (!Array.isArray(response.data) || response.data.length !== 1 || Number(response.data[0]?.id) !== targetId) {
+          throw new Error('Legacy episode link did not update exactly the expected database row.')
+        }
 
         const metadata = {
-          access_type: serializeAccessType(updates.accessType),
-          language: updates.language || 'Tamil',
-          available: updates.available !== false,
+          ...(updates.accessType !== undefined ? { access_type: serializeAccessType(updates.accessType) } : {}),
+          ...(updates.language !== undefined ? { language: updates.language || 'Tamil' } : {}),
+          ...(updates.available !== undefined ? { available: updates.available !== false } : {}),
           ...(updates.telegram_message_id ? { telegram_message_id: Number(updates.telegram_message_id) } : {}),
-          ...(updates.filePath ? { file_path: updates.filePath } : {}),
-          file_url: updates.src || null,
+          ...(updates.telegram_source_peer_id ? { telegram_source_peer_id: String(updates.telegram_source_peer_id) } : {}),
+          ...(updates.telegram_source_channel ? { telegram_source_channel: String(updates.telegram_source_channel) } : {}),
+          ...(updates.filePath !== undefined ? { file_path: updates.filePath || '' } : {}),
+          ...(updates.src !== undefined ? { file_url: updates.src || null } : {}),
         }
 
         for (const [column, value] of Object.entries(metadata)) {
           const metadataQuery = buildUpdateQuery('episodes', { [column]: value }, true)
-          const { error: metadataError } = await metadataQuery
-          if (
-            metadataError &&
-            !/column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205/i.test(
+          const metadataResponse = await metadataQuery
+          const metadataError = metadataResponse.error
+          if (!metadataError && (!Array.isArray(metadataResponse.data) || metadataResponse.data.length !== 1 || Number(metadataResponse.data[0]?.id) !== targetId)) {
+            throw new Error('Legacy episode metadata update did not affect the expected database row.')
+          }
+          if (metadataError) {
+            const schemaMismatch = /column .* does not exist|Could not find the .* column|schema cache|PGRST204|PGRST205/i.test(
               String(metadataError.message || '')
             )
-          ) {
-            throw metadataError
+            const requiredTelegramIdentity = ['telegram_message_id', 'telegram_source_peer_id', 'telegram_source_channel'].includes(column)
+            if (!schemaMismatch || requiredTelegramIdentity) throw metadataError
           }
         }
+      }
+
+      if (!Array.isArray(response.data) || response.data.length !== 1 || Number(response.data[0]?.id) !== targetId) {
+        throw new Error('Episode link did not update exactly the expected database row.')
       }
 
       try {
@@ -2783,15 +2796,18 @@ export function App() {
         numericEpisodeId = Number(lookup.data.id)
       }
 
-      const { error } = await supabase.from('video_episodes').update({
+      const videoUpdate = {
         number: Number(updates.number || episodeNumber),
         title: updates.title,
-        file_url: updates.src || null,
-        file_path: updates.filePath || '',
-        telegram_message_id: updates.telegram_message_id ? Number(updates.telegram_message_id) : null,
-        access_type: serializeAccessType(updates.accessType),
-        available: updates.available !== false,
-      }).eq('video_story_id', supabaseId).eq('id', numericEpisodeId)
+        ...(updates.src !== undefined ? { file_url: updates.src || null } : {}),
+        ...(updates.filePath !== undefined ? { file_path: updates.filePath || '' } : {}),
+        ...(updates.telegram_message_id ? { telegram_message_id: Number(updates.telegram_message_id) } : {}),
+        ...(updates.telegram_source_peer_id ? { telegram_source_peer_id: String(updates.telegram_source_peer_id) } : {}),
+        ...(updates.telegram_source_channel ? { telegram_source_channel: String(updates.telegram_source_channel) } : {}),
+        ...(updates.accessType !== undefined ? { access_type: serializeAccessType(updates.accessType) } : {}),
+        ...(updates.available !== undefined ? { available: updates.available !== false } : {}),
+      }
+      const { error } = await supabase.from('video_episodes').update(videoUpdate).eq('video_story_id', supabaseId).eq('id', numericEpisodeId)
       if (error) throw error
       await refreshTelegramContent()
       return

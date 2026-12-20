@@ -63,7 +63,7 @@ export async function fetchTelegramMessages(query = '', init = {}) {
 
 
 export async function fetchTelegramChannelMessages(query = '', init = {}) {
-  const suffix = String(query || '').trim().replace(/^\\?/, '')
+  const suffix = String(query || '').trim().replace(/^\?/, '')
   const candidates = [...new Set([STREAMING_SERVER_URL, DEFAULT_STREAMING_SERVER_URL].filter(Boolean))]
   let lastError = null
   for (const base of candidates) {
