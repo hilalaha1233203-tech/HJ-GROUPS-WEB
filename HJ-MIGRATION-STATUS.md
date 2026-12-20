@@ -1909,3 +1909,13 @@ Read-only Cloudflare Worker secret inventory confirms these secret names exist: 
 - GitHub code search on the current Web `main` for `HJ_WEB_BACKEND_URL` returned only the migration status document, a TTS unit-test fixture, and the Quality Check workflow's source guard.
 - The current `functions/` and `src/` source guard explicitly rejects runtime references to `HJ_WEB_BACKEND_URL`; the searched production source therefore has no direct call-site for this legacy Pages variable.
 - This makes the Pages `HJ_WEB_BACKEND_URL` variable a removal candidate, but it has NOT been removed: first verify all deployed/preview routes and any dynamically generated references in the complete source/build, then remove only in a separately reviewed configuration change. The old Worker remains disabled.
+
+
+### Section 31 follow-up — regression gate and PR consolidation audit (2026-12-20 IST)
+- Documentation PR #29 head `bbc4d2fd6388c6e80e48a6a7e5234da600f05c5c`: Quality Check `50555608279` completed PASS (dependency audits, lint, production build, unit tests, route smoke, security/startup checks); Cloudflare Pages Preview completed SUCCESS. Supabase Preview was SKIPPED because this docs branch has no Supabase branch. PR remains Draft/open.
+- Current Web PR #25, #24, #27 and #26 heads all report successful Quality Check and Cloudflare Preview; #25 additionally has a successful Playwright E2E check. This does not verify live Telegram playback or production-secret-dependent flows.
+- PR #20 (Phase 5 E2E branch) is stale: 202 commits ahead and 3 behind current Web main, and its historical E2E run failed 2 tests (12 passed, 1 skipped). The log identifies HTTP 500 from `/api/ads/entitlements` and `/api/shortener/entitlements`, plus a Supabase Google identity authorization 404 in its older Preview. Do not rerun or merge this stale branch as-is; rebase/rebuild it from current main and use the current Preview-safe mocks before considering its E2E gate resolved.
+- PR #23 is a superseded test/UI patch whose own description says its overlapping changes are included in PR #25; keep it out of any independent merge sequence.
+- PR #16 is an older non-Draft UI-only player/hero change based on an older merge base; the rebased replacement PR #26 contains that scope. Do not merge #16 independently.
+- Supabase Security Advisor currently reports one warning: Leaked Password Protection is disabled. This was not changed because it is an Auth policy setting and should be enabled only after owner approval and review of its sign-in/password-reset impact.
+- Consolidation recommendation: review #24, #25, #26, #27 and Worker #19/#20 as the current focused set; treat #23, #16 and the old Phase 5 PR #20 as superseded/stale. No PR was merged or closed in this audit.
