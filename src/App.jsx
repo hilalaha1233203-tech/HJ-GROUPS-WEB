@@ -891,6 +891,7 @@ export function App() {
   const videoRef = useRef(null)
   const mediaListenerSessionRef = useRef(null)
   const mediaListenerHeartbeatRef = useRef(null)
+  const mediaListenerStartRunRef = useRef(0)
   const anonymousListenerIdRef = useRef(null)
 
   /* =======================================================
@@ -4365,7 +4366,8 @@ export function App() {
     }
   }
 
-  const stopMediaListener = async () => {
+  const stopMediaListener = async ({ invalidatePending = true } = {}) => {
+    if (invalidatePending) mediaListenerStartRunRef.current += 1
     if (mediaListenerHeartbeatRef.current) {
       window.clearInterval(mediaListenerHeartbeatRef.current)
       mediaListenerHeartbeatRef.current = null
@@ -4390,6 +4392,7 @@ export function App() {
   }
 
   const startMediaListener = async (durationSeconds = 0, options = {}) => {
+    const startRunId = ++mediaListenerStartRunRef.current
     const episode = options.item || currentEpisode
     const sourceUrl = options.sourceUrl || currentMediaSrc
     if (!(episode?.telegram_message_id || episode?.telegramMessageId) || !STREAMING_SERVER_URL) return
@@ -4398,7 +4401,8 @@ export function App() {
     const messageId = Number(episode.telegram_message_id ?? episode.telegramMessageId)
     if (!Number.isSafeInteger(messageId) || messageId <= 0) return
 
-    await stopMediaListener()
+    await stopMediaListener({ invalidatePending: false })
+    if (mediaListenerStartRunRef.current !== startRunId) return false
 
     try {
       const url = new URL(STREAMING_SERVER_URL + '/listener/start')
@@ -4428,6 +4432,18 @@ export function App() {
         cache: 'no-store',
       })
       const payload = await response.json().catch(() => null)
+      if (mediaListenerStartRunRef.current !== startRunId) {
+        if (payload?.sessionId) {
+          const endUrl = new URL(STREAMING_SERVER_URL + '/listener/end')
+          endUrl.searchParams.set('kind', kind)
+          endUrl.searchParams.set('messageId', String(messageId))
+          endUrl.searchParams.set('sessionId', String(payload.sessionId))
+          if (listenerId) endUrl.searchParams.set('listenerId', listenerId)
+          if (sourcePeerId) endUrl.searchParams.set('source_peer_id', sourcePeerId)
+          await fetch(endUrl.toString(), { method: 'POST', cache: 'no-store' }).catch(() => {})
+        }
+        return false
+      }
       if (!response.ok || !payload?.sessionId) {
         console.warn('Media listener start failed:', payload?.error || response.status)
         if (response.status === 429) {
