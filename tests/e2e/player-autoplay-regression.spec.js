@@ -182,13 +182,13 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   page.on('request', (request) => {
     try {
       const url = new URL(request.url())
-      if (/\\/(audio|video|media-ticket|api)\\//.test(url.pathname)) playbackProbe.requests.push({ method: request.method(), path: url.pathname })
+      if (/(audio|video|media-ticket|api)\\//.test(url.pathname)) playbackProbe.requests.push({ method: request.method(), path: url.pathname })
     } catch {}
   })
   page.on('response', (response) => {
     try {
       const url = new URL(response.url())
-      if (/\\/(audio|video|media-ticket|api)\\//.test(url.pathname)) playbackProbe.responses.push({ status: response.status(), path: url.pathname })
+      if (/(audio|video|media-ticket|api)\\//.test(url.pathname)) playbackProbe.responses.push({ status: response.status(), path: url.pathname })
     } catch {}
   })
   test.skip(
