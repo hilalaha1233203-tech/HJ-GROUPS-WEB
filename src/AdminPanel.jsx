@@ -2267,7 +2267,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
   }
 
   const latestSecurityScan = securityScans[0] || null
-  const latestSecuritySummary = manualSecurityResult?.summary || latestSecurityScan?.summary || null
+  const latestSecuritySummary = latestSecurityScan?.summary || manualSecurityResult?.summary || null
   const latestSecurityScanCompleted = !manualSecurityRunning && (
     manualSecurityResult?.status === 'completed' || latestSecurityScan?.status === 'completed'
   )
