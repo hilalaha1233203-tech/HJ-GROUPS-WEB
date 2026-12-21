@@ -143,3 +143,33 @@ Read-only inspection of the connected production project `yajkfglagnyvenddyvok` 
 - No `runtime_incidents` or `user_support_reports` table exists in the inspected `public` / `private` schemas. Existing security tables therefore cannot serve as a persistent runtime/user-report inbox without violating the separation requirement.
 
 This readback is an inventory only. No SQL writes, grants, schema changes, migration applications, or production settings changes were made. Before designing the new private telemetry model, separately verify Data API exposure configuration and the exact server-side ingestion route's authentication, redaction, rate limiting, and retention behavior.
+
+
+## Follow-up read-only verification — 2026-12-21 (latest main)
+
+### Runtime and protected playback changes already present on main
+
+A fresh source comparison confirms that the principal runtime changes previously carried by Draft PR #40 are already present in current main (94509b1e9fc840a9619e217688d85f9d68fcd34e):
+
+- Admin Ads entitlements bypass user unlock-ledger reads after server verification of app_metadata.role === 'admin'.
+- Admin Shortener entitlements and access use the same verified admin bypass.
+- Playback diagnostic identity falls back to the selected/current story and episode objects when an event payload omits those fields.
+- The corresponding unit test that asserts admin entitlement probes do not make unlock-ledger REST calls is present.
+- The current main Playwright suite contains the protected cold-cache playback scenario and the episode 801 → 820 playhead-reset regression. The 2026-12-21 production/main run log records the protected 801 playback diagnostic with story 3, episode row 908, episode number 801, Telegram message 965, and the expected source peer; the test completed successfully. The run's separate failure was the Admin Analytics numeric-ID regex assertion, not protected playback.
+
+Therefore PR #40 is stale as a review branch and its core application/test changes are already represented on main. Do not port or duplicate those changes again. Keep PR #40 unmerged; it can be closed as superseded only after the owner approves PR housekeeping.
+
+### Current Supabase exposure and access findings
+
+Additional read-only production inspection found:
+
+- The only application schema with anon / authenticated schema USAGE in the inspected schema list is public; no private schema was returned. The database's effective PostgREST schema setting could not be read from the SQL session (pgrst.db_schemas returned NULL), so this does not independently prove the Dashboard's Data API exposed-schema configuration.
+- security_scans and security_findings retain RLS with admin-only SELECT policies for authenticated users. No anon table grant was found for either table.
+- telegram_source_mappings has RLS enabled and an authenticated ALL policy gated by is_hj_admin(); its rows contain MTProto access-hash metadata and must remain admin/server protected. No policy or grant was changed.
+- No private schema or runtime incident/user support tables were returned by the schema inventory. Existing security records remain unsuitable for runtime incident storage.
+- Last inspected 24-hour Supabase log source counts: edge 11,957; auth 2,386; Postgres 277; auth audit 207; PgBouncer 94; workflow runs 30; Realtime 24; Storage 9; Function logs 2; Function edge logs 1. These are ingestion counts, not error counts. They reinforce the need for sampling, deduplication, and bounded retention before adding application telemetry.
+- The latest Supabase issue check reports Leaked Password Protection Disabled as a warning. No Auth setting was changed.
+
+### Monitoring implementation gate update
+
+A private telemetry schema plus narrowly granted server-only RPCs remains the preferred design candidate, but implementation must first prove the actual Data API exposed-schema configuration and review the current Pages Functions route dispatch, service-role secret availability, and edge rate-limiting capability. Do not create a public table for runtime telemetry, broaden existing grants, or write to security/analytics tables. No production SQL, migration, grant, configuration, or deployment change was made during this follow-up.
