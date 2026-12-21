@@ -408,7 +408,7 @@ test.describe('HJ GROUPS admin health', () => {
       ).toHaveCount(0)
 
       const userActivitySection = page.locator('.admin-section').filter({ hasText: 'User Activity' }).first()
-      await expect(userActivitySection.getByText('Rewarded Ad Unlocks', { exact: true })).toBeVisible()
+      await expect(userActivitySection.getByRole('columnheader', { name: 'Rewarded Ad Unlocks', exact: true }).first()).toBeVisible()
       await expect(userActivitySection.getByText('Shortener Unlocks', { exact: true }).first()).toBeVisible()
       await expect(userActivitySection.getByText('Total Unlocks', { exact: true }).first()).toBeVisible()
       const visitorSessionsSection = page.locator('.admin-section').filter({ hasText: 'Visitor Sessions' }).first()
