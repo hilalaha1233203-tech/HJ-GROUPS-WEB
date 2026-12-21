@@ -2854,14 +2854,20 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       return searchable.includes(term)
                     })
                   })
-                  const selectedEpisode = analyticsSelectedEpisode
-                    ? storyEpisodes.find(
-                      (row) => String(row.id ?? '').trim() === String(analyticsSelectedEpisode.id ?? '').trim()
-                    ) || analyticsSelectedEpisode
-                    : null
-                  const selectedEpisodeIndex = selectedEpisode
-                    ? storyEpisodes.findIndex((row) => String(row.id ?? '').trim() === String(selectedEpisode.id ?? '').trim())
+                  const selectedEpisodeIndexById = analyticsSelectedEpisode
+                    ? storyEpisodes.findIndex((row) => sameAnalyticsId(row.id, analyticsSelectedEpisode.id))
                     : -1
+                  const selectedEpisodeIndex = selectedEpisodeIndexById >= 0
+                    ? selectedEpisodeIndexById
+                    : analyticsSelectedEpisode
+                      ? storyEpisodes.findIndex((row) =>
+                        Number(row.episode_number) === Number(analyticsSelectedEpisode.episode_number) &&
+                        String(row.title ?? '').trim() === String(analyticsSelectedEpisode.title ?? '').trim()
+                      )
+                      : -1
+                  const selectedEpisode = selectedEpisodeIndex >= 0
+                    ? storyEpisodes[selectedEpisodeIndex]
+                    : analyticsSelectedEpisode || null
                   const appliedBatchEpisodes = storyEpisodes.filter((row) =>
                     analyticsBatchEpisodeIds.some((id) => String(id ?? '').trim() === String(row.id ?? '').trim())
                   )
@@ -2870,7 +2876,11 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   const batchEnd = appliedBatchEpisodes[appliedBatchEpisodes.length - 1] || null
                   const applyEpisodeBatch = () => {
                     if (selectedEpisodeIndex < 0) return
-                    const batch = getEpisodeAnalyticsBatch(storyEpisodes, selectedEpisode.id, analyticsBatchSize)
+                    const batch = getEpisodeAnalyticsBatch(
+                      storyEpisodes,
+                      storyEpisodes[selectedEpisodeIndex]?.id ?? selectedEpisode.id,
+                      analyticsBatchSize
+                    )
                     setAnalyticsBatchEpisodeIds(batch.map((row) => row.id))
                     setAnalyticsEpisodePickerOpen(false)
                   }
@@ -2882,6 +2892,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       data-selected-story-id={analyticsSelectedStoryId ?? ''}
                       data-selected-story-title={selectedStory?.title ?? ''}
                       data-selected-episode-id={analyticsSelectedEpisode?.id ?? ''}
+                      data-selected-episode-index={selectedEpisodeIndex}
                     >
                       <h3>🎧 Episode Analytics</h3>
 
