@@ -173,3 +173,18 @@ Additional read-only production inspection found:
 ### Monitoring implementation gate update
 
 A private telemetry schema plus narrowly granted server-only RPCs remains the preferred design candidate, but implementation must first prove the actual Data API exposed-schema configuration and review the current Pages Functions route dispatch, service-role secret availability, and edge rate-limiting capability. Do not create a public table for runtime telemetry, broaden existing grants, or write to security/analytics tables. No production SQL, migration, grant, configuration, or deployment change was made during this follow-up.
+
+
+
+## Cloudflare Pages / Worker configuration readback — 2026-12-21 (read-only)
+
+A read-only Cloudflare API inventory confirms:
+
+- The `hj-groups-web` Pages project is connected to `HJ-GROUPS-WEB` with `main` as its production branch. The latest production deployment at the time of inspection is `566c6483-6475-4627-9d99-001a8ae22a28`, built and deployed successfully from commit `94509b1e9fc840a9619e217688d85f9d68fcd34e`.
+- The `afd98cb` production commit that restores deterministic Back to Stories navigation, isolates player speed controls, and adds stalled-playback recovery was also deployed successfully to Pages. This is a deployment-stage verification, not a live browser/playback certification.
+- Production Pages configuration declares `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` as `secret_text` bindings. Cloudflare's read API redacts secret values, so their actual configured values cannot be confirmed from this response.
+- Preview Pages configuration has only a plain-text publishable key and does not declare the server-side `SUPABASE_SECRET_KEY` binding. The PR #46 isolated Preview E2E log also sets `E2E_PREVIEW_NO_SERVICE_KEY=true` and records 400/500/503 responses from session-link, push status, admin Playwright, VIP access, and shortener status endpoints. This is consistent with a Preview environment lacking privileged server credentials; it does not establish that the production endpoints fail.
+- The `hj-telegram-streaming` Worker latest deployment is 100% on version `69134130-1032-4dd7-85b3-2018a7632a1c` (deployed 2026-12-21 14:38 UTC). Worker Logs and invocation logs are enabled with persistent logging, 100% head sampling, and query-string redaction; traces remain disabled.
+- The `hj-groups-web-backend` Worker has persistent invocation logging enabled at 10% head sampling with query-string redaction; traces remain disabled.
+
+This is configuration/deployment metadata readback only. It does not reveal secret values or prove live endpoint availability. No Pages environment variables, secrets, Worker code, routing, Supabase schema, Telegram media/session, or production deployment were changed.
