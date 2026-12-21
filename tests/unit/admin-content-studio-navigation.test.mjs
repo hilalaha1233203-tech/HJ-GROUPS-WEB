@@ -19,8 +19,10 @@ test('Overview and settings content shortcuts route into the current Content Stu
   assert.match(studio, /useState\(initialManageTarget \|\|/)
 })
 
-test('manual security scan CORS allows the Supabase Authorization header', async () => {
+test('security monitor source allows the current Pages origin', async () => {
   const source = await read('supabase/functions/hj-security-monitor/index.ts')
+  assert.match(source, /const productionBase = 'https:\/\/hj-groups-web\.pages\.dev'/)
+  assert.match(source, /allowedOrigins = new Set\(\[[^\]]*https:\/\/hj-groups-web\.pages\.dev/)
   const header = source.match(/['"]Access-Control-Allow-Headers['"]\s*:\s*['"]([^'"]+)['"]/i)
   assert.ok(header, 'Access-Control-Allow-Headers must be configured')
   assert.ok(header[1].split(',').some((value) => value.trim().toLowerCase() === 'authorization'))
