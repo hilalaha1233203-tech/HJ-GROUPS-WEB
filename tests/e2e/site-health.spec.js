@@ -394,6 +394,49 @@ test.describe('HJ GROUPS password recovery UI health', () => {
 
 
 test.describe('HJ GROUPS TTS health', () => {
+  test('Read Aloud falls back immediately to the installed device voice when no cloud provider is configured', async ({ page }) => {
+    await page.addInitScript(() => {
+      const state = { calls: 0, text: '' }
+      Object.defineProperty(window, '__hjNativeTtsTestState', { value: state, configurable: true })
+      const nativeSynthesis = {
+        speak(utterance) {
+          state.calls += 1
+          state.text = String(utterance?.text || '')
+          queueMicrotask(() => utterance?.onstart?.(new Event('start')))
+        },
+        cancel() {},
+        pause() {},
+        resume() {},
+        getVoices() { return [{ name: 'Tamil', lang: 'ta-IN' }, { name: 'English India', lang: 'en-IN' }] },
+      }
+      Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: nativeSynthesis })
+      window.SpeechSynthesisUtterance = class {
+        constructor(text) {
+          this.text = text
+          this.rate = 1
+          this.pitch = 1
+          this.volume = 1
+        }
+      }
+      const originalFetch = window.fetch.bind(window)
+      window.fetch = async (input, init) => {
+        if (String(input).endsWith('/health')) {
+          return new Response(JSON.stringify({ ok: true, ttsConfigured: false }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return originalFetch(input, init)
+      }
+    })
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await expect.poll(() => page.evaluate(() => Boolean(window.__hjEdgeTtsSpeechBridge))).toBe(true)
+    await page.evaluate(() => window.speechSynthesis.speak(new SpeechSynthesisUtterance('வணக்கம் HJ GROUPS')))
+    await expect.poll(() => page.evaluate(() => window.__hjNativeTtsTestState.calls)).toBe(1)
+    expect(await page.evaluate(() => window.__hjNativeTtsTestState.text)).toBe('வணக்கம் HJ GROUPS')
+  })
+
   test('production TTS endpoint returns playable audio', async ({ request }) => {
     test.skip(
       process.env.STRICT_TTS_QA !== 'true',
