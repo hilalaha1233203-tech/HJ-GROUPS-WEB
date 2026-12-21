@@ -65,8 +65,9 @@ test('support report redacts sensitive URL query values and never serializes acc
   assert.match(support, /window\.location\.origin \+ window\.location\.pathname/)
 })
 
-test('Telegram deep-link support report clearly documents that screenshot attachments are unsupported', () => {
-  assert.match(support, /Screenshot attachments are not supported by Telegram text links/i)
+test('Telegram deep-link support report opens the bot with a prefilled message and no unsupported file picker', () => {
+  assert.match(support, /const telegramUrl = SUPPORT_BOT \+ '\?text=' \+ encodeURIComponent\(reportText\)/)
+  assert.match(support, /window\.location\.assign\(telegramUrl\)/)
   assert.doesNotMatch(support, /type="file"|accept="image\//)
 })
 
