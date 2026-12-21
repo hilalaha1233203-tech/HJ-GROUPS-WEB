@@ -1,5 +1,16 @@
 import { test, expect } from '@playwright/test'
 import { isCloudflareRumRequest, withoutCloudflareRumNoise, withoutExpectedPreviewApiNoise } from './healthNoise.js'
+test.beforeEach(async ({ page }) => {
+  // E2E fixtures can use synthetic content IDs; keep telemetry writes out of the real Supabase project.
+  await page.route('**/rest/v1/user_activity*', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({ status: 204, body: '' })
+      return
+    }
+    await route.continue()
+  })
+})
+
 
 test.describe('HJ GROUPS admin health', () => {
   test('admin dashboard and tabs open without page/console/network errors', async ({ page }) => {
