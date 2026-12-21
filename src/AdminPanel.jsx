@@ -2888,6 +2888,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       <div className="admin-episode-analytics-picker">
                         <div className="admin-episode-analytics-picker-head">
                           <button
+                            key={analyticsSelectedStoryId ?? 'no-story-selected'}
                             type="button"
                             className="admin-episode-picker-button"
                             onClick={() => setAnalyticsStoryPickerOpen((open) => !open)}
@@ -2961,6 +2962,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                         <div className="admin-episode-analytics-picker">
                           <div className="admin-episode-analytics-picker-head">
                             <button
+                              key={analyticsSelectedEpisode?.id ?? 'no-episode-selected'}
                               type="button"
                               className="admin-episode-picker-button"
                               onClick={() => setAnalyticsEpisodePickerOpen((open) => !open)}
