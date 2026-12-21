@@ -2875,7 +2875,12 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   }
 
                   return (
-                    <section className="admin-section admin-episode-analytics" style={{ marginTop: '18px' }}>
+                    <section
+                      className="admin-section admin-episode-analytics"
+                      style={{ marginTop: '18px' }}
+                      data-selected-story-id={analyticsSelectedStoryId ?? ''}
+                      data-selected-episode-id={analyticsSelectedEpisode?.id ?? ''}
+                    >
                       <h3>🎧 Episode Analytics</h3>
 
                       <div className="admin-episode-analytics-picker">
