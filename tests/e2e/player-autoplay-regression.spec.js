@@ -345,5 +345,49 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   expect(Number((diagnostic && diagnostic.telegramMessageId))).toBe(965)
   expect(String((diagnostic && diagnostic.sourcePeerId))).toBe('-1004407564857')
 
+  // Regression: after episode 801 has advanced, selecting episode 820 must
+  // start the new source at its own beginning rather than inheriting 801's playhead.
+  const nextEpisode = (catalog.episodes || []).find((item) =>
+    Number(item.story_id) === Number(story.id) &&
+    Number(item.number || item.episode_number) === 820
+  )
+  expect(nextEpisode, 'episode 820 must exist in the same story for the switch regression').toBeTruthy()
+  const nextNumber = Number(nextEpisode.number || nextEpisode.episode_number)
+  const nextRange = await rangeSelect.locator('option').evaluateAll((options, targetNumber) => (
+    options.map((option) => {
+      const bounds = (String(option.textContent || '').match(/[0-9]+/g) || []).map(Number)
+      return { value: option.value, bounds }
+    }).find(({ bounds }) => bounds.length >= 2 && targetNumber >= bounds[0] && targetNumber <= bounds[1]) || null
+  ), nextNumber)
+  expect(nextRange).not.toBeNull()
+  await rangeSelect.selectOption(nextRange.value)
+  const nextButton = page.locator('.details-episodes button').filter({
+    hasText: new RegExp('^\\s*0*' + nextNumber + '(?=\\D|$)'),
+  }).first()
+  await expect(nextButton).toBeVisible()
+  const nextResponsePromise = page.waitForResponse((response) => {
+    try {
+      return response.request().method() === 'GET' && new URL(response.url()).pathname === '/audio/message/984'
+    } catch {
+      return false
+    }
+  }, { timeout: 45_000 })
+  await nextButton.click()
+  const nextResponse = await nextResponsePromise
+  expect(nextResponse.status()).toBe(206)
+  expect(nextResponse.headers()['content-type'] || '').toMatch(/^audio\\//i)
+  await expect(audio).toHaveAttribute('src', /\\/audio\\/message\\/984/)
+  await expect.poll(async () => audio.evaluate((element) => element.readyState), { timeout: 20_000 }).toBeGreaterThanOrEqual(2)
+  await expect.poll(
+    async () => audio.evaluate((element) => element.currentTime),
+    { timeout: 5_000 },
+    'episode 820 must begin near zero after switching from episode 801',
+  ).toBeLessThan(3)
+  await expect.poll(
+    async () => audio.evaluate((element) => element.currentTime),
+    { timeout: 15_000 },
+    'episode 820 playback must advance after the switch',
+  ).toBeGreaterThan(2.5)
+
   await audio.evaluate((element) => element.pause()).catch(() => {})
 })
