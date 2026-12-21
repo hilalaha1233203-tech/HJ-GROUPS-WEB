@@ -1122,18 +1122,8 @@ export function App() {
   const [speed, setSpeed] =
     useState(1)
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined
-
-    const onTtsSpeed = (event) => {
-      const value = Number(event?.detail)
-      if (!Number.isFinite(value)) return
-      setSpeed(Math.max(0.5, Math.min(2, value)))
-    }
-
-    window.addEventListener('hj-tts-speed', onTtsSpeed)
-    return () => window.removeEventListener('hj-tts-speed', onTtsSpeed)
-  }, [])
+  // Read Aloud speed is intentionally independent from audio/video playback speed.
+  // TTS settings update the utterance/bridge directly and must not overwrite this state.
 
   const [sleepMinutes, setSleepMinutes] =
     useState(0)
@@ -4493,10 +4483,58 @@ export function App() {
     window.dispatchEvent(new CustomEvent('hj-playback-diagnostic', { detail }))
   }
 
+  const mediaStallTimerRef = useRef(null)
+  const mediaStallSnapshotRef = useRef(null)
+
+  const clearMediaStallWatch = () => {
+    if (mediaStallTimerRef.current) {
+      window.clearTimeout(mediaStallTimerRef.current)
+      mediaStallTimerRef.current = null
+    }
+    mediaStallSnapshotRef.current = null
+  }
+
   const handleMediaDiagnostic = (event) => {
     const media = event?.currentTarget || getMediaElement()
     if (!media || media !== getMediaElement()) return
-    emitPlaybackDiagnostic(event?.type || 'media_event', media)
+    const eventName = event?.type || 'media_event'
+    emitPlaybackDiagnostic(eventName, media)
+
+    if (eventName === 'playing' || eventName === 'canplay' || eventName === 'timeupdate') {
+      clearMediaStallWatch()
+      clearMediaLoadingNotice()
+      return
+    }
+
+    if (eventName !== 'stalled' && eventName !== 'waiting') return
+    clearMediaStallWatch()
+    const snapshot = {
+      media,
+      currentTime: Number(media.currentTime) || 0,
+      episodeId: currentEpisode?.id ?? currentEpisode?.number ?? null,
+    }
+    mediaStallSnapshotRef.current = snapshot
+    const timerId = window.setTimeout(() => {
+      if (mediaStallTimerRef.current !== timerId) return
+      mediaStallTimerRef.current = null
+      const latest = mediaStallSnapshotRef.current
+      if (!latest || latest.media !== getMediaElement() || latest.episodeId !== (currentEpisode?.id ?? currentEpisode?.number ?? null)) return
+      const stillStalled = !media.paused &&
+        media.readyState < HTMLMediaElement.HAVE_FUTURE_DATA &&
+        Math.abs((Number(media.currentTime) || 0) - latest.currentTime) < 0.25
+      if (!stillStalled) return
+      showMediaLoadingNotice('Connection is slow. Buffering audio…')
+      emitPlaybackDiagnostic('stalled_timeout', media, {
+        stallDurationMs: 12000,
+        recovery: 'waiting_for_media_buffer',
+      })
+      // Ask the current media element to resume when data becomes available;
+      // do not reload the Telegram stream or discard its current Range position.
+      if (media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        media.play?.().catch?.(() => {})
+      }
+    }, 12000)
+    mediaStallTimerRef.current = timerId
   }
 
   const getMediaListenerIdentity = () => {
@@ -5257,33 +5295,21 @@ export function App() {
 
   const changeSpeed =
     (value) => {
-      setSpeed(value)
+      const nextSpeed = clamp(Number(value), 0.5, 2)
+      if (!Number.isFinite(nextSpeed)) return
+      setSpeed(nextSpeed)
 
-      if (audioRef.current) {
-        audioRef.current.playbackRate =
-          value
+      const media = getMediaElement()
+      if (media) {
+        try { media.playbackRate = nextSpeed } catch {}
       }
 
-      if (videoRef.current) {
-        videoRef.current.playbackRate =
-          value
-      }
-
-      window.dispatchEvent?.(
-        new CustomEvent('hj-tts-speed', {
-          detail: value,
-        })
-      )
-
-      /*
-        Edge TTS receives the selected rate for the next chunk.
-      */
-      if (activePlayerKind === 'readaloud') {
-        handleAccountSettingsChange({ ...accountSettings, ttsSpeed: value })
-      } else if (currentEpisode?.type === 'video') {
-        handleAccountSettingsChange({ ...accountSettings, videoSpeed: value })
+      // TTS has a separate control in the Read Aloud player. Never broadcast
+      // a media-player speed change to the TTS speech bridge.
+      if (currentEpisode?.type === 'video') {
+        handleAccountSettingsChange({ ...accountSettings, videoSpeed: nextSpeed })
       } else if (currentEpisode?.type === 'audio') {
-        handleAccountSettingsChange({ ...accountSettings, audioSpeed: value })
+        handleAccountSettingsChange({ ...accountSettings, audioSpeed: nextSpeed })
       }
     }
 
@@ -5429,17 +5455,23 @@ export function App() {
 
   const closeStoryDetails =
     () => {
-      goBackApp('story-details', () => {
-        setSelectedStory(null)
-        setStoryEpisodeRangeStart(0)
-        setStoryEpisodeVisibleEnd(50)
-        setPage(preDetailsPage === 'library' ? 'library' : 'home')
-        requestAnimationFrame(() => {
+      // Do not rely on a possibly stale history entry for the stories return.
+      // Clear the detail selection and explicitly restore the originating catalogue.
+      const targetPage = preDetailsPage === 'library' ? 'library' : 'home'
+      setSelectedStory(null)
+      setStoryEpisodeRangeStart(0)
+      setStoryEpisodeVisibleEnd(50)
+      setPage(targetPage)
+      replaceAppHistory(targetPage === 'library' ? 'library' : 'home')
+      requestAnimationFrame(() => {
+        if (targetPage === 'home') {
           document.getElementById('stories')?.scrollIntoView({
             behavior: 'smooth',
             block: 'start',
           })
-        })
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }
       })
     }
 
@@ -9145,6 +9177,17 @@ export function App() {
       {/* =====================================================
          STORY DETAILS
       ===================================================== */}
+
+      {page === 'story' && !selectedStory && (
+        <main className="story-details-page story-details-recovery">
+          <button type="button" className="back-btn" onClick={closeStoryDetails}>← Back to Stories</button>
+          <div className="empty-state">
+            <h2>Stories are ready</h2>
+            <p>Return to the story catalogue to continue browsing.</p>
+            <button type="button" className="primary-btn" onClick={closeStoryDetails}>Explore Stories</button>
+          </div>
+        </main>
+      )}
 
       {page ===
         'story' &&
