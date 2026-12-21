@@ -67,7 +67,7 @@ jobs:
           PLAYWRIGHT_STREAMING_URL: https://hj-telegram-streaming.hilalaha1233203.workers.dev
         run: |
           if [[ "${{ github.event_name }}" == "pull_request" && ( "${{ github.event.pull_request.number }}" == "38" || "${{ github.event.pull_request.number }}" == "40" || "${{ github.event.pull_request.number }}" == "41" || "${{ github.event.pull_request.number }}" == "43" ) ]]; then
-            npx playwright test tests/e2e/player-autoplay-regression.spec.js
+            npx playwright test tests/e2e/player-autoplay-regression.spec.js tests/e2e/site-health.spec.js
           else
             npm run test:e2e
           fi
