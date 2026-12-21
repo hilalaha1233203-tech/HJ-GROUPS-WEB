@@ -61,6 +61,7 @@ jobs:
           STRICT_QA: 'true'
           STRICT_TTS_QA: 'false'
           E2E_PREVIEW_NO_SERVICE_KEY: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+          E2E_MOCK_ADMIN_ANALYTICS: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 44 && 'true' || 'false' }}
           E2E_PREVIEW_CORS_EXPECTED: ${{ github.event_name == 'pull_request' && 'false' || 'true' }}
           E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
