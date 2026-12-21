@@ -239,7 +239,7 @@ export default function SupportReportOverlay() {
         <div className="hj-support-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false) }}>
           <form className="hj-support-modal" onSubmit={submit} aria-label="HJ GROUPS support report">
             <h2>Report a Problem</h2>
-            <p>Story and episode IDs, Telegram peer/message/document mapping, source file metadata, player state, Worker request ID and recent events are added automatically. The access-hash value, MTProto session, media ticket and auth tokens are never included. You can attach a screenshot before sharing the report to our Telegram support bot.</p>
+
             {latestDiagnostic && (
               <div className="hj-support-status">
                 Captured: {safeText(latestDiagnostic.storyTitle || 'Story', 80)} · Episode {safeText(latestDiagnostic.episodeNumber || '—', 20)} · Telegram message {safeText(latestDiagnostic.telegramMessageId || '—', 30)}
