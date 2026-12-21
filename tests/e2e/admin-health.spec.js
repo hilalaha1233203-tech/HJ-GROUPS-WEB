@@ -32,7 +32,7 @@ test.describe('HJ GROUPS admin health', () => {
           id: index + 1,
           story_id: 1,
           episode_number: index + 1,
-          title: 'கி.பி 2500 Episode ' + (index + 1),
+          title: 'கி.பி 2500 Episode ' + (index + 1) + ' EP' + String(index + 1).padStart(3, '0'),
           total_plays: index % 9,
           logged_in_unique_viewers: index % 3,
           anonymous_unique_viewers: index % 2,
