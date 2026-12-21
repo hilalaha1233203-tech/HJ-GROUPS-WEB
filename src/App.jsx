@@ -4361,6 +4361,25 @@ export function App() {
         ? videoRef.current
         : audioRef.current
 
+
+  // Detach the outgoing source before changing currentEpisode. Otherwise a
+  // queued timeupdate from episode N can be attributed to episode N+1 and
+  // persist N's playhead under N+1's resume key during async source resolution.
+  const detachOutgoingMediaForEpisodeSwitch = () => {
+    const outgoing = getMediaElement()
+    if (outgoing) {
+      try {
+        outgoing.pause()
+        try { outgoing.currentTime = 0 } catch {}
+        outgoing.removeAttribute('src')
+        outgoing.load()
+      } catch {}
+    }
+    setIsPlaying(false)
+    setCurrentTime(0)
+    setDuration(0)
+  }
+
   // Emit a privacy-safe playback snapshot for the in-app support report.
   // Never include Telegram access hashes, tickets, auth headers, or URL query strings.
   const emitPlaybackDiagnostic = (eventName, media = getMediaElement(), extra = {}) => {
@@ -4866,6 +4885,7 @@ export function App() {
         analyticsActiveMediaKeyRef.current = mediaKey
       }
       analyticsCurrentMediaRef.current = { story, episode }
+      detachOutgoingMediaForEpisodeSwitch()
       if (isReading) stopReadAloud()
       const playerScreen = episode.type === 'video' ? 'video-player' : 'audio-player'
       pushAppHistory(playerScreen, { hjGroupsStoryId: story ? story.id : null, hjGroupsEpisodeId: episode?.id ?? null })
@@ -4895,6 +4915,8 @@ export function App() {
         analyticsActiveMediaKeyRef.current = mediaKey
       }
       analyticsCurrentMediaRef.current = { story: currentStory, episode }
+      // Stop/reset the old element before React points timeupdate handlers at the new episode.
+      detachOutgoingMediaForEpisodeSwitch()
       setCurrentEpisode(episode)
       setCurrentTime(0)
       setDuration(0)
