@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { isCloudflareRumRequest, withoutCloudflareRumNoise, withoutExpectedPreviewApiNoise } from './healthNoise.js'
+test.use({ serviceWorkers: 'block' })
 test.beforeEach(async ({ page }) => {
   // E2E fixtures can use synthetic content IDs; keep telemetry writes out of the real Supabase project.
   await page.route('**/rest/v1/user_activity*', async (route) => {
@@ -25,9 +26,11 @@ test.describe('HJ GROUPS admin health', () => {
     const badResponses = []
     const telemetryFailures = []
     const mockAdminAnalytics = process.env.E2E_MOCK_ADMIN_ANALYTICS === 'true'
+    let adminAnalyticsMockHit = false
 
     if (mockAdminAnalytics) {
-      await page.route('**/api/admin/analytics*', async (route) => {
+      await page.context().route('**/api/admin/analytics**', async (route) => {
+        adminAnalyticsMockHit = true
         const episodes = Array.from({ length: 950 }, (_, index) => ({
           id: index + 1,
           story_id: 1,
@@ -325,6 +328,7 @@ test.describe('HJ GROUPS admin health', () => {
       })
       await expect(analyticsSection.getByRole('alert')).toBeVisible()
     } else {
+      if (mockAdminAnalytics) await expect.poll(() => adminAnalyticsMockHit).toBe(true)
       const storyPicker = analyticsSection.getByRole('button', { name: /Search and select a story for analytics/i })
       await expect(storyPicker).toBeVisible()
       await expect(
