@@ -330,7 +330,15 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   const diagnostic = await page.evaluate((traceId) => (
     (window.__hjPlaybackDiagnostics || []).find((item) => (item && item.playbackTraceId) === traceId) || null
   ), playbackTraceId)
-  expect(Number((diagnostic && diagnostic.storyId))).toBe(Number(episode.story_id))
+  console.log('[protected-e2e] diagnostic_identity=' + JSON.stringify({
+    event: diagnostic?.event || null,
+    storyId: diagnostic?.storyId ?? null,
+    episodeId: diagnostic?.episodeId ?? null,
+    episodeNumber: diagnostic?.episodeNumber ?? null,
+    telegramMessageId: diagnostic?.telegramMessageId ?? null,
+    sourcePeerId: diagnostic?.sourcePeerId ?? null,
+  }))
+  expect(Number((diagnostic && diagnostic.storyId)), JSON.stringify(diagnostic)).toBe(Number(episode.story_id))
   expect(Number((diagnostic && diagnostic.episodeId))).toBe(Number(episode.id))
   expect(Number((diagnostic && diagnostic.episodeNumber))).toBe(episodeNumber)
   expect(Number((diagnostic && diagnostic.telegramMessageId))).toBe(965)
