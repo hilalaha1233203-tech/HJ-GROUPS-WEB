@@ -265,6 +265,7 @@ test.describe('HJ GROUPS admin health', () => {
       await expect(storyResult).toBeVisible()
       await expect(storyResult).toContainText('2500')
       await storyResult.click()
+      await expect(storyPicker).toContainText('2500')
 
       const episodePicker = analyticsSection.getByRole('button', { name: /Search and select an episode for analytics/i })
       await expect(episodePicker).toBeVisible()
@@ -293,7 +294,8 @@ test.describe('HJ GROUPS admin health', () => {
       await episodeSearch.fill('2500 ' + normalizedEpisodeCode)
       await expect(blankEpisodeResults.filter({ hasText: new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i') }).first()).toBeVisible()
 
-      await blankEpisodeResults.filter({ hasText: new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i') }).first().click()
+      const matchingEpisodeResult = blankEpisodeResults.filter({ hasText: new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i') }).first()
+      await matchingEpisodeResult.click()
       await expect(episodePicker).toContainText(new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i'))
 
       const batchSize = analyticsSection.getByRole('combobox', { name: /Analytics batch size/i })
