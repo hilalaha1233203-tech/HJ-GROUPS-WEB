@@ -2924,7 +2924,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                                 <button
                                   key={story.id}
                                   type="button"
-                                  className={Number(story.id) === Number(analyticsSelectedStoryId) ? 'selected' : ''}
+                                  className={sameAnalyticsId(story.id, analyticsSelectedStoryId) ? 'selected' : ''}
                                   onClick={(event) => {
                                     event.preventDefault()
                                     event.stopPropagation()
@@ -3009,7 +3009,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                                   <button
                                     key={row.id}
                                     type="button"
-                                    className={Number(row.id) === Number(selectedEpisode?.id) ? 'selected' : ''}
+                                    className={sameAnalyticsId(row.id, selectedEpisode?.id) ? 'selected' : ''}
                                     onClick={(event) => {
                                       event.preventDefault()
                                       event.stopPropagation()
