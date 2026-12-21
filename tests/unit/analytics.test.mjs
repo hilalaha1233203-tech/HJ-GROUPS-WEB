@@ -133,5 +133,5 @@ test('analytics session links are routed through the authenticated backend endpo
 test('Pages analytics session linking ignores duplicate session/user pairs idempotently', () => {
   const pagesHandler = fs.readFileSync('functions/_lib/analytics.js', 'utf8')
   assert.match(pagesHandler, /analytics_session_links\?on_conflict=session_id,user_id/)
-  assert.match(pagesHandler, /resolution=ignore-duplicates,return-minimal/)
+  assert.ok(pagesHandler.includes('resolution=ignore-duplicates,return-minimal'))
 })
