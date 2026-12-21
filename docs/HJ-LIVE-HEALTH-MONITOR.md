@@ -97,3 +97,36 @@ These settings do not deploy application code or change production routing. The 
 ## Existing security monitoring reuse
 
 The repository already contains a Security & Health admin area and a security-monitoring migration with scan/finding records. The live telemetry implementation should extend or link from this existing admin experience where appropriate, but must keep runtime incidents and user-submitted problem reports distinct from security findings. Do not duplicate Episode Analytics or repurpose its user activity records as error telemetry.
+
+
+## Inventory results — 2026-12-21
+
+Read-only inspection of the current default branch confirms the following existing capabilities and gaps:
+
+### Existing capabilities to reuse
+
+- `src/main.jsx` already mounts `AppErrorBoundary`, listens for browser `error` and `unhandledrejection`, and logs a React render failure to the browser console.
+- `src/components/SupportReportOverlay.jsx` already captures bounded playback diagnostics, sanitizes sensitive URL query values, omits Telegram access-hash values, and lets the user share a report to the configured Telegram support bot.
+- Playback diagnostics already include Worker request/correlation IDs and the player emits a bounded event trail. The support overlay currently retains this data only in component state; it does not persist an incident to an operator inbox.
+- AdminPanel already has a Security & Health area backed by `security_scans` and `security_findings`, with manual scan progress and admin-only read policies.
+- `supabase/functions/hj-security-monitor/index.ts` authenticates using server-verified Supabase user claims with `app_metadata.role === 'admin'`, or a server-held internal monitor key. It performs security/configuration checks and writes security scan findings.
+
+### Confirmed gaps — do not mark complete
+
+- Browser global errors currently go to console and the support overlay; no dedicated persistent runtime-incident ingestion endpoint was found in the inspected entry point.
+- User reports are currently shared/copied to Telegram by the user. The inspected overlay does not submit them to a persistent admin report inbox.
+- Existing `security_scans` / `security_findings` are security-audit records. They must not be repurposed for runtime exceptions, playback incidents, or user support reports.
+- No evidence from this source audit establishes configured email alert delivery, an incident acknowledgement/resolution workflow, a verified notification destination, or a scheduled synthetic playback check.
+- Cloudflare Workers Logs/Issues are already enabled per the 2026-12-20 account readback above, but those provider-side signals are not yet correlated into an admin incident timeline by application code.
+
+### Implementation decision
+
+Keep the existing Security & Health dashboard and add a distinct Runtime Incidents / User Reports view within that area. Reuse the existing admin authorization boundary and playback correlation IDs. Introduce a separate private telemetry data model and server-side ingestion path only after reviewing the current migration history and Data API exposure settings. Public clients must never receive service-role credentials or direct write access to incident tables. Keep Episode Analytics and security audit findings unchanged.
+
+### Next acceptance gates
+
+1. Verify the live migration history and schema grants before authoring any new migration; do not apply schema changes as part of this inventory update.
+2. Add a server-only ingestion route with strict event allowlisting, payload limits, origin checks, redaction, rate limits, and correlation IDs.
+3. Add browser capture for fatal errors and failed core API/playback actions with sampling and deduplication; never block the user's action.
+4. Add an admin-only incident inbox that reads only the new runtime-incident records and keeps user-submitted reports distinct.
+5. Configure notifications only after a real destination and provider are explicitly verified. Until then, show alert delivery as unconfigured rather than successful.
