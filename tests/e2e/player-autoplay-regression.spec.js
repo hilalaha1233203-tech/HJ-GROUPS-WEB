@@ -388,7 +388,7 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   await nextButton.click()
   const nextResponse = await nextResponsePromise
   expect(nextResponse.status()).toBe(206)
-  expect(nextResponse.headers()['content-type'] || '').toMatch(/^audio\\//i)
+  expect(nextResponse.headers()['content-type'] || '').toMatch(/^audio\//i)
   await expect(audio).toHaveAttribute('src', new RegExp('/audio/message/' + nextMessageId))
   await expect.poll(async () => audio.evaluate((element) => element.readyState), { timeout: 20_000 }).toBeGreaterThanOrEqual(2)
   await expect.poll(
