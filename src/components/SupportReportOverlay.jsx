@@ -229,19 +229,6 @@ export default function SupportReportOverlay() {
             </select>
             <label htmlFor="hj-support-details">Describe the issue</label>
             <textarea id="hj-support-details" value={details} onChange={(event) => setDetails(event.target.value)} placeholder="Example: Episode 25 loads but audio does not start…" maxLength={1200} />
-            <label htmlFor="hj-support-shot">Screenshot (optional)</label>
-            <p style={{marginBottom:6}}>Direct Telegram sharing pre-fills the text report. Screenshots are not attached by Telegram text links.</p>
-            <input id="hj-support-shot" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => {
-              const file = event.target.files?.[0] || null
-              if (file && file.size > 8 * 1024 * 1024) {
-                setScreenshot(null)
-                event.target.value = ''
-                setStatus('Screenshot must be 8 MB or smaller.')
-                return
-              }
-              setScreenshot(file)
-              setStatus('')
-            }} />
             {latestError && <div className="hj-support-status">Detected error: {latestError}</div>}
             <div className="hj-support-actions">
               <button type="button" onClick={() => setOpen(false)}>Cancel</button>
