@@ -72,18 +72,12 @@ jobs:
             npm run test:e2e
           fi
 
-      - name: Upload Playwright report
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: hj-groups-playwright-report
-          path: playwright-report/
-          if-no-files-found: ignore
-
       - name: Upload test artifacts
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: hj-groups-playwright-test-results
-          path: test-results/**/*.png\n            test-results/**/*.webm
+          path: |
+            test-results/**/*.png
+            test-results/**/*.webm
           if-no-files-found: ignore
