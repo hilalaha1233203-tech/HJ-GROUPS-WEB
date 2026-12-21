@@ -89,3 +89,18 @@ test('support report UI does not show the verbose internal diagnostics disclaime
   assert.doesNotMatch(support, /Story and episode IDs, Telegram peer\/message\/document mapping/)
   assert.doesNotMatch(support, /The access-hash value, MTProto session, media ticket and auth tokens/)
 })
+
+
+test('outgoing media is detached before the next episode becomes current', () => {
+  const helperStart = app.indexOf('const detachOutgoingMediaForEpisodeSwitch')
+  const helperEnd = app.indexOf('const emitPlaybackDiagnostic', helperStart)
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, 'episode switch detach helper must exist')
+  const helper = app.slice(helperStart, helperEnd)
+  assert.match(helper, /outgoing\.pause\(\)/)
+  assert.match(helper, /outgoing\.currentTime = 0/)
+  assert.match(helper, /outgoing\.removeAttribute\('src'\)/)
+  const selectStart = app.indexOf('const selectEpisode =')
+  const selectEnd = app.indexOf('const nextEpisode =', selectStart)
+  const select = app.slice(selectStart, selectEnd)
+  assert.ok(select.indexOf('detachOutgoingMediaForEpisodeSwitch()') < select.indexOf('setCurrentEpisode(episode)'), 'old media must be detached before changing currentEpisode')
+})
