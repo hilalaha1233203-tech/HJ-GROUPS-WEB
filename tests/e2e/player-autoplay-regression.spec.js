@@ -188,8 +188,10 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
       if (['/audio/', '/video/', '/media-ticket/', '/api/'].some((prefix) => url.pathname.startsWith(prefix))) playbackProbe.responses.push({ status: response.status(), path: url.pathname })
     } catch {}
   })
+  const adminCredentialsPresent = Boolean(process.env.E2E_ADMIN_EMAIL && process.env.E2E_ADMIN_PASSWORD)
+  console.log('[protected-e2e] admin_credentials_present=' + adminCredentialsPresent)
   test.skip(
-    !process.env.E2E_ADMIN_EMAIL || !process.env.E2E_ADMIN_PASSWORD,
+    !adminCredentialsPresent,
     'Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD to verify protected playback.',
   )
 
@@ -228,6 +230,8 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   await page.getByRole('button', { name: /^login$/i }).click()
   const adminNavigation = page.locator('.bottom-nav.admin-bottom-nav')
   const hasVerifiedAdminRole = await adminNavigation.isVisible().catch(() => false)
+    || await adminNavigation.waitFor({ state: 'visible', timeout: 20_000 }).then(() => true).catch(() => false)
+  console.log('[protected-e2e] verified_admin_role=' + hasVerifiedAdminRole)
   test.skip(
     !hasVerifiedAdminRole,
     'E2E_ADMIN_EMAIL is not a verified HJ admin (app_metadata.role=admin); protected playback is not exercised.',
