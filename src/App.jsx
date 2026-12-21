@@ -4742,7 +4742,12 @@ export function App() {
         return setIsPlaying(false)
       }
       try {
-        if (mediaSrc) media.src = mediaSrc
+        // Fully detach the previous episode before assigning the next source.
+        // Some mobile media stacks retain the old playhead while a new URL is
+        // resolving; explicitly reset it so episode N cannot inherit episode M's time.
+        media.pause()
+        try { media.currentTime = 0 } catch {}
+        media.removeAttribute('src')
         media.load()
 
         const isVideo = episode.type === 'video'
@@ -4763,16 +4768,26 @@ export function App() {
         const rememberPosition = isVideo
           ? accountSettings.videoRememberPosition
           : accountSettings.audioRememberPosition
-
+        let savedPosition = 0
         if (rememberPosition && positionKey) {
           try {
             const saved = Number(localStorage.getItem(positionKey))
-            if (Number.isFinite(saved) && saved > 0) {
-              media.currentTime = saved
-              setCurrentTime(saved)
-            }
+            if (Number.isFinite(saved) && saved > 0) savedPosition = saved
           } catch {}
         }
+
+        // Apply only this episode's own saved position, after its metadata is
+        // available. Never reuse the outgoing episode's currentTime.
+        if (mediaSrc) media.src = mediaSrc
+        media.addEventListener('loadedmetadata', () => {
+          if (media !== getMediaElement()) return
+          const target = savedPosition > 0 && (!Number.isFinite(media.duration) || savedPosition < media.duration)
+            ? savedPosition
+            : 0
+          try { media.currentTime = target } catch {}
+          setCurrentTime(target)
+        }, { once: true })
+        media.load()
 
         const playPromise = media.play()
         playPromise?.then(() => setIsPlaying(true)).catch((error) => {
