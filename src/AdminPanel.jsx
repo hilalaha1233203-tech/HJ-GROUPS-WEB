@@ -2937,7 +2937,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                                     event.preventDefault()
                                     event.stopPropagation()
                                     setAnalyticsSelectedStoryId(String(story.id))
-                                    setAnalyticsSelectedStory(story)
+                                    setAnalyticsSelectedStory({ ...story })
                                     setAnalyticsStorySearch('')
                                     setAnalyticsSelectedEpisode(null)
                                     setAnalyticsBatchEpisodeIds([])
