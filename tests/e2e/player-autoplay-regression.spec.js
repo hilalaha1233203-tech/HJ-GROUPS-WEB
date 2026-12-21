@@ -127,6 +127,14 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
     }))
     expect(state.paused, JSON.stringify(state)).toBe(false)
 
+    const speedPicker = page.locator('.player-options select').first()
+    await expect(speedPicker).toBeVisible()
+    await speedPicker.selectOption('1.5')
+    await expect.poll(() => audio.evaluate((element) => element.playbackRate)).toBe(1.5)
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('hj-tts-speed', { detail: 0.75 })))
+    await expect(speedPicker).toHaveValue('1.5')
+    await expect.poll(() => audio.evaluate((element) => element.playbackRate)).toBe(1.5)
+
     await expect.poll(
       async () => page.evaluate((traceId) => (
         (window.__hjPlaybackDiagnostics || []).some((item) => (item && item.playbackTraceId) === traceId)
