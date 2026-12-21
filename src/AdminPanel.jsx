@@ -358,6 +358,7 @@ function AdminPanel({
   const [analyticsStorySearch, setAnalyticsStorySearch] = useState('')
   const [analyticsStoryPickerOpen, setAnalyticsStoryPickerOpen] = useState(false)
   const [analyticsSelectedStoryId, setAnalyticsSelectedStoryId] = useState(null)
+  const [analyticsSelectedStory, setAnalyticsSelectedStory] = useState(null)
   const [analyticsEpisodeSearch, setAnalyticsEpisodeSearch] = useState('')
   const [analyticsEpisodePickerOpen, setAnalyticsEpisodePickerOpen] = useState(false)
   const [analyticsSelectedEpisode, setAnalyticsSelectedEpisode] = useState(null)
@@ -2820,7 +2821,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                     const rightId = String(right ?? '').trim()
                     return leftId.length > 0 && leftId === rightId
                   }
-                  const selectedStory = stories.find(
+                  const selectedStory = analyticsSelectedStory || stories.find(
                     (story) => sameAnalyticsId(story.id, analyticsSelectedStoryId)
                   ) || null
                   const storyEpisodes = selectedStory
@@ -2879,6 +2880,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       className="admin-section admin-episode-analytics"
                       style={{ marginTop: '18px' }}
                       data-selected-story-id={analyticsSelectedStoryId ?? ''}
+                      data-selected-story-title={selectedStory?.title ?? ''}
                       data-selected-episode-id={analyticsSelectedEpisode?.id ?? ''}
                     >
                       <h3>🎧 Episode Analytics</h3>
@@ -2901,6 +2903,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                               className="secondary-btn admin-episode-picker-clear"
                               onClick={() => {
                                 setAnalyticsSelectedStoryId(null)
+                                setAnalyticsSelectedStory(null)
                                 setAnalyticsStorySearch('')
                                 setAnalyticsEpisodeSearch('')
                                 setAnalyticsSelectedEpisode(null)
@@ -2934,6 +2937,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                                     event.preventDefault()
                                     event.stopPropagation()
                                     setAnalyticsSelectedStoryId(String(story.id))
+                                    setAnalyticsSelectedStory(story)
                                     setAnalyticsStorySearch('')
                                     setAnalyticsSelectedEpisode(null)
                                     setAnalyticsBatchEpisodeIds([])
