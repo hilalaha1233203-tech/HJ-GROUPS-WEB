@@ -2839,7 +2839,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   const episodeMatches = storyEpisodes.filter((row) => {
                     if (!episodeSearchTerms.length) return true
                     const episodeNumber = Number(row.episode_number)
-                    const searchable = [row.episode_number, row.title].join(' ').toLowerCase()
+                    const searchable = [selectedStory?.title, row.episode_number, row.title].join(' ').toLowerCase()
 
                     return episodeSearchTerms.every((term) => {
                       const episodePrefix = term.match(/^ep0*(\d+)$/i)
