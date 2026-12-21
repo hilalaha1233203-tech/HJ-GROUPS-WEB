@@ -2821,9 +2821,9 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                     const rightId = String(right ?? '').trim()
                     return leftId.length > 0 && leftId === rightId
                   }
-                  const selectedStory = stories.find(
+                  const selectedStory = analyticsSelectedStory || stories.find(
                     (story) => sameAnalyticsId(story.id, analyticsSelectedStoryId)
-                  ) || analyticsSelectedStory || null
+                  ) || null
                   const storyEpisodes = selectedStory
                     ? episodes.filter((row) => sameAnalyticsId(row.story_id, selectedStory.id))
                     : []
