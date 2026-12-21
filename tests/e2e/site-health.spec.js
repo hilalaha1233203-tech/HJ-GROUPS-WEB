@@ -650,6 +650,19 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
     ).toBeGreaterThan(0)
   })
 
+  test('Back to Stories restores the populated catalogue instead of an empty detail shell', async ({ page }) => {
+    await mockStoryCatalogue(page)
+    await page.goto('/?qa-story-back=' + Date.now(), { waitUntil: 'domcontentloaded' })
+    const storyCard = page.locator('.story-card').filter({ hasText: stories[0].title }).first()
+    await expect(storyCard).toBeVisible({ timeout: 20_000 })
+    await storyCard.click()
+    await expect(page.locator('.story-details-page')).toBeVisible()
+    await page.getByRole('button', { name: /Back to Stories/i }).click()
+    await expect(page.locator('.story-details-page')).toHaveCount(0)
+    await expect(page.locator('.story-card').filter({ hasText: stories[0].title }).first()).toBeVisible()
+    await expect(page.getByText('Audio Stories', { exact: true }).first()).toBeVisible()
+  })
+
   test('mobile episode range selector and Load More stay visible and functional', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/?qa-range=' + Date.now(), { waitUntil: 'domcontentloaded' })
