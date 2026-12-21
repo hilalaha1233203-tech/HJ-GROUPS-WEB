@@ -4415,7 +4415,7 @@ export function App() {
       playbackTraceId,
       event: String(eventName || 'unknown').slice(0, 40),
       at: new Date().toISOString(),
-      storyId: story.id ?? story.story_id ?? episode.story_id ?? episode.storyId ?? null,
+      storyId: story.id ?? story.story_id ?? story.storyId ?? episode.story_id ?? episode.storyId ?? null,
       storyTitle: String(story.title || story.name || episode.storyTitle || episode.story_title || '').slice(0, 120),
       episodeId: episode.id ?? episode.episode_id ?? null,
       episodeNumber: episode.number ?? episode.episode_number ?? episode.episodeNumber ?? null,
