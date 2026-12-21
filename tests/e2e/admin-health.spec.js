@@ -273,7 +273,9 @@ test.describe('HJ GROUPS admin health', () => {
       const episodeSearch = analyticsSection.getByRole('searchbox', { name: /Search episodes/i })
       await expect(episodeSearch).toBeVisible()
 
-      const episodePickerPanel = analyticsSection.locator('.admin-episode-picker-panel').filter({ has: episodeSearch }).last()
+      // Select the visible episode panel directly; nested has-locators can race the React panel swap.
+      const episodePickerPanel = analyticsSection.locator('.admin-episode-picker-panel:visible').last()
+      await expect(episodePickerPanel.getByText('950 episodes in this story')).toBeVisible()
       const blankEpisodeResults = episodePickerPanel.locator('.admin-episode-picker-results button')
       await expect(blankEpisodeResults.first()).toBeVisible()
       const firstEpisodeResult = blankEpisodeResults.first()
