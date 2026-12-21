@@ -20,7 +20,7 @@ export async function handleAnalyticsLinkSession(request) {
       return jsonResponse(request, 400, { error: 'Invalid analytics session id.' });
     }
 
-    const response = await supabaseRequest('/rest/v1/analytics_session_links', {
+    const response = await supabaseRequest('/rest/v1/analytics_session_links?on_conflict=session_id,user_id', {
       method: 'POST',
       body: { session_id: sessionId, user_id: user.id },
       headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },

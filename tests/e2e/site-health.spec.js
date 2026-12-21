@@ -1,6 +1,17 @@
 import { test, expect } from '@playwright/test'
 import { isCloudflareRumRequest, withoutCloudflareRumNoise } from './healthNoise.js'
 import { isTelegramDuplicateImportKey } from '../../src/lib/telegramImportKey.js'
+test.beforeEach(async ({ page }) => {
+  // E2E fixtures can use synthetic content IDs; keep telemetry writes out of the real Supabase project.
+  await page.route('**/rest/v1/user_activity*', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({ status: 204, body: '' })
+      return
+    }
+    await route.continue()
+  })
+})
+
 
 async function collectHealth(page, action) {
   const consoleErrors = []

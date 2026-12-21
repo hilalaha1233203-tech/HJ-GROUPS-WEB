@@ -1,5 +1,17 @@
 import { test, expect } from '@playwright/test'
 import { isCloudflareRumRequest, withoutCloudflareRumNoise, withoutExpectedPreviewApiNoise } from './healthNoise.js'
+test.use({ serviceWorkers: 'block' })
+test.beforeEach(async ({ page }) => {
+  // E2E fixtures can use synthetic content IDs; keep telemetry writes out of the real Supabase project.
+  await page.route('**/rest/v1/user_activity*', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({ status: 204, body: '' })
+      return
+    }
+    await route.continue()
+  })
+})
+
 
 test.describe('HJ GROUPS admin health', () => {
   test('admin dashboard and tabs open without page/console/network errors', async ({ page }) => {
@@ -13,6 +25,71 @@ test.describe('HJ GROUPS admin health', () => {
     const failedRequests = []
     const badResponses = []
     const telemetryFailures = []
+    const mockAdminAnalytics = process.env.E2E_MOCK_ADMIN_ANALYTICS === 'true'
+    let adminAnalyticsMockHit = false
+
+    if (mockAdminAnalytics) {
+      await page.context().route('**/api/admin/analytics**', async (route) => {
+        adminAnalyticsMockHit = true
+        const episodes = Array.from({ length: 950 }, (_, index) => ({
+          id: index + 1,
+          story_id: 1,
+          episode_number: index + 1,
+          title: 'கி.பி 2500 Episode ' + (index + 1) + ' EP' + String(index + 1).padStart(3, '0'),
+          total_plays: index % 9,
+          logged_in_unique_viewers: index % 3,
+          anonymous_unique_viewers: index % 2,
+          completed_plays: index % 4,
+          ad_unlock_starts: 0,
+          ad_unlock_completions: 0,
+          shortener_unlock_completions: 0,
+          actual_unlocks: 0,
+        }))
+        const story = {
+          id: 1,
+          title: 'கி.பி 2500',
+          story_views: 484,
+          logged_in_unique_viewers: 457,
+          anonymous_unique_viewers: 0,
+          episode_plays: 286,
+          logged_in_episode_viewers: 227,
+          anonymous_episode_viewers: 0,
+          episode_completions: 15,
+          ad_unlock_starts: 0,
+          ad_unlock_completions: 0,
+          shortener_unlock_completions: 0,
+          actual_ad_unlocks: 2,
+          actual_shortener_unlocks: 0,
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            overview: {
+              registered_users: 0,
+              active_logged_in_users: 0,
+              active_anonymous_sessions: 0,
+              story_views: 484,
+              episode_plays: 286,
+              logged_in_episode_viewers: 227,
+              anonymous_episode_viewers: 0,
+              episode_completions: 15,
+              ad_unlock_starts: 0,
+              ad_unlock_completions: 0,
+              actual_ad_unlocks: 2,
+              premium_vip_accesses: 0,
+            },
+            stories: [story],
+            episodes,
+            users: [],
+            anonymous_sessions: [],
+            ad_activity: [],
+            actual_unlocks: [],
+            timeline: [],
+          }),
+        })
+      })
+    }
 
     page.on('console', (message) => {
       if (message.type() === 'error') consoleErrors.push(message.text())
@@ -240,17 +317,18 @@ test.describe('HJ GROUPS admin health', () => {
     // The default 7-day view can legitimately contain no episode rows.
     // Use the full catalog for the picker/batch regression without changing analytics behavior.
     await page.getByLabel('Analytics date range').selectOption('all')
-    if (process.env.E2E_PREVIEW_NO_SERVICE_KEY !== 'true') {
+    if (process.env.E2E_PREVIEW_NO_SERVICE_KEY !== 'true' || mockAdminAnalytics) {
       await expect(analyticsSection.getByRole('button', { name: /Search and select a story for analytics/i })).toBeVisible()
     }
 
-    if (process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true') {
+    if (process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true' && !mockAdminAnalytics) {
       test.info().annotations.push({
         type: 'environment',
         description: 'Preview intentionally omits the production Supabase secret; admin analytics data checks run after the approved production deployment.',
       })
       await expect(analyticsSection.getByRole('alert')).toBeVisible()
     } else {
+      if (mockAdminAnalytics) await expect.poll(() => adminAnalyticsMockHit).toBe(true)
       const storyPicker = analyticsSection.getByRole('button', { name: /Search and select a story for analytics/i })
       await expect(storyPicker).toBeVisible()
       await expect(
@@ -265,6 +343,9 @@ test.describe('HJ GROUPS admin health', () => {
       await expect(storyResult).toBeVisible()
       await expect(storyResult).toContainText('2500')
       await storyResult.click()
+      await expect(analyticsSection).toHaveAttribute('data-selected-story-id', '1')
+      await expect(analyticsSection).toHaveAttribute('data-selected-story-title', /2500/)
+      await expect(storyPicker).toContainText('2500')
 
       const episodePicker = analyticsSection.getByRole('button', { name: /Search and select an episode for analytics/i })
       await expect(episodePicker).toBeVisible()
@@ -293,7 +374,9 @@ test.describe('HJ GROUPS admin health', () => {
       await episodeSearch.fill('2500 ' + normalizedEpisodeCode)
       await expect(blankEpisodeResults.filter({ hasText: new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i') }).first()).toBeVisible()
 
-      await blankEpisodeResults.filter({ hasText: new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i') }).first().click()
+      const matchingEpisodeResult = blankEpisodeResults.filter({ hasText: new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i') }).first()
+      await matchingEpisodeResult.click()
+      await expect(analyticsSection).toHaveAttribute('data-selected-episode-id', /.+/)
       await expect(episodePicker).toContainText(new RegExp('Episode\\s+' + firstEpisodeNumber + '\\b', 'i'))
 
       const batchSize = analyticsSection.getByRole('combobox', { name: /Analytics batch size/i })
@@ -325,7 +408,7 @@ test.describe('HJ GROUPS admin health', () => {
       ).toHaveCount(0)
 
       const userActivitySection = page.locator('.admin-section').filter({ hasText: 'User Activity' }).first()
-      await expect(userActivitySection.getByText('Rewarded Ad Unlocks', { exact: true })).toBeVisible()
+      await expect(userActivitySection.getByRole('columnheader', { name: 'Rewarded Ad Unlocks', exact: true }).first()).toBeVisible()
       await expect(userActivitySection.getByText('Shortener Unlocks', { exact: true }).first()).toBeVisible()
       await expect(userActivitySection.getByText('Total Unlocks', { exact: true }).first()).toBeVisible()
       const visitorSessionsSection = page.locator('.admin-section').filter({ hasText: 'Visitor Sessions' }).first()

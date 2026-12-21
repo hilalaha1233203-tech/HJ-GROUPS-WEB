@@ -358,6 +358,7 @@ function AdminPanel({
   const [analyticsStorySearch, setAnalyticsStorySearch] = useState('')
   const [analyticsStoryPickerOpen, setAnalyticsStoryPickerOpen] = useState(false)
   const [analyticsSelectedStoryId, setAnalyticsSelectedStoryId] = useState(null)
+  const [analyticsSelectedStory, setAnalyticsSelectedStory] = useState(null)
   const [analyticsEpisodeSearch, setAnalyticsEpisodeSearch] = useState('')
   const [analyticsEpisodePickerOpen, setAnalyticsEpisodePickerOpen] = useState(false)
   const [analyticsSelectedEpisode, setAnalyticsSelectedEpisode] = useState(null)
@@ -2815,11 +2816,16 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                 {(() => {
                   const episodes = Array.isArray(analyticsData.episodes) ? analyticsData.episodes : []
                   const stories = Array.isArray(analyticsData.stories) ? analyticsData.stories : []
-                  const selectedStory = stories.find(
-                    (story) => Number(story.id) === Number(analyticsSelectedStoryId)
+                  const sameAnalyticsId = (left, right) => {
+                    const leftId = String(left ?? '').trim()
+                    const rightId = String(right ?? '').trim()
+                    return leftId.length > 0 && leftId === rightId
+                  }
+                  const selectedStory = analyticsSelectedStory || stories.find(
+                    (story) => sameAnalyticsId(story.id, analyticsSelectedStoryId)
                   ) || null
                   const storyEpisodes = selectedStory
-                    ? episodes.filter((row) => Number(row.story_id) === Number(selectedStory.id))
+                    ? episodes.filter((row) => sameAnalyticsId(row.story_id, selectedStory.id))
                     : []
                   const storySearch = analyticsStorySearch.trim().toLowerCase()
                   const episodeSearch = analyticsEpisodeSearch.trim().toLowerCase()
@@ -2833,7 +2839,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   const episodeMatches = storyEpisodes.filter((row) => {
                     if (!episodeSearchTerms.length) return true
                     const episodeNumber = Number(row.episode_number)
-                    const searchable = [row.episode_number, row.title].join(' ').toLowerCase()
+                    const searchable = [selectedStory?.title, row.episode_number, row.title].join(' ').toLowerCase()
 
                     return episodeSearchTerms.every((term) => {
                       const episodePrefix = term.match(/^ep0*(\d+)$/i)
@@ -2848,14 +2854,20 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       return searchable.includes(term)
                     })
                   })
-                  const selectedEpisode = analyticsSelectedEpisode
-                    ? storyEpisodes.find(
-                      (row) => String(row.id ?? '').trim() === String(analyticsSelectedEpisode.id ?? '').trim()
-                    ) || analyticsSelectedEpisode
-                    : null
-                  const selectedEpisodeIndex = selectedEpisode
-                    ? storyEpisodes.findIndex((row) => String(row.id ?? '').trim() === String(selectedEpisode.id ?? '').trim())
+                  const selectedEpisodeIndexById = analyticsSelectedEpisode
+                    ? storyEpisodes.findIndex((row) => sameAnalyticsId(row.id, analyticsSelectedEpisode.id))
                     : -1
+                  const selectedEpisodeIndex = selectedEpisodeIndexById >= 0
+                    ? selectedEpisodeIndexById
+                    : analyticsSelectedEpisode
+                      ? storyEpisodes.findIndex((row) =>
+                        Number(row.episode_number) === Number(analyticsSelectedEpisode.episode_number) &&
+                        String(row.title ?? '').trim() === String(analyticsSelectedEpisode.title ?? '').trim()
+                      )
+                      : -1
+                  const selectedEpisode = selectedEpisodeIndex >= 0
+                    ? storyEpisodes[selectedEpisodeIndex]
+                    : analyticsSelectedEpisode || null
                   const appliedBatchEpisodes = storyEpisodes.filter((row) =>
                     analyticsBatchEpisodeIds.some((id) => String(id ?? '').trim() === String(row.id ?? '').trim())
                   )
@@ -2864,18 +2876,30 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   const batchEnd = appliedBatchEpisodes[appliedBatchEpisodes.length - 1] || null
                   const applyEpisodeBatch = () => {
                     if (selectedEpisodeIndex < 0) return
-                    const batch = getEpisodeAnalyticsBatch(storyEpisodes, selectedEpisode.id, analyticsBatchSize)
+                    const batch = getEpisodeAnalyticsBatch(
+                      storyEpisodes,
+                      storyEpisodes[selectedEpisodeIndex]?.id ?? selectedEpisode.id,
+                      analyticsBatchSize
+                    )
                     setAnalyticsBatchEpisodeIds(batch.map((row) => row.id))
                     setAnalyticsEpisodePickerOpen(false)
                   }
 
                   return (
-                    <section className="admin-section admin-episode-analytics" style={{ marginTop: '18px' }}>
+                    <section
+                      className="admin-section admin-episode-analytics"
+                      style={{ marginTop: '18px' }}
+                      data-selected-story-id={analyticsSelectedStoryId ?? ''}
+                      data-selected-story-title={selectedStory?.title ?? ''}
+                      data-selected-episode-id={analyticsSelectedEpisode?.id ?? ''}
+                      data-selected-episode-index={selectedEpisodeIndex}
+                    >
                       <h3>🎧 Episode Analytics</h3>
 
                       <div className="admin-episode-analytics-picker">
                         <div className="admin-episode-analytics-picker-head">
                           <button
+                            key={analyticsSelectedStoryId ?? 'no-story-selected'}
                             type="button"
                             className="admin-episode-picker-button"
                             onClick={() => setAnalyticsStoryPickerOpen((open) => !open)}
@@ -2891,6 +2915,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                               className="secondary-btn admin-episode-picker-clear"
                               onClick={() => {
                                 setAnalyticsSelectedStoryId(null)
+                                setAnalyticsSelectedStory(null)
                                 setAnalyticsStorySearch('')
                                 setAnalyticsEpisodeSearch('')
                                 setAnalyticsSelectedEpisode(null)
@@ -2919,9 +2944,12 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                                 <button
                                   key={story.id}
                                   type="button"
-                                  className={Number(story.id) === Number(analyticsSelectedStoryId) ? 'selected' : ''}
-                                  onClick={() => {
-                                    setAnalyticsSelectedStoryId(story.id)
+                                  className={sameAnalyticsId(story.id, analyticsSelectedStoryId) ? 'selected' : ''}
+                                  onClick={(event) => {
+                                    event.preventDefault()
+                                    event.stopPropagation()
+                                    setAnalyticsSelectedStoryId(String(story.id))
+                                    setAnalyticsSelectedStory({ ...story })
                                     setAnalyticsStorySearch('')
                                     setAnalyticsSelectedEpisode(null)
                                     setAnalyticsBatchEpisodeIds([])
@@ -2945,6 +2973,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                         <div className="admin-episode-analytics-picker">
                           <div className="admin-episode-analytics-picker-head">
                             <button
+                              key={analyticsSelectedEpisode?.id ?? 'no-episode-selected'}
                               type="button"
                               className="admin-episode-picker-button"
                               onClick={() => setAnalyticsEpisodePickerOpen((open) => !open)}
@@ -3002,11 +3031,12 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                                   <button
                                     key={row.id}
                                     type="button"
-                                    className={Number(row.id) === Number(selectedEpisode?.id) ? 'selected' : ''}
-                                    onClick={() => {
-                                      setAnalyticsSelectedEpisode(row)
-                                      setAnalyticsEpisodeSearch('')
-                                      setAnalyticsEpisodePickerOpen(false)
+                                    className={sameAnalyticsId(row.id, selectedEpisode?.id) ? 'selected' : ''}
+                                    onClick={(event) => {
+                                      event.preventDefault()
+                                      event.stopPropagation()
+                                      setAnalyticsSelectedEpisode({ ...row })
+                                      setAnalyticsEpisodeSearch(String(row.episode_number ?? ''))
                                     }}
                                   >
                                     <strong>Episode {row.episode_number}</strong>
