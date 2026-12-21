@@ -175,35 +175,14 @@ export default function SupportReportOverlay() {
     setStatus('')
     try {
       const reportText = buildReportText()
-      const files = screenshot ? [screenshot] : []
-      const canShareFiles = files.length && navigator.canShare?.({ files })
-      if (navigator.share && (!files.length || canShareFiles)) {
-        await navigator.share({
-          title: 'HJ GROUPS Support Report',
-          text: reportText,
-          ...(canShareFiles ? { files } : {}),
-        })
-        setStatus('Share sheet opened. Select Telegram, open @hjgroups_contact_bot and tap Send.')
-        setOpen(false)
-        return
-      }
-      try {
-        await navigator.clipboard.writeText(reportText)
-      } catch {
-        const input = document.createElement('textarea')
-        input.value = reportText
-        input.setAttribute('readonly', '')
-        input.style.position = 'fixed'
-        input.style.opacity = '0'
-        document.body.appendChild(input)
-        input.select()
-        document.execCommand('copy')
-        input.remove()
-      }
-      setStatus('Report copied. Opening @hjgroups_contact_bot…')
-      window.location.href = SUPPORT_BOT
+      // Telegram's username deep link opens this bot chat with the report as a
+      // draft. The user reviews it and explicitly taps Send in Telegram.
+      const telegramUrl = SUPPORT_BOT + '?text=' + encodeURIComponent(reportText)
+      window.location.assign(telegramUrl)
+      setOpen(false)
+      setStatus('Telegram bot chat opened with the complete report ready. Review it and tap Send.')
     } catch (error) {
-      if (error?.name !== 'AbortError') setStatus('Could not open the share sheet. Please try again or open the support bot directly.')
+      setStatus('Could not open Telegram. Please check that Telegram is installed and try again.')
     } finally {
       setBusy(false)
     }
@@ -251,7 +230,8 @@ export default function SupportReportOverlay() {
             </select>
             <label htmlFor="hj-support-details">Describe the issue</label>
             <textarea id="hj-support-details" value={details} onChange={(event) => setDetails(event.target.value)} placeholder="Example: Episode 25 loads but audio does not start…" maxLength={1200} />
-            <label htmlFor="hj-support-shot">Screenshot (optional, max 8 MB)</label>
+            <label htmlFor="hj-support-shot">Screenshot (optional)</label>
+            <p style={{marginBottom:6}}>Direct Telegram sharing pre-fills the text report. Screenshots are not attached by Telegram text links.</p>
             <input id="hj-support-shot" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => {
               const file = event.target.files?.[0] || null
               if (file && file.size > 8 * 1024 * 1024) {
