@@ -426,15 +426,15 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
     {progress && <div className="admin-v2-progress">Processed {progress.processed}/{progress.total} · Imported {progress.imported} · Linked {progress.linked || 0} · Duplicates {progress.duplicates} · Failed {progress.failed}</div>}
   </section>
 }
-export default function AdminContentV2({mode, stories, books, videoStories, adminStoryIds, adminBookIds, adminVideoIds, onAddStory, onUpdateStory, onAddEpisode, onUpdateEpisode, onDeleteStory, onDeleteEpisode, onRefreshContent, onAddBook, onUpdateBook, onDeleteBook, onAddVideo, onUpdateVideo, onAddVideoEpisode, onUpdateVideoEpisode, onDeleteVideo, onDeleteVideoEpisode, toast}) {
-  const [category,setCategory]=useState('audio')
-  const [createAction,setCreateAction]=useState('new-story')
+export default function AdminContentV2({mode, initialCategory = 'audio', initialCreateAction, initialManageTarget, stories, books, videoStories, adminStoryIds, adminBookIds, adminVideoIds, onAddStory, onUpdateStory, onAddEpisode, onUpdateEpisode, onDeleteStory, onDeleteEpisode, onRefreshContent, onAddBook, onUpdateBook, onDeleteBook, onAddVideo, onUpdateVideo, onAddVideoEpisode, onUpdateVideoEpisode, onDeleteVideo, onDeleteVideoEpisode, toast}) {
+  const [category,setCategory]=useState(initialCategory)
+  const [createAction,setCreateAction]=useState(initialCreateAction || (initialCategory==='audio'?'new-story':initialCategory==='books'?'new-book':'new-video'))
   const [manageAction,setManageAction]=useState('edit')
   const [search,setSearch]=useState('')
   const [page,setPage]=useState(1)
   const [pageSize,setPageSize]=useState(50)
   const [selectedId,setSelectedId]=useState('')
-  const [manageTarget,setManageTarget]=useState('story')
+  const [manageTarget,setManageTarget]=useState(initialManageTarget || (initialCategory==='audio'?'story':initialCategory==='books'?'book':'video-story'))
   const [bulkSelectedIds,setBulkSelectedIds]=useState([])
   const [bulkBusy,setBulkBusy]=useState(false)
   const [bulkEditApplyTitlePrefix,setBulkEditApplyTitlePrefix]=useState(false)
