@@ -262,7 +262,31 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
     { timeout: 45_000 },
   )
   await episodeButton.click()
-  const mediaResponse = await mediaResponsePromise
+  let mediaResponse
+  try {
+    mediaResponse = await mediaResponsePromise
+  } catch (error) {
+    const browserState = await page.evaluate(() => {
+      const audio = document.querySelector('audio')
+      return {
+        url: location.pathname,
+        audioPresent: Boolean(audio),
+        audioSrc: audio ? (audio.currentSrc || audio.src || '').split('?')[0] : null,
+        paused: audio ? audio.paused : null,
+        readyState: audio ? audio.readyState : null,
+        networkState: audio ? audio.networkState : null,
+        errorCode: audio && audio.error ? audio.error.code : null,
+        playerVisible: Boolean(document.querySelector('.audio-player, .full-player, [class*="player"]')),
+      }
+    })
+    const diagnostics = await page.evaluate(() => (window.__hjPlaybackDiagnostics || []).slice(-12))
+    throw new Error('Protected playback did not issue the expected Worker request: ' + JSON.stringify({
+      browserState,
+      diagnostics,
+      playbackProbe,
+      cause: error.message,
+    }), { cause: error })
+  }
   expect(mediaResponse.status()).toBe(206)
   expect(mediaResponse.headers()['content-type'] || '').toMatch(/^audio\//i)
   expect(mediaResponse.headers()['content-range'] || '').toMatch(/^bytes \d+-\d+\/30789665$/)
