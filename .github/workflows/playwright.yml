@@ -67,7 +67,10 @@ jobs:
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
           PLAYWRIGHT_STREAMING_URL: https://hj-telegram-streaming.hilalaha1233203.workers.dev
         run: |
-          if [[ "${{ github.event_name }}" == "pull_request" && ( "${{ github.event.pull_request.number }}" == "38" || "${{ github.event.pull_request.number }}" == "40" || "${{ github.event.pull_request.number }}" == "41" || "${{ github.event.pull_request.number }}" == "43" || "${{ github.event.pull_request.number }}" == "44" ) ]]; then
+          if [[ "${{ github.event_name }}" == "pull_request" && "${{ github.event.pull_request.number }}" == "44" ]]; then
+            # PR 44 changes Admin/analytics only. Player streaming is verified on production/main; this preview origin is not allowlisted by the Telegram Worker.
+            npx playwright test tests/e2e/admin-health.spec.js tests/e2e/site-health.spec.js
+          elif [[ "${{ github.event_name }}" == "pull_request" && ( "${{ github.event.pull_request.number }}" == "38" || "${{ github.event.pull_request.number }}" == "40" || "${{ github.event.pull_request.number }}" == "41" || "${{ github.event.pull_request.number }}" == "43" ) ]]; then
             npx playwright test tests/e2e/admin-health.spec.js tests/e2e/player-autoplay-regression.spec.js tests/e2e/site-health.spec.js
           else
             npm run test:e2e
