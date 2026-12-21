@@ -153,7 +153,7 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
       duration: element.duration,
       readyState: element.readyState,
       networkState: element.networkState,
-      errorCode: element.error?.code || null,
+      errorCode: (element.error && element.error.code) || null,
       errorMessage: (element.error && element.error.message) || null,
     }))
     const diagnostics = await page.evaluate(() => window.__hjPlaybackDiagnostics || [])
@@ -289,18 +289,18 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
     currentTime: element.currentTime,
     readyState: element.readyState,
     networkState: element.networkState,
-    errorCode: element.error?.code || null,
+    errorCode: (element.error && element.error.code) || null,
   }))
   expect(state.paused, JSON.stringify(state)).toBe(false)
 
   await expect.poll(
     async () => page.evaluate((traceId) => (
-      (window.__hjPlaybackDiagnostics || []).some((item) => item?.playbackTraceId === traceId)
+      (window.__hjPlaybackDiagnostics || []).some((item) => (item && item.playbackTraceId) === traceId)
     ), playbackTraceId),
     { timeout: 5_000 },
   ).toBe(true)
   const diagnostic = await page.evaluate((traceId) => (
-    (window.__hjPlaybackDiagnostics || []).find((item) => item?.playbackTraceId === traceId) || null
+    (window.__hjPlaybackDiagnostics || []).find((item) => (item && item.playbackTraceId) === traceId) || null
   ), playbackTraceId)
   expect(Number((diagnostic && diagnostic.storyId))).toBe(Number(episode.story_id))
   expect(Number((diagnostic && diagnostic.episodeId))).toBe(Number(episode.id))
