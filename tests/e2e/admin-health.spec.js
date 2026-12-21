@@ -343,7 +343,7 @@ test.describe('HJ GROUPS admin health', () => {
       await expect(storyResult).toBeVisible()
       await expect(storyResult).toContainText('2500')
       await storyResult.click()
-      await expect(analyticsSection).toHaveAttribute('data-selected-story-id', /^\\d+$/)
+      await expect(analyticsSection).toHaveAttribute('data-selected-story-id', /^\d+$/)
       await expect(analyticsSection).toHaveAttribute('data-selected-story-title', /2500/)
       await expect(storyPicker).toContainText('2500')
 
