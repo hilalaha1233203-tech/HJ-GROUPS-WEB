@@ -3036,7 +3036,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                                       event.preventDefault()
                                       event.stopPropagation()
                                       setAnalyticsSelectedEpisode({ ...row })
-                                      setAnalyticsEpisodeSearch('')
+                                      setAnalyticsEpisodeSearch(String(row.episode_number ?? ''))
                                     }}
                                   >
                                     <strong>Episode {row.episode_number}</strong>
