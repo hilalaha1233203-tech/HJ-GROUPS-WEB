@@ -338,7 +338,8 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
     telegramMessageId: diagnostic?.telegramMessageId ?? null,
     sourcePeerId: diagnostic?.sourcePeerId ?? null,
   }))
-  expect(Number((diagnostic && diagnostic.storyId)), JSON.stringify(diagnostic)).toBe(Number(episode.story_id))
+  const diagnosticStoryId = String((diagnostic && diagnostic.storyId) || '').replace(/^tg-story-/, '')
+  expect(Number(diagnosticStoryId), JSON.stringify(diagnostic)).toBe(Number(episode.story_id))
   expect(Number((diagnostic && diagnostic.episodeId))).toBe(Number(episode.id))
   expect(Number((diagnostic && diagnostic.episodeNumber))).toBe(episodeNumber)
   expect(Number((diagnostic && diagnostic.telegramMessageId))).toBe(965)
