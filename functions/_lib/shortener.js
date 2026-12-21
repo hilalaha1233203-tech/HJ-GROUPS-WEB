@@ -351,6 +351,10 @@ export async function handleShortener(request) {
     }
 
     if (path==='/api/shortener/access' && request.method==='POST') {
+      // Admin entitlement is established by the verified app_metadata claim.
+      // Do not query the unlock ledger for admins; the streaming Worker still
+      // independently verifies the same signed JWT before issuing a media ticket.
+      if (isAdminUser(user)) return jsonResponse(request,200,{ok:true,source:'admin',expiresAt:null});
       const body=await readJsonBody(request);
       const type=String(body?.contentType||'').toLowerCase();
       const id=validPositiveId(body?.contentId);
@@ -407,6 +411,8 @@ export async function handleShortener(request) {
     }
 
     if (path==='/api/shortener/entitlements' && request.method==='GET') {
+      // Admins bypass temporary unlock ledgers and need no service-role lookup.
+      if (isAdminUser(user)) return jsonResponse(request,200,{unlocks:[]});
       const rows=await supabaseJson('/rest/v1/shortener_unlocks',{params:{select:'id,content_type,content_id,expires_at,story_id,start_episode_number,end_episode_number',user_id:'eq.'+user.id,expires_at:'gt.'+new Date().toISOString(),order:'expires_at.desc'}});
       return jsonResponse(request,200,{unlocks:Array.isArray(rows)?rows:[]});
     }

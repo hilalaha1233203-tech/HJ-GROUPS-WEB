@@ -69,3 +69,38 @@ test('support screenshot remains optional and size-limited', () => {
   assert.match(support, /file\.size > 8 \* 1024 \* 1024/)
   assert.match(support, /accept="image\/png,image\/jpeg,image\/webp"/)
 })
+
+
+test('switching episodes clears the outgoing playhead before loading the next source', () => {
+  const start = app.indexOf('const loadAndPlay =')
+  const end = app.indexOf('const prepareEpisodePlayback =', start)
+  assert.ok(start >= 0 && end > start, 'loadAndPlay helper must exist')
+  const helper = app.slice(start, end)
+  const detach = helper.indexOf("media.removeAttribute('src')")
+  const reset = helper.indexOf('media.currentTime = 0')
+  const nextSource = helper.indexOf('if (mediaSrc) media.src = mediaSrc')
+  assert.ok(reset >= 0 && detach > reset && nextSource > detach, 'old source and playhead must be reset before the new source is assigned')
+  assert.match(helper, /media\.addEventListener\('loadedmetadata'/)
+  assert.match(helper, /savedPosition > 0/)
+  assert.match(helper, /setCurrentTime\(target\)/)
+})
+
+test('support report UI does not show the verbose internal diagnostics disclaimer', () => {
+  assert.doesNotMatch(support, /Story and episode IDs, Telegram peer\/message\/document mapping/)
+  assert.doesNotMatch(support, /The access-hash value, MTProto session, media ticket and auth tokens/)
+})
+
+
+test('outgoing media is detached before the next episode becomes current', () => {
+  const helperStart = app.indexOf('const detachOutgoingMediaForEpisodeSwitch')
+  const helperEnd = app.indexOf('const emitPlaybackDiagnostic', helperStart)
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, 'episode switch detach helper must exist')
+  const helper = app.slice(helperStart, helperEnd)
+  assert.match(helper, /outgoing\.pause\(\)/)
+  assert.match(helper, /outgoing\.currentTime = 0/)
+  assert.match(helper, /outgoing\.removeAttribute\('src'\)/)
+  const selectStart = app.indexOf('const selectEpisode =')
+  const selectEnd = app.indexOf('const nextEpisode =', selectStart)
+  const select = app.slice(selectStart, selectEnd)
+  assert.ok(select.indexOf('detachOutgoingMediaForEpisodeSwitch()') < select.indexOf('setCurrentEpisode(episode)'), 'old media must be detached before changing currentEpisode')
+})

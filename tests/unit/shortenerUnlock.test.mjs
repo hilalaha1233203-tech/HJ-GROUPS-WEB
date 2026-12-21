@@ -570,3 +570,46 @@ test('Pages completion probe runs only after the verified shortener return redir
     'transient completion errors must preserve the return marker for retry'
   )
 })
+
+
+test('admin entitlement probes bypass user unlock ledger database reads', async () => {
+  const { setRuntimeEnv } = await import('../../functions/_lib/runtime.js')
+  const { handleAds } = await import('../../functions/_lib/ads.js')
+  const { handleShortener } = await import('../../functions/_lib/shortener.js')
+  const originalFetch = global.fetch
+  const calls = []
+  setRuntimeEnv({
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+  })
+  global.fetch = async (url) => {
+    calls.push(String(url))
+    return new Response(JSON.stringify({
+      id: 'admin-user',
+      app_metadata: { role: 'admin' },
+    }), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+
+  try {
+    const headers = { Authorization: 'Bearer test-admin-jwt' }
+    const ads = await handleAds(new Request('https://preview.example/api/ads/entitlements', { headers }))
+    const shortener = await handleShortener(new Request('https://preview.example/api/shortener/entitlements', { headers }))
+    const access = await handleShortener(new Request('https://preview.example/api/shortener/access', {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contentType: 'audio', contentId: 965 }),
+    }))
+
+    assert.equal(ads.status, 200)
+    assert.deepEqual(await ads.json(), { unlocks: [] })
+    assert.equal(shortener.status, 200)
+    assert.deepEqual(await shortener.json(), { unlocks: [] })
+    assert.equal(access.status, 200)
+    assert.deepEqual(await access.json(), { ok: true, source: 'admin', expiresAt: null })
+    assert.equal(calls.length, 3)
+    assert.ok(calls.every((url) => url.includes('/auth/v1/user')))
+  } finally {
+    global.fetch = originalFetch
+    setRuntimeEnv({})
+  }
+})

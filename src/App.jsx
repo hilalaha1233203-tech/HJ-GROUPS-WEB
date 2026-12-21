@@ -4361,6 +4361,25 @@ export function App() {
         ? videoRef.current
         : audioRef.current
 
+
+  // Detach the outgoing source before changing currentEpisode. Otherwise a
+  // queued timeupdate from episode N can be attributed to episode N+1 and
+  // persist N's playhead under N+1's resume key during async source resolution.
+  const detachOutgoingMediaForEpisodeSwitch = () => {
+    const outgoing = getMediaElement()
+    if (outgoing) {
+      try {
+        outgoing.pause()
+        try { outgoing.currentTime = 0 } catch {}
+        outgoing.removeAttribute('src')
+        outgoing.load()
+      } catch {}
+    }
+    setIsPlaying(false)
+    setCurrentTime(0)
+    setDuration(0)
+  }
+
   // Emit a privacy-safe playback snapshot for the in-app support report.
   // Never include Telegram access hashes, tickets, auth headers, or URL query strings.
   const emitPlaybackDiagnostic = (eventName, media = getMediaElement(), extra = {}) => {
@@ -4415,13 +4434,13 @@ export function App() {
       playbackTraceId,
       event: String(eventName || 'unknown').slice(0, 40),
       at: new Date().toISOString(),
-      storyId: story.id ?? story.story_id ?? null,
-      storyTitle: String(story.title || story.name || '').slice(0, 120),
-      episodeId: episode.id ?? episode.episode_id ?? null,
-      episodeNumber: episode.number ?? episode.episode_number ?? episode.episodeNumber ?? null,
+      storyId: story.id ?? story.story_id ?? story.storyId ?? episode.story_id ?? episode.storyId ?? currentStory?.id ?? currentStory?.story_id ?? currentStory?.storyId ?? null,
+      storyTitle: String(story.title || story.name || episode.storyTitle || episode.story_title || currentStory?.title || currentStory?.name || '').slice(0, 120),
+      episodeId: episode.id ?? episode.episode_id ?? currentEpisode?.id ?? currentEpisode?.episode_id ?? null,
+      episodeNumber: episode.number ?? episode.episode_number ?? episode.episodeNumber ?? currentEpisode?.number ?? currentEpisode?.episode_number ?? currentEpisode?.episodeNumber ?? null,
       episodeTitle: String(episode.title || episode.episode_title || '').slice(0, 160),
-      telegramMessageId: episode.telegram_message_id ?? episode.telegramMessageId ?? episode.telegram_source_message_id ?? episode.source_message_id ?? sourceMapping.message_id ?? sourceMapping.telegram_message_id ?? null,
-      sourcePeerId: episode.telegram_source_peer_id ?? episode.telegramSourcePeerId ?? episode.source_peer_id ?? episode.telegram_channel_id ?? episode.channel_id ?? sourceMapping.peer_id ?? sourceMapping.source_peer_id ?? sourceMapping.channel_id ?? null,
+      telegramMessageId: episode.telegram_message_id ?? episode.telegramMessageId ?? episode.telegram_source_message_id ?? episode.source_message_id ?? sourceMapping.message_id ?? sourceMapping.telegram_message_id ?? currentEpisode?.telegram_message_id ?? currentEpisode?.telegramMessageId ?? null,
+      sourcePeerId: episode.telegram_source_peer_id ?? episode.telegramSourcePeerId ?? episode.source_peer_id ?? episode.telegram_channel_id ?? episode.channel_id ?? sourceMapping.peer_id ?? sourceMapping.source_peer_id ?? sourceMapping.channel_id ?? currentEpisode?.telegram_source_peer_id ?? currentEpisode?.telegramSourcePeerId ?? null,
       sourceDocumentId: episode.telegram_source_document_id ?? episode.telegramSourceDocumentId ?? episode.telegram_document_id ?? episode.document_id ?? sourceMapping.document_id ?? sourceMapping.telegram_source_document_id ?? null,
       sourceFileSize: episode.telegram_source_file_size ?? episode.telegramSourceFileSize ?? episode.telegram_file_size ?? episode.file_size ?? episode.fileSize ?? sourceMapping.file_size ?? null,
       sourceMimeType: episode.telegram_source_mime_type ?? episode.telegramSourceMimeType ?? episode.telegram_mime_type ?? episode.mime_type ?? episode.mimeType ?? sourceMapping.mime_type ?? null,
@@ -4742,7 +4761,12 @@ export function App() {
         return setIsPlaying(false)
       }
       try {
-        if (mediaSrc) media.src = mediaSrc
+        // Fully detach the previous episode before assigning the next source.
+        // Some mobile media stacks retain the old playhead while a new URL is
+        // resolving; explicitly reset it so episode N cannot inherit episode M's time.
+        media.pause()
+        try { media.currentTime = 0 } catch {}
+        media.removeAttribute('src')
         media.load()
 
         const isVideo = episode.type === 'video'
@@ -4763,16 +4787,26 @@ export function App() {
         const rememberPosition = isVideo
           ? accountSettings.videoRememberPosition
           : accountSettings.audioRememberPosition
-
+        let savedPosition = 0
         if (rememberPosition && positionKey) {
           try {
             const saved = Number(localStorage.getItem(positionKey))
-            if (Number.isFinite(saved) && saved > 0) {
-              media.currentTime = saved
-              setCurrentTime(saved)
-            }
+            if (Number.isFinite(saved) && saved > 0) savedPosition = saved
           } catch {}
         }
+
+        // Apply only this episode's own saved position, after its metadata is
+        // available. Never reuse the outgoing episode's currentTime.
+        if (mediaSrc) media.src = mediaSrc
+        media.addEventListener('loadedmetadata', () => {
+          if (media !== getMediaElement()) return
+          const target = savedPosition > 0 && (!Number.isFinite(media.duration) || savedPosition < media.duration)
+            ? savedPosition
+            : 0
+          try { media.currentTime = target } catch {}
+          setCurrentTime(target)
+        }, { once: true })
+        media.load()
 
         const playPromise = media.play()
         playPromise?.then(() => setIsPlaying(true)).catch((error) => {
@@ -4851,6 +4885,7 @@ export function App() {
         analyticsActiveMediaKeyRef.current = mediaKey
       }
       analyticsCurrentMediaRef.current = { story, episode }
+      detachOutgoingMediaForEpisodeSwitch()
       if (isReading) stopReadAloud()
       const playerScreen = episode.type === 'video' ? 'video-player' : 'audio-player'
       pushAppHistory(playerScreen, { hjGroupsStoryId: story ? story.id : null, hjGroupsEpisodeId: episode?.id ?? null })
@@ -4880,6 +4915,8 @@ export function App() {
         analyticsActiveMediaKeyRef.current = mediaKey
       }
       analyticsCurrentMediaRef.current = { story: currentStory, episode }
+      // Stop/reset the old element before React points timeupdate handlers at the new episode.
+      detachOutgoingMediaForEpisodeSwitch()
       setCurrentEpisode(episode)
       setCurrentTime(0)
       setDuration(0)

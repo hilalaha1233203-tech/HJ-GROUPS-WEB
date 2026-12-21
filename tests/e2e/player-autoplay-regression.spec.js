@@ -45,7 +45,7 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
   await expect(rangeSelect).toBeVisible({ timeout: 20_000 })
   const matchingRange = await rangeSelect.locator('option').evaluateAll((options, targetNumber) => (
     options.map((option) => {
-      const bounds = String(option.textContent || '').match(/\d+/g)?.map(Number) || []
+      const bounds = (String(option.textContent || '').match(/[0-9]+/g) || []).map(Number)
       return { value: option.value, bounds }
     }).find(({ bounds }) => bounds.length >= 2 && targetNumber >= bounds[0] && targetNumber <= bounds[1]) || null
   ), episodeNumber)
@@ -68,7 +68,30 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
     { timeout: 30_000 },
   )
   await episodeButton.click()
-  const mediaResponse = await mediaResponsePromise
+  let mediaResponse
+  try {
+    mediaResponse = await mediaResponsePromise
+  } catch (error) {
+    const browserState = await page.evaluate(() => {
+      const audio = document.querySelector('audio')
+      return {
+        url: location.pathname,
+        audioPresent: Boolean(audio),
+        audioSrc: audio ? (audio.currentSrc || audio.src || '').split('?')[0] : null,
+        paused: audio ? audio.paused : null,
+        readyState: audio ? audio.readyState : null,
+        networkState: audio ? audio.networkState : null,
+        errorCode: audio && audio.error ? audio.error.code : null,
+        playerVisible: Boolean(document.querySelector('.audio-player, .full-player, [class*="player"]')),
+        adminNavVisible: Boolean(document.querySelector('.bottom-nav.admin-bottom-nav')),
+      }
+    })
+    throw new Error('Protected playback did not issue the expected Worker request: ' + JSON.stringify({
+      browserState,
+      diagnostics: (window.__hjPlaybackDiagnostics || []).slice(-12),
+      cause: error.message,
+    }), { cause: error })
+  }
   expect(mediaResponse.status()).toBe(206)
   expect(mediaResponse.headers()['content-type'] || '').toMatch(/^audio\//i)
   expect(mediaResponse.headers()['content-range'] || '').toMatch(/^bytes \d+-\d+\/20952828$/)
@@ -96,7 +119,7 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
       duration: element.duration,
       readyState: element.readyState,
       networkState: element.networkState,
-      errorCode: element.error?.code || null,
+      errorCode: (element.error && element.error.code) || null,
       buffered: Array.from({ length: element.buffered.length }, (_, index) => ({
         start: element.buffered.start(index),
         end: element.buffered.end(index),
@@ -106,20 +129,20 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
 
     await expect.poll(
       async () => page.evaluate((traceId) => (
-        (window.__hjPlaybackDiagnostics || []).some((item) => item?.playbackTraceId === traceId)
+        (window.__hjPlaybackDiagnostics || []).some((item) => (item && item.playbackTraceId) === traceId)
       ), playbackTraceId),
       { timeout: 5_000 },
       'the support diagnostics should capture the playback trace ID while streaming',
     ).toBe(true)
     const correlatedDiagnostic = await page.evaluate((traceId) => (
-      (window.__hjPlaybackDiagnostics || []).find((item) => item?.playbackTraceId === traceId) || null
+      (window.__hjPlaybackDiagnostics || []).find((item) => (item && item.playbackTraceId) === traceId) || null
     ), playbackTraceId)
-    expect(String(correlatedDiagnostic?.storyId || '').endsWith(String(episode.story_id))).toBe(true)
-    expect(String(correlatedDiagnostic?.storyTitle || '')).toBe(String(story.title || ''))
-    expect(Number(correlatedDiagnostic?.episodeId)).toBe(Number(episode.id))
-    expect(Number(correlatedDiagnostic?.episodeNumber)).toBe(episodeNumber)
-    expect(Number(correlatedDiagnostic?.telegramMessageId)).toBe(25)
-    expect(String(correlatedDiagnostic?.sourcePeerId)).toBe('-1004407564857')
+    expect(String((correlatedDiagnostic && correlatedDiagnostic.storyId) || '').endsWith(String(episode.story_id))).toBe(true)
+    expect(String((correlatedDiagnostic && correlatedDiagnostic.storyTitle) || '')).toBe(String(story.title || ''))
+    expect(Number((correlatedDiagnostic && correlatedDiagnostic.episodeId))).toBe(Number(episode.id))
+    expect(Number((correlatedDiagnostic && correlatedDiagnostic.episodeNumber))).toBe(episodeNumber)
+    expect(Number((correlatedDiagnostic && correlatedDiagnostic.telegramMessageId))).toBe(25)
+    expect(String((correlatedDiagnostic && correlatedDiagnostic.sourcePeerId))).toBe('-1004407564857')
   } catch (error) {
     const state = await audio.evaluate((element) => ({
       paused: element.paused,
@@ -127,8 +150,8 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
       duration: element.duration,
       readyState: element.readyState,
       networkState: element.networkState,
-      errorCode: element.error?.code || null,
-      errorMessage: element.error?.message || null,
+      errorCode: (element.error && element.error.code) || null,
+      errorMessage: (element.error && element.error.message) || null,
     }))
     const diagnostics = await page.evaluate(() => window.__hjPlaybackDiagnostics || [])
     throw new Error('Mobile autoplay regression: ' + JSON.stringify({
@@ -144,8 +167,34 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
 
 
 test('admin-authorized mobile player streams a protected cold-cache episode without pausing', async ({ page }) => {
+  // The protected flow includes auth, ticket issuance and a cold Telegram stream.
+  // Keep enough time for the 45s request diagnostic to report before Playwright closes the page.
+  test.setTimeout(150_000)
+  const playbackProbe = { dialogs: [], pageErrors: [], consoleErrors: [], requests: [], responses: [] }
+  page.on('dialog', async (dialog) => {
+    playbackProbe.dialogs.push({ type: dialog.type(), message: String(dialog.message()).slice(0, 240) })
+    await dialog.dismiss().catch(() => {})
+  })
+  page.on('pageerror', (error) => playbackProbe.pageErrors.push(String((error && error.message) || error).slice(0, 300)))
+  page.on('console', (message) => {
+    if (message.type() === 'error') playbackProbe.consoleErrors.push(String(message.text()).slice(0, 300))
+  })
+  page.on('request', (request) => {
+    try {
+      const url = new URL(request.url())
+      if (['/audio/', '/video/', '/media-ticket/', '/api/'].some((prefix) => url.pathname.startsWith(prefix))) playbackProbe.requests.push({ method: request.method(), path: url.pathname })
+    } catch {}
+  })
+  page.on('response', (response) => {
+    try {
+      const url = new URL(response.url())
+      if (['/audio/', '/video/', '/media-ticket/', '/api/'].some((prefix) => url.pathname.startsWith(prefix))) playbackProbe.responses.push({ status: response.status(), path: url.pathname })
+    } catch {}
+  })
+  const adminCredentialsPresent = Boolean(process.env.E2E_ADMIN_EMAIL && process.env.E2E_ADMIN_PASSWORD)
+  console.log('[protected-e2e] admin_credentials_present=' + adminCredentialsPresent)
   test.skip(
-    !process.env.E2E_ADMIN_EMAIL || !process.env.E2E_ADMIN_PASSWORD,
+    !adminCredentialsPresent,
     'Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD to verify protected playback.',
   )
 
@@ -184,6 +233,8 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   await page.getByRole('button', { name: /^login$/i }).click()
   const adminNavigation = page.locator('.bottom-nav.admin-bottom-nav')
   const hasVerifiedAdminRole = await adminNavigation.isVisible().catch(() => false)
+    || await adminNavigation.waitFor({ state: 'visible', timeout: 20_000 }).then(() => true).catch(() => false)
+  console.log('[protected-e2e] verified_admin_role=' + hasVerifiedAdminRole)
   test.skip(
     !hasVerifiedAdminRole,
     'E2E_ADMIN_EMAIL is not a verified HJ admin (app_metadata.role=admin); protected playback is not exercised.',
@@ -196,7 +247,7 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   await expect(rangeSelect).toBeVisible({ timeout: 20_000 })
   const matchingRange = await rangeSelect.locator('option').evaluateAll((options, targetNumber) => (
     options.map((option) => {
-      const bounds = String(option.textContent || '').match(/\d+/g)?.map(Number) || []
+      const bounds = (String(option.textContent || '').match(/[0-9]+/g) || []).map(Number)
       return { value: option.value, bounds }
     }).find(({ bounds }) => bounds.length >= 2 && targetNumber >= bounds[0] && targetNumber <= bounds[1]) || null
   ), episodeNumber)
@@ -218,7 +269,31 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
     { timeout: 45_000 },
   )
   await episodeButton.click()
-  const mediaResponse = await mediaResponsePromise
+  let mediaResponse
+  try {
+    mediaResponse = await mediaResponsePromise
+  } catch (error) {
+    const browserState = await page.evaluate(() => {
+      const audio = document.querySelector('audio')
+      return {
+        url: location.pathname,
+        audioPresent: Boolean(audio),
+        audioSrc: audio ? (audio.currentSrc || audio.src || '').split('?')[0] : null,
+        paused: audio ? audio.paused : null,
+        readyState: audio ? audio.readyState : null,
+        networkState: audio ? audio.networkState : null,
+        errorCode: audio && audio.error ? audio.error.code : null,
+        playerVisible: Boolean(document.querySelector('.audio-player, .full-player, [class*="player"]')),
+      }
+    })
+    const diagnostics = await page.evaluate(() => (window.__hjPlaybackDiagnostics || []).slice(-12))
+    throw new Error('Protected playback did not issue the expected Worker request: ' + JSON.stringify({
+      browserState,
+      diagnostics,
+      playbackProbe,
+      cause: error.message,
+    }), { cause: error })
+  }
   expect(mediaResponse.status()).toBe(206)
   expect(mediaResponse.headers()['content-type'] || '').toMatch(/^audio\//i)
   expect(mediaResponse.headers()['content-range'] || '').toMatch(/^bytes \d+-\d+\/30789665$/)
@@ -242,24 +317,90 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
     currentTime: element.currentTime,
     readyState: element.readyState,
     networkState: element.networkState,
-    errorCode: element.error?.code || null,
+    errorCode: (element.error && element.error.code) || null,
   }))
   expect(state.paused, JSON.stringify(state)).toBe(false)
 
+  // Reproduce the reported 30-second handoff before choosing episode 820.
+  await audio.evaluate((element) => { element.currentTime = 30 })
+  await expect.poll(
+    async () => audio.evaluate((element) => element.currentTime),
+    { timeout: 10_000 },
+    'episode 801 must reach the 30-second handoff position',
+  ).toBeGreaterThanOrEqual(30)
+
   await expect.poll(
     async () => page.evaluate((traceId) => (
-      (window.__hjPlaybackDiagnostics || []).some((item) => item?.playbackTraceId === traceId)
+      (window.__hjPlaybackDiagnostics || []).some((item) => (item && item.playbackTraceId) === traceId)
     ), playbackTraceId),
     { timeout: 5_000 },
   ).toBe(true)
   const diagnostic = await page.evaluate((traceId) => (
-    (window.__hjPlaybackDiagnostics || []).find((item) => item?.playbackTraceId === traceId) || null
+    (window.__hjPlaybackDiagnostics || []).find((item) => (item && item.playbackTraceId) === traceId) || null
   ), playbackTraceId)
-  expect(Number(diagnostic?.storyId)).toBe(Number(episode.story_id))
-  expect(Number(diagnostic?.episodeId)).toBe(Number(episode.id))
-  expect(Number(diagnostic?.episodeNumber)).toBe(episodeNumber)
-  expect(Number(diagnostic?.telegramMessageId)).toBe(965)
-  expect(String(diagnostic?.sourcePeerId)).toBe('-1004407564857')
+  console.log('[protected-e2e] diagnostic_identity=' + JSON.stringify({
+    event: diagnostic?.event || null,
+    storyId: diagnostic?.storyId ?? null,
+    episodeId: diagnostic?.episodeId ?? null,
+    episodeNumber: diagnostic?.episodeNumber ?? null,
+    telegramMessageId: diagnostic?.telegramMessageId ?? null,
+    sourcePeerId: diagnostic?.sourcePeerId ?? null,
+  }))
+  const diagnosticStoryId = String((diagnostic && diagnostic.storyId) || '').replace(/^tg-story-/, '')
+  expect(Number(diagnosticStoryId), JSON.stringify(diagnostic)).toBe(Number(episode.story_id))
+  expect(Number((diagnostic && diagnostic.episodeId))).toBe(Number(episode.id))
+  expect(Number((diagnostic && diagnostic.episodeNumber))).toBe(episodeNumber)
+  expect(Number((diagnostic && diagnostic.telegramMessageId))).toBe(965)
+  expect(String((diagnostic && diagnostic.sourcePeerId))).toBe('-1004407564857')
+
+  // Regression: after episode 801 has advanced, selecting episode 820 must
+  // start the new source at its own beginning rather than inheriting 801's playhead.
+  const nextEpisode = (catalog.episodes || []).find((item) =>
+    Number(item.story_id) === Number(story.id) &&
+    Number(item.number || item.episode_number) === 820
+  )
+  expect(nextEpisode, 'episode 820 must exist in the same story for the switch regression').toBeTruthy()
+  const nextNumber = Number(nextEpisode.number || nextEpisode.episode_number)
+  const nextMessageId = Number(nextEpisode.telegram_message_id)
+  expect(nextMessageId, 'episode 820 must have a Telegram message mapping').toBeGreaterThan(0)
+  const nextRange = await rangeSelect.locator('option').evaluateAll((options, targetNumber) => (
+    options.map((option) => {
+      const bounds = (String(option.textContent || '').match(/[0-9]+/g) || []).map(Number)
+      return { value: option.value, bounds }
+    }).find(({ bounds }) => bounds.length >= 2 && targetNumber >= bounds[0] && targetNumber <= bounds[1]) || null
+  ), nextNumber)
+  expect(nextRange).not.toBeNull()
+  await rangeSelect.selectOption(nextRange.value)
+  const nextButton = page.locator('.details-episodes button').filter({
+    hasText: new RegExp('^\\s*0*' + nextNumber + '(?=\\D|$)'),
+  }).first()
+  await expect(nextButton).toBeVisible()
+  // Minimize the expanded player overlay so it cannot intercept the episode-list tap.
+  const minimizePlayer = page.getByRole('button', { name: /minimize player/i })
+  if (await minimizePlayer.isVisible().catch(() => false)) await minimizePlayer.click()
+  const nextResponsePromise = page.waitForResponse((response) => {
+    try {
+      return response.request().method() === 'GET' && new URL(response.url()).pathname === '/audio/message/' + nextMessageId
+    } catch {
+      return false
+    }
+  }, { timeout: 45_000 })
+  await nextButton.click()
+  const nextResponse = await nextResponsePromise
+  expect(nextResponse.status()).toBe(206)
+  expect(nextResponse.headers()['content-type'] || '').toMatch(/^audio\//i)
+  await expect(audio).toHaveAttribute('src', new RegExp('/audio/message/' + nextMessageId))
+  await expect.poll(async () => audio.evaluate((element) => element.readyState), { timeout: 20_000 }).toBeGreaterThanOrEqual(2)
+  await expect.poll(
+    async () => audio.evaluate((element) => element.currentTime),
+    { timeout: 5_000 },
+    'episode 820 must begin near zero after switching from episode 801',
+  ).toBeLessThan(3)
+  await expect.poll(
+    async () => audio.evaluate((element) => element.currentTime),
+    { timeout: 15_000 },
+    'episode 820 playback must advance after the switch',
+  ).toBeGreaterThan(2.5)
 
   await audio.evaluate((element) => element.pause()).catch(() => {})
 })
