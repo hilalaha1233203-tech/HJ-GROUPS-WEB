@@ -127,6 +127,6 @@ test('stalled media is monitored and recovered without reloading the streaming s
   assert.match(app, /eventName !== 'stalled' && eventName !== 'waiting'/)
   assert.match(app, /}, 12000\)/)
   assert.match(app, /emitPlaybackDiagnostic\('stalled_timeout'/)
-  assert.match(app, /media\\.play\\?\\.\\(\\)\\.catch\\?\\.\\(\\(\\)\\s*=>\\s*\\{\\}\\)/)
+  assert.match(app, /media\.play\?\.\(\)\.catch\?\.\(\(\)\s*=>\s*\{\}\)/)
   assert.doesNotMatch(app.slice(app.indexOf('const handleMediaDiagnostic'), app.indexOf('const getMediaListenerIdentity')), /media\.load\(\)/)
 })
