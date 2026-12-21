@@ -53,7 +53,7 @@ function normalizeVoice(value, text) {
 
 function sarvamSpeakerForVoice(value, text) {
   const selected = normalizeVoice(value, text);
-  return ['ta-IN-ValluvarNeural', 'en-IN-PrabhatNeural'].includes(selected) ? 'ratan' : 'priya';
+  return ['ta-IN-ValluvarNeural', 'en-IN-PrabhatNeural'].includes(selected) ? 'ratan' : 'ishita';
 }
 
 function envInteger(name, fallback, min, max) {
@@ -294,7 +294,7 @@ export async function synthesizeEdgeTts({ text, voice = FALLBACK_VOICE, timeoutM
   });
 }
 
-async function sarvamAudio({ text, languageCode, speaker = 'ratan', pace = 1, temperature = 0.35 }) {
+async function sarvamAudio({ text, languageCode, speaker = 'ratan', pace = 1, temperature = 0.6 }) {
   const apiKey = envString('SARVAM_API_KEY');
   if (!apiKey) throw Object.assign(new Error('Sarvam is not configured'), { code: 'SARVAM_NOT_CONFIGURED' });
   if (text.length > 3500) throw Object.assign(new Error('Text exceeds the Sarvam request limit'), { code: 'SARVAM_TEXT_TOO_LONG' });
@@ -313,7 +313,7 @@ async function sarvamAudio({ text, languageCode, speaker = 'ratan', pace = 1, te
       target_language_code: language,
       speaker: safeSpeaker,
       pace: Math.max(0.5, Math.min(2, Number(pace) || 1)),
-      temperature: Math.max(0.01, Math.min(1, Number(temperature) || 0.35)),
+      temperature: Math.max(0.01, Math.min(1, Number(temperature) || 0.6)),
       model: 'bulbul:v3',
       output_audio_codec: 'mp3',
     }),
