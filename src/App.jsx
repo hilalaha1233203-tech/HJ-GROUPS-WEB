@@ -659,13 +659,38 @@ const installEdgeTtsSpeechBridge = () => {
 
   let activeAudio = null
   let run = 0
+  let remoteTtsConfigured = null
+  let remoteTtsConfigurationPromise = null
   const cache = new Map()
+
+  const hasRemoteTtsProvider = async () => {
+    if (remoteTtsConfigured !== null) return remoteTtsConfigured
+    if (!remoteTtsConfigurationPromise) {
+      remoteTtsConfigurationPromise = fetch('/health', { headers: { Accept: 'application/json' }, cache: 'no-store' })
+        .then(async (response) => {
+          if (!response.ok) return false
+          const health = await response.json()
+          return health?.ttsConfigured === true
+        })
+        .catch(() => false)
+        .then((configured) => {
+          remoteTtsConfigured = configured
+          return configured
+        })
+    }
+    return remoteTtsConfigurationPromise
+  }
 
   const isTamil = (text) => /[\u0B80-\u0BFF]/u.test(String(text || ''))
 
   const getAudio = async (utterance) => {
     const text = String(utterance?.text || '').trim()
     if (!text) throw new Error('TTS text is empty')
+    if (!(await hasRemoteTtsProvider())) {
+      throw Object.assign(new Error('Cloud TTS provider is not configured; using the device voice.'), {
+        code: 'TTS_DEVICE_VOICE_FALLBACK',
+      })
+    }
 
     const settings = readTtsSettings()
     const voice = isTamil(text)
