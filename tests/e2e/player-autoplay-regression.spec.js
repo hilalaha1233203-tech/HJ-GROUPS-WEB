@@ -78,10 +78,10 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
         url: location.pathname,
         audioPresent: Boolean(audio),
         audioSrc: audio ? (audio.currentSrc || audio.src || '').split('?')[0] : null,
-        paused: audio?.paused ?? null,
-        readyState: audio?.readyState ?? null,
-        networkState: audio?.networkState ?? null,
-        errorCode: audio?.error?.code ?? null,
+        paused: audio ? audio.paused : null,
+        readyState: audio ? audio.readyState : null,
+        networkState: audio ? audio.networkState : null,
+        errorCode: audio && audio.error ? audio.error.code : null,
         playerVisible: Boolean(document.querySelector('.audio-player, .full-player, [class*="player"]')),
         adminNavVisible: Boolean(document.querySelector('.bottom-nav.admin-bottom-nav')),
       }
@@ -122,7 +122,7 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
       duration: element.duration,
       readyState: element.readyState,
       networkState: element.networkState,
-      errorCode: element.error?.code || null,
+      errorCode: (element.error && element.error.code) || null,
       buffered: Array.from({ length: element.buffered.length }, (_, index) => ({
         start: element.buffered.start(index),
         end: element.buffered.end(index),
@@ -138,14 +138,14 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
       'the support diagnostics should capture the playback trace ID while streaming',
     ).toBe(true)
     const correlatedDiagnostic = await page.evaluate((traceId) => (
-      (window.__hjPlaybackDiagnostics || []).find((item) => item?.playbackTraceId === traceId) || null
+      (window.__hjPlaybackDiagnostics || []).find((item) => (item && item.playbackTraceId) === traceId) || null
     ), playbackTraceId)
-    expect(String(correlatedDiagnostic?.storyId || '').endsWith(String(episode.story_id))).toBe(true)
-    expect(String(correlatedDiagnostic?.storyTitle || '')).toBe(String(story.title || ''))
-    expect(Number(correlatedDiagnostic?.episodeId)).toBe(Number(episode.id))
-    expect(Number(correlatedDiagnostic?.episodeNumber)).toBe(episodeNumber)
-    expect(Number(correlatedDiagnostic?.telegramMessageId)).toBe(25)
-    expect(String(correlatedDiagnostic?.sourcePeerId)).toBe('-1004407564857')
+    expect(String((correlatedDiagnostic && correlatedDiagnostic.storyId) || '').endsWith(String(episode.story_id))).toBe(true)
+    expect(String((correlatedDiagnostic && correlatedDiagnostic.storyTitle) || '')).toBe(String(story.title || ''))
+    expect(Number((correlatedDiagnostic && correlatedDiagnostic.episodeId))).toBe(Number(episode.id))
+    expect(Number((correlatedDiagnostic && correlatedDiagnostic.episodeNumber))).toBe(episodeNumber)
+    expect(Number((correlatedDiagnostic && correlatedDiagnostic.telegramMessageId))).toBe(25)
+    expect(String((correlatedDiagnostic && correlatedDiagnostic.sourcePeerId))).toBe('-1004407564857')
   } catch (error) {
     const state = await audio.evaluate((element) => ({
       paused: element.paused,
@@ -154,7 +154,7 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
       readyState: element.readyState,
       networkState: element.networkState,
       errorCode: element.error?.code || null,
-      errorMessage: element.error?.message || null,
+      errorMessage: (element.error && element.error.message) || null,
     }))
     const diagnostics = await page.evaluate(() => window.__hjPlaybackDiagnostics || [])
     throw new Error('Mobile autoplay regression: ' + JSON.stringify({
@@ -302,11 +302,11 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   const diagnostic = await page.evaluate((traceId) => (
     (window.__hjPlaybackDiagnostics || []).find((item) => item?.playbackTraceId === traceId) || null
   ), playbackTraceId)
-  expect(Number(diagnostic?.storyId)).toBe(Number(episode.story_id))
-  expect(Number(diagnostic?.episodeId)).toBe(Number(episode.id))
-  expect(Number(diagnostic?.episodeNumber)).toBe(episodeNumber)
-  expect(Number(diagnostic?.telegramMessageId)).toBe(965)
-  expect(String(diagnostic?.sourcePeerId)).toBe('-1004407564857')
+  expect(Number((diagnostic && diagnostic.storyId))).toBe(Number(episode.story_id))
+  expect(Number((diagnostic && diagnostic.episodeId))).toBe(Number(episode.id))
+  expect(Number((diagnostic && diagnostic.episodeNumber))).toBe(episodeNumber)
+  expect(Number((diagnostic && diagnostic.telegramMessageId))).toBe(965)
+  expect(String((diagnostic && diagnostic.sourcePeerId))).toBe('-1004407564857')
 
   await audio.evaluate((element) => element.pause()).catch(() => {})
 })
