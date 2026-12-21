@@ -351,6 +351,10 @@ export async function handleShortener(request) {
     }
 
     if (path==='/api/shortener/access' && request.method==='POST') {
+      // Admin entitlement is established by the verified app_metadata claim.
+      // Do not query the unlock ledger for admins; the streaming Worker still
+      // independently verifies the same signed JWT before issuing a media ticket.
+      if (isAdminUser(user)) return jsonResponse(request,200,{ok:true,source:'admin',expiresAt:null});
       const body=await readJsonBody(request);
       const type=String(body?.contentType||'').toLowerCase();
       const id=validPositiveId(body?.contentId);
