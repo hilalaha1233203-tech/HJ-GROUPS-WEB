@@ -53,7 +53,7 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
   await rangeSelect.selectOption(matchingRange.value)
 
   const episodeButton = page.locator('.details-episodes button').filter({
-    hasText: new RegExp('^\s*0*' + episodeNumber + '(?=\D|$)'),
+    hasText: new RegExp('^\\s*0*' + episodeNumber + '(?=\\D|$)'),
   }).first()
   await expect(episodeButton).toBeVisible()
 
@@ -255,7 +255,7 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   await rangeSelect.selectOption(matchingRange.value)
 
   const episodeButton = page.locator('.details-episodes button').filter({
-    hasText: new RegExp('^\s*0*' + episodeNumber + '(?=\D|$)'),
+    hasText: new RegExp('^\\s*0*' + episodeNumber + '(?=\\D|$)'),
   }).first()
   await expect(episodeButton).toBeVisible()
   const mediaResponsePromise = page.waitForResponse(
@@ -362,7 +362,7 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   expect(nextRange).not.toBeNull()
   await rangeSelect.selectOption(nextRange.value)
   const nextButton = page.locator('.details-episodes button').filter({
-    hasText: new RegExp('^\s*0*' + nextNumber + '(?=\D|$)'),
+    hasText: new RegExp('^\\s*0*' + nextNumber + '(?=\\D|$)'),
   }).first()
   await expect(nextButton).toBeVisible()
   const nextResponsePromise = page.waitForResponse((response) => {
