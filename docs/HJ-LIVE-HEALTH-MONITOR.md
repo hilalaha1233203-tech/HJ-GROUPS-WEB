@@ -130,3 +130,16 @@ Keep the existing Security & Health dashboard and add a distinct Runtime Inciden
 3. Add browser capture for fatal errors and failed core API/playback actions with sampling and deduplication; never block the user's action.
 4. Add an admin-only incident inbox that reads only the new runtime-incident records and keeps user-submitted reports distinct.
 5. Configure notifications only after a real destination and provider are explicitly verified. Until then, show alert delivery as unconfigured rather than successful.
+
+
+## Live Supabase schema and privilege readback — 2026-12-21
+
+Read-only inspection of the connected production project `yajkfglagnyvenddyvok` confirms:
+
+- Project status is `ACTIVE_HEALTHY` (Postgres 17.6.1.166, region `ap-southeast-1`).
+- The live migration history includes `20261217093720_phase3_telegram_source_mapping` and `20261218124022_phase4_mtproto_r2_metadata`. The Phase 4 migration is already recorded as applied in the live project; do not reapply it.
+- The live `public.telegram_source_mappings` table exists with 1,150 rows and RLS enabled. The existing `public.episodes` catalog contains 950 rows. No row contents or Telegram credentials were read by this inventory check.
+- `public.security_scans` and `public.security_findings` both have RLS enabled. Their only application policy is admin-only SELECT for the `authenticated` role using `is_hj_admin()`; no `anon` table grant was found. `service_role` retains server-side privileges.
+- No `runtime_incidents` or `user_support_reports` table exists in the inspected `public` / `private` schemas. Existing security tables therefore cannot serve as a persistent runtime/user-report inbox without violating the separation requirement.
+
+This readback is an inventory only. No SQL writes, grants, schema changes, migration applications, or production settings changes were made. Before designing the new private telemetry model, separately verify Data API exposure configuration and the exact server-side ingestion route's authentication, redaction, rate limiting, and retention behavior.
