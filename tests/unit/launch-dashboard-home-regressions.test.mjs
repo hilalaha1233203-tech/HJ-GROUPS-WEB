@@ -26,4 +26,5 @@ test('Pages Playwright controller distinguishes status polling from workflow dis
   assert.match(controller, /if \(action === 'start'\)[\s\S]*?method: 'POST'/)
   assert.match(controller, /actions\/workflows\/.*\/runs\?branch=/)
   assert.match(controller, /status: 'not_configured'/)
+  assert.ok(controller.includes('logs.match(/(\\d+) passed'), 'test count parsing must match decimal counts in workflow logs')
 })
