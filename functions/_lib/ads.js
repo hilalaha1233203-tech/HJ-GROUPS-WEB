@@ -1,5 +1,6 @@
 import {
   authenticateUser,
+  isAdminUser,
   envString,
   hmacHex,
   isAdsEnabled,
@@ -103,7 +104,7 @@ export async function handleAds(request) {
 
     if (path === '/api/ads/entitlements' && request.method === 'GET') {
       // Admins bypass user unlock ledgers; avoid a service-role database read for them.
-      if (user.app_metadata?.role === 'admin') {
+      if (isAdminUser(user)) {
         return jsonResponse(request, 200, { unlocks: [] });
       }
       const rows = await supabaseJson('/rest/v1/ad_unlocks', {
