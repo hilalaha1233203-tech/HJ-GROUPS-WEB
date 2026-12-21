@@ -161,6 +161,8 @@ test('Sarvam TTS caches generated audio in R2 and serves repeat requests from ca
     assert.equal(calledUrl, 'https://api.sarvam.ai/text-to-speech/stream')
     assert.equal(calledHeaders.get('api-subscription-key'), 'test-only-sarvam-key')
     assert.equal(calledBody.model, 'bulbul:v3')
+    assert.equal(calledBody.speaker, 'ratan')
+    assert.equal(calledBody.temperature, 0.6)
     assert.equal(calledBody.target_language_code, 'ta-IN')
     assert.equal(calledBody.output_audio_codec, 'mp3')
     assert.equal(bucket.values.size, 2)

@@ -2982,6 +2982,9 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                                 aria-label="Search episodes"
                                 autoComplete="off"
                               />
+                              <small className="admin-episode-picker-count" aria-live="polite">
+                                {storyEpisodes.length.toLocaleString()} episodes in this story
+                              </small>
                               <label className="admin-analytics-batch-size">
                                 Episodes per batch
                                 <select

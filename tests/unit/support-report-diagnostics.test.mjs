@@ -104,3 +104,29 @@ test('outgoing media is detached before the next episode becomes current', () =>
   const select = app.slice(selectStart, selectEnd)
   assert.ok(select.indexOf('detachOutgoingMediaForEpisodeSwitch()') < select.indexOf('setCurrentEpisode(episode)'), 'old media must be detached before changing currentEpisode')
 })
+
+
+test('Back to Stories always restores the originating catalogue and guards against an empty story shell', () => {
+  assert.match(app, /const targetPage = preDetailsPage === 'library' \? 'library' : 'home'/)
+  assert.match(app, /replaceAppHistory\(targetPage === 'library' \? 'library' : 'home'\)/)
+  assert.match(app, /page === 'story' && !selectedStory/)
+})
+
+test('media speed is isolated from Read Aloud TTS speed', () => {
+  const start = app.indexOf('const changeSpeed =')
+  const end = app.indexOf('const startSleepTimer', start)
+  assert.ok(start >= 0 && end > start, 'media speed handler must exist')
+  const handler = app.slice(start, end)
+  assert.match(handler, /media\.playbackRate = nextSpeed/)
+  assert.doesNotMatch(handler, /hj-tts-speed/)
+  assert.doesNotMatch(handler, /activePlayerKind === 'readaloud'/)
+  assert.doesNotMatch(app, /const onTtsSpeed = \(event\) => \{[\s\S]{0,180}setSpeed\(/)
+})
+
+test('stalled media is monitored and recovered without reloading the streaming source', () => {
+  assert.match(app, /eventName !== 'stalled' && eventName !== 'waiting'/)
+  assert.match(app, /}, 12000\)/)
+  assert.match(app, /emitPlaybackDiagnostic\('stalled_timeout'/)
+  assert.match(app, /media\.play\?\.\(\)\.catch\?\.\(\(\)\s*=>\s*\{\}\)/)
+  assert.doesNotMatch(app.slice(app.indexOf('const handleMediaDiagnostic'), app.indexOf('const getMediaListenerIdentity')), /media\.load\(\)/)
+})
