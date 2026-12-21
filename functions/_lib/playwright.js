@@ -99,10 +99,10 @@ async function runDetails(run, token) {
     if (logResponse.ok) logs = (await logResponse.text()).slice(-120_000);
   }
 
-  const passed = logs.match(/(\\d+) passed(?:,|\\s|$)/i)?.[1];
-  const failed = logs.match(/(\\d+) failed(?:,|\\s|$)/i)?.[1];
-  const skipped = logs.match(/(\\d+) skipped(?:,|\\s|$)/i)?.[1];
-  const flaky = logs.match(/(\\d+) flaky(?:,|\\s|$)/i)?.[1];
+  const passed = logs.match(/(\d+) passed(?:,|\s|$)/i)?.[1];
+  const failed = logs.match(/(\d+) failed(?:,|\s|$)/i)?.[1];
+  const skipped = logs.match(/(\d+) skipped(?:,|\s|$)/i)?.[1];
+  const flaky = logs.match(/(\d+) flaky(?:,|\s|$)/i)?.[1];
   const tests = passed || failed || skipped || flaky
     ? {
         passed: Number(passed || 0),
