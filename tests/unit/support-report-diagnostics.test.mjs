@@ -65,9 +65,9 @@ test('support report redacts sensitive URL query values and never serializes acc
   assert.match(support, /window\.location\.origin \+ window\.location\.pathname/)
 })
 
-test('support screenshot remains optional and size-limited', () => {
-  assert.match(support, /file\.size > 8 \* 1024 \* 1024/)
-  assert.match(support, /accept="image\/png,image\/jpeg,image\/webp"/)
+test('Telegram deep-link support report clearly documents that screenshot attachments are unsupported', () => {
+  assert.match(support, /Screenshot attachments are not supported by Telegram text links/i)
+  assert.doesNotMatch(support, /type="file"|accept="image\//)
 })
 
 
