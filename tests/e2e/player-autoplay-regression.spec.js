@@ -1,4 +1,15 @@
 import { test, expect } from '@playwright/test'
+test.beforeEach(async ({ page }) => {
+  // E2E fixtures can use synthetic content IDs; keep telemetry writes out of the real Supabase project.
+  await page.route('**/rest/v1/user_activity*', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({ status: 204, body: '' })
+      return
+    }
+    await route.continue()
+  })
+})
+
 
 test.use({
   viewport: { width: 412, height: 915 },
