@@ -49,7 +49,7 @@ test('Playwright health workflow targets the playback guard preview for PR 32', 
   assert.match(workflow, /github\.event\.pull_request\.number == 42/)
   assert.match(workflow, /https:\/\/fix-analytics-picker-tts-dev\.hj-groups-web\.pages\.dev/)
   assert.match(workflow, /github\.event\.pull_request\.number == 44/)
-  assert.match(workflow, /https:\/\/a0703704\.hj-groups-web\.pages\.dev/)
+  assert.match(workflow, /https:\/\/a92e2983\.hj-groups-web\.pages\.dev/)
 })
 
 test('late full-book unlock responses cannot reopen a closed or replaced reader', () => {
