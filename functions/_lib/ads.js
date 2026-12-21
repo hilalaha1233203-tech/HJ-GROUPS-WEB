@@ -102,6 +102,10 @@ export async function handleAds(request) {
     if (!user?.id) return jsonResponse(request, 401, { error: 'Unauthorized' });
 
     if (path === '/api/ads/entitlements' && request.method === 'GET') {
+      // Admins bypass user unlock ledgers; avoid a service-role database read for them.
+      if (user.app_metadata?.role === 'admin') {
+        return jsonResponse(request, 200, { unlocks: [] });
+      }
       const rows = await supabaseJson('/rest/v1/ad_unlocks', {
         params: { select:'id,content_type,content_id,expires_at,story_id,start_episode_number,end_episode_number', user_id:'eq.'+user.id, provider:'eq.rewarded_ad', expires_at:'gt.'+new Date().toISOString(), order:'expires_at.desc' },
       });
