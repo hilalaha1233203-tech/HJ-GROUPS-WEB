@@ -13,6 +13,69 @@ test.describe('HJ GROUPS admin health', () => {
     const failedRequests = []
     const badResponses = []
     const telemetryFailures = []
+    const mockAdminAnalytics = process.env.E2E_MOCK_ADMIN_ANALYTICS === 'true'
+
+    if (mockAdminAnalytics) {
+      await page.route('**/api/admin/analytics*', async (route) => {
+        const episodes = Array.from({ length: 950 }, (_, index) => ({
+          id: index + 1,
+          story_id: 1,
+          episode_number: index + 1,
+          title: 'கி.பி 2500 Episode ' + (index + 1),
+          total_plays: index % 9,
+          logged_in_unique_viewers: index % 3,
+          anonymous_unique_viewers: index % 2,
+          completed_plays: index % 4,
+          ad_unlock_starts: 0,
+          ad_unlock_completions: 0,
+          shortener_unlock_completions: 0,
+          actual_unlocks: 0,
+        }))
+        const story = {
+          id: 1,
+          title: 'கி.பி 2500',
+          story_views: 484,
+          logged_in_unique_viewers: 457,
+          anonymous_unique_viewers: 0,
+          episode_plays: 286,
+          logged_in_episode_viewers: 227,
+          anonymous_episode_viewers: 0,
+          episode_completions: 15,
+          ad_unlock_starts: 0,
+          ad_unlock_completions: 0,
+          shortener_unlock_completions: 0,
+          actual_ad_unlocks: 2,
+          actual_shortener_unlocks: 0,
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            overview: {
+              registered_users: 0,
+              active_logged_in_users: 0,
+              active_anonymous_sessions: 0,
+              story_views: 484,
+              episode_plays: 286,
+              logged_in_episode_viewers: 227,
+              anonymous_episode_viewers: 0,
+              episode_completions: 15,
+              ad_unlock_starts: 0,
+              ad_unlock_completions: 0,
+              actual_ad_unlocks: 2,
+              premium_vip_accesses: 0,
+            },
+            stories: [story],
+            episodes,
+            users: [],
+            anonymous_sessions: [],
+            ad_activity: [],
+            actual_unlocks: [],
+            timeline: [],
+          }),
+        })
+      })
+    }
 
     page.on('console', (message) => {
       if (message.type() === 'error') consoleErrors.push(message.text())
@@ -240,11 +303,11 @@ test.describe('HJ GROUPS admin health', () => {
     // The default 7-day view can legitimately contain no episode rows.
     // Use the full catalog for the picker/batch regression without changing analytics behavior.
     await page.getByLabel('Analytics date range').selectOption('all')
-    if (process.env.E2E_PREVIEW_NO_SERVICE_KEY !== 'true') {
+    if (process.env.E2E_PREVIEW_NO_SERVICE_KEY !== 'true' || mockAdminAnalytics) {
       await expect(analyticsSection.getByRole('button', { name: /Search and select a story for analytics/i })).toBeVisible()
     }
 
-    if (process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true') {
+    if (process.env.E2E_PREVIEW_NO_SERVICE_KEY === 'true' && !mockAdminAnalytics) {
       test.info().annotations.push({
         type: 'environment',
         description: 'Preview intentionally omits the production Supabase secret; admin analytics data checks run after the approved production deployment.',
