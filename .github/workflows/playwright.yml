@@ -82,6 +82,5 @@ jobs:
         with:
           name: hj-groups-playwright-test-results
           path: |
-            test-results/**/*.png
-            test-results/**/*.webm
+            test-results/
           if-no-files-found: ignore
