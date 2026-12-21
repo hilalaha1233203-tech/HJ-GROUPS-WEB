@@ -651,15 +651,29 @@ test.describe('HJ GROUPS Telegram streaming health', () => {
   })
 
   test('Back to Stories restores the populated catalogue instead of an empty detail shell', async ({ page }) => {
-    await mockStoryCatalogue(page)
+    const story = { id: 9901, title: 'QA Story Back Navigation', genre: 'Fantasy', language: 'Tamil', description: 'Navigation regression story.' }
+    await page.route('**/api/public-catalog*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          stories: [{ ...story, cover_url: '', cover_path: '', status: 'available' }],
+          episodes: [],
+          books: [],
+          videoStories: [],
+          videoEpisodes: [],
+        }),
+      })
+    })
     await page.goto('/?qa-story-back=' + Date.now(), { waitUntil: 'domcontentloaded' })
-    const storyCard = page.locator('.story-card').filter({ hasText: stories[0].title }).first()
+    const storyCard = page.locator('.story-card').filter({ hasText: story.title }).first()
     await expect(storyCard).toBeVisible({ timeout: 20_000 })
     await storyCard.click()
     await expect(page.locator('.story-details-page')).toBeVisible()
     await page.getByRole('button', { name: /Back to Stories/i }).click()
     await expect(page.locator('.story-details-page')).toHaveCount(0)
-    await expect(page.locator('.story-card').filter({ hasText: stories[0].title }).first()).toBeVisible()
+    await expect(page.locator('.story-card').filter({ hasText: story.title }).first()).toBeVisible()
     await expect(page.getByText('Audio Stories', { exact: true }).first()).toBeVisible()
   })
 
