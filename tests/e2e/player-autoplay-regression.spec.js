@@ -167,6 +167,9 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
 
 
 test('admin-authorized mobile player streams a protected cold-cache episode without pausing', async ({ page }) => {
+  // The protected flow includes auth, ticket issuance and a cold Telegram stream.
+  // Keep enough time for the 45s request diagnostic to report before Playwright closes the page.
+  test.setTimeout(90_000)
   const playbackProbe = { dialogs: [], pageErrors: [], consoleErrors: [], requests: [], responses: [] }
   page.on('dialog', async (dialog) => {
     playbackProbe.dialogs.push({ type: dialog.type(), message: String(dialog.message()).slice(0, 240) })
