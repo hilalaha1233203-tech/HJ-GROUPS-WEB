@@ -88,10 +88,7 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
     })
     throw new Error('Protected playback did not issue the expected Worker request: ' + JSON.stringify({
       browserState,
-      playbackProbe: {
-        ...playbackProbe,
-        diagnostics: (window.__hjPlaybackDiagnostics || []).slice(-12),
-      },
+      diagnostics: (window.__hjPlaybackDiagnostics || []).slice(-12),
       cause: error.message,
     }), { cause: error })
   }
