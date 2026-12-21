@@ -240,7 +240,7 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   await expect(rangeSelect).toBeVisible({ timeout: 20_000 })
   const matchingRange = await rangeSelect.locator('option').evaluateAll((options, targetNumber) => (
     options.map((option) => {
-      const bounds = (String(option.textContent || '').match(/\\d+/g) || []).map(Number)
+      const bounds = (String(option.textContent || '').match(/[0-9]+/g) || []).map(Number)
       return { value: option.value, bounds }
     }).find(({ bounds }) => bounds.length >= 2 && targetNumber >= bounds[0] && targetNumber <= bounds[1]) || null
   ), episodeNumber)
