@@ -75,7 +75,6 @@ export default function SupportReportOverlay() {
   const [open, setOpen] = useState(false)
   const [issueType, setIssueType] = useState(ISSUE_TYPES[0])
   const [details, setDetails] = useState('')
-  const [screenshot, setScreenshot] = useState(null)
   const [latestError, setLatestError] = useState('')
   const [diagnostics, setDiagnostics] = useState([])
   const [status, setStatus] = useState('')
@@ -181,7 +180,7 @@ export default function SupportReportOverlay() {
       window.location.assign(telegramUrl)
       setOpen(false)
       setStatus('Telegram bot chat opened with the complete report ready. Review it and tap Send.')
-    } catch (error) {
+    } catch {
       setStatus('Could not open Telegram. Please check that Telegram is installed and try again.')
     } finally {
       setBusy(false)
