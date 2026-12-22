@@ -174,12 +174,31 @@ export default function SupportReportOverlay() {
     setStatus('')
     try {
       const reportText = buildReportText()
-      // Telegram's username deep link opens this bot chat with the report as a
-      // draft. The user reviews it and explicitly taps Send in Telegram.
+      // Prefer the native Android share chooser so the user can select Telegram
+      // and then choose the account/chat. The report is only shared as a draft;
+      // the user reviews it and explicitly taps Send in Telegram.
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            title: 'HJ GROUPS Support Report',
+            text: reportText,
+          })
+          setOpen(false)
+          setStatus('Share sheet opened. Select Telegram, choose the account/chat, review the report and tap Send.')
+          return
+        } catch (shareError) {
+          if (shareError?.name === 'AbortError') {
+            setStatus('Share cancelled. Your report was not sent.')
+            return
+          }
+        }
+      }
+
+      // Fallback for browsers without Web Share support.
       const telegramUrl = SUPPORT_BOT + '?text=' + encodeURIComponent(reportText)
       window.location.assign(telegramUrl)
       setOpen(false)
-      setStatus('Telegram bot chat opened with the complete report ready. Review it and tap Send.')
+      setStatus('Telegram bot chat opened with the report ready. Review it and tap Send.')
     } catch {
       setStatus('Could not open Telegram. Please check that Telegram is installed and try again.')
     } finally {
