@@ -1,5 +1,5 @@
 import { getFreshEpisodeImportState, getFreshVideoEpisodeImportState, buildTelegramMediaTitle, sortTelegramMessagesOldestFirst } from './lib/telegramImport.js'
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import FileUploadField from './components/FileUploadField'
 import { resolveAccessType } from './lib/accessControl'
 import { normalizeContentStatus } from './lib/contentStatus.js'
@@ -426,7 +426,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
     {progress && <div className="admin-v2-progress">Processed {progress.processed}/{progress.total} · Imported {progress.imported} · Linked {progress.linked || 0} · Duplicates {progress.duplicates} · Failed {progress.failed}</div>}
   </section>
 }
-export default function AdminContentV2({mode, initialCategory = 'audio', initialCreateAction, initialManageTarget, stories, books, videoStories, adminStoryIds, adminBookIds, adminVideoIds, onAddStory, onUpdateStory, onAddEpisode, onUpdateEpisode, onDeleteStory, onDeleteEpisode, onRefreshContent, onAddBook, onUpdateBook, onDeleteBook, onAddVideo, onUpdateVideo, onAddVideoEpisode, onUpdateVideoEpisode, onDeleteVideo, onDeleteVideoEpisode, toast}) {
+export default function AdminContentV2({mode, initialCategory = 'audio', initialCreateAction, initialManageTarget, initialSelectedId = '', stories, books, videoStories, adminStoryIds, adminBookIds, adminVideoIds, onAddStory, onUpdateStory, onAddEpisode, onUpdateEpisode, onDeleteStory, onDeleteEpisode, onRefreshContent, onAddBook, onUpdateBook, onDeleteBook, onAddVideo, onUpdateVideo, onAddVideoEpisode, onUpdateVideoEpisode, onDeleteVideo, onDeleteVideoEpisode, toast}) {
   const [category,setCategory]=useState(initialCategory)
   const [createAction,setCreateAction]=useState(initialCreateAction || (initialCategory==='audio'?'new-story':initialCategory==='books'?'new-book':'new-video'))
   const [manageAction,setManageAction]=useState('edit')
@@ -527,12 +527,14 @@ export default function AdminContentV2({mode, initialCategory = 'audio', initial
   const sourceRows = useMemo(()=>{
     const rows = category==='audio'?stories:category==='books'?books:videoStories
     const q=search.trim().toLowerCase()
+    const selectedPrefix = category==='audio'?'story:':category==='books'?'book:':'video-story:'
     return rows.filter(x=>!q||String(x.title||'').toLowerCase().includes(q)).filter(x=>{
-      if(category==='audio') return adminStoryIds.includes(x.id)
-      if(category==='books') return adminBookIds.includes(x.id)
-      return adminVideoIds.includes(x.id)
+      const isRequestedShortcutItem = String(initialSelectedId || '') === selectedPrefix + String(x.id)
+      if(category==='audio') return adminStoryIds.includes(x.id) || isRequestedShortcutItem
+      if(category==='books') return adminBookIds.includes(x.id) || isRequestedShortcutItem
+      return adminVideoIds.includes(x.id) || isRequestedShortcutItem
     })
-  },[category,search,stories,books,videoStories,adminStoryIds,adminBookIds,adminVideoIds])
+  },[category,search,stories,books,videoStories,adminStoryIds,adminBookIds,adminVideoIds,initialSelectedId])
   const audioEpisodeRows=useMemo(()=>{
     const story=stories.find(x=>String(x.id)===String(parentId)); const rows=story?.episodes||[]; const q=search.trim().toLowerCase()
     return rows.filter(e=>!q||String(e.title||'').toLowerCase().includes(q)||String(e.number).includes(q))
@@ -562,7 +564,7 @@ export default function AdminContentV2({mode, initialCategory = 'audio', initial
   const targetPlural = manageTarget==='story' ? 'Stories' : manageTarget==='episode' ? 'Episodes' : manageTarget==='book' ? 'Books' : manageTarget==='volume' ? 'Volumes' : manageTarget==='video-story' ? 'Video Stories' : 'Video Episodes'
   const selectedTarget = targetRows.find(row => String(row.manageKey)===String(selectedId))
 
-  const selectManageRow = (row) => {
+  const selectManageRow = useCallback((row) => {
     setSelectedId(String(row.manageKey))
     if(manageTarget==='episode' || manageTarget==='video-episode'){
       setEdit(row)
@@ -593,7 +595,15 @@ export default function AdminContentV2({mode, initialCategory = 'audio', initial
     setBookType(row.type||'pdf')
     setFile(row.file||'')
     setFilePath(row.filePath||'')
-  }
+  },[manageTarget])
+
+  useEffect(()=>{
+    if(mode!=='manage' || !initialSelectedId) return
+    const row=targetRows.find(item=>String(item.manageKey)===String(initialSelectedId))
+    if(!row) return
+    setManageAction('edit')
+    selectManageRow(row)
+  },[mode,initialSelectedId,targetRows,selectManageRow])
 
   const save = async (e)=>{
     e.preventDefault()
