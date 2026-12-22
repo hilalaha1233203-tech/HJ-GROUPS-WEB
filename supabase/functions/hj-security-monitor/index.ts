@@ -479,7 +479,7 @@ async function runScan(db: any, trigger: 'manual' | 'scheduled' = 'manual') {
       ? 'new'
       : (existing?.status || 'new')
 
-    await db.from('security_findings').upsert({
+    const { error: findingUpsertError } = await db.from('security_findings').upsert({
       fingerprint,
       first_detected_at: existing?.first_detected_at || new Date().toISOString(),
       last_detected_at: new Date().toISOString(),
@@ -498,6 +498,12 @@ async function runScan(db: any, trigger: 'manual' | 'scheduled' = 'manual') {
       last_scan_id: scanRow.id,
       updated_at: new Date().toISOString(),
     }, { onConflict: 'fingerprint', ignoreDuplicates: false })
+    if (findingUpsertError) {
+      // A scan is not successful unless every finding is durably persisted.
+      // Throwing lets the outer handler mark this scan as failed instead of
+      // returning a misleading clean/completed result with missing history.
+      throw new Error('Security finding persistence failed.')
+    }
   }
 
   return { scanId: scanRow.id, summary, findings, progress: scan.summary }
