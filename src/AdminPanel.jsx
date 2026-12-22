@@ -2527,10 +2527,10 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                         ? '🟡 WARNINGS'
                         : '🟢 SECURE'}
                 </strong>
-                {(manualSecurityResult?.scanId || latestSecurityScan?.id) && <span>Scan #{manualSecurityResult?.scanId || latestSecurityScan.id}</span>}
+                {(latestSecurityScan?.id || manualSecurityResult?.scanId) && <span>Scan #{latestSecurityScan?.id || manualSecurityResult.scanId}</span>}
               </div>
               <div className="admin-security-scan-meta">
-                <span>Status: <b>{manualSecurityRunning ? 'Running' : manualSecurityResult?.status === 'failed' || latestSecurityScan?.status === 'failed' ? 'Failed' : manualSecurityRunning || latestSecurityScan?.status === 'running' ? 'Running' : latestSecurityScanCompleted ? 'Completed' : 'Ready'}</b></span>
+                <span>Status: <b>{manualSecurityRunning ? 'Running' : latestSecurityScan ? latestSecurityScan.status === 'failed' ? 'Failed' : latestSecurityScan.status === 'running' ? 'Running' : latestSecurityScan.status === 'completed' ? 'Completed' : 'Unknown' : manualSecurityResult?.status === 'failed' ? 'Failed' : manualSecurityRunning ? 'Running' : manualSecurityResult?.status === 'completed' ? 'Completed' : 'Ready'}</b></span>
                 {latestSecuritySummary && <span>Findings: <b>{latestSecuritySummary.finding_count ?? 0}</b></span>}
               </div>
             </div>
@@ -2558,7 +2558,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
               ))}
             </div>
 
-            {manualSecurityResult?.error && (
+            {manualSecurityResult?.error && !latestSecurityScanCompleted && (
               <p className="auth-error" role="alert">{manualSecurityResult.error}</p>
             )}
 
