@@ -14,6 +14,7 @@ test('Overview and settings content shortcuts route into the current Content Stu
   assert.match(admin, /openContentStudio\('create', 'books', 'new-book'\)/)
   assert.match(admin, /openContentStudio\('create', 'videos', 'new-video'\)/)
   assert.match(admin, /initialCreateAction=\{contentStudioEntry\.createAction\}/)
+  assert.match(admin, /key=\{`\$\{tab\}:\$\{contentStudioEntry\.category\}:\$\{contentStudioEntry\.createAction\}:\$\{contentStudioEntry\.manageTarget\}`\}/)
   assert.match(studio, /useState\(initialCategory\)/)
   assert.match(studio, /useState\(initialCreateAction \|\|/)
   assert.match(studio, /useState\(initialManageTarget \|\|/)
