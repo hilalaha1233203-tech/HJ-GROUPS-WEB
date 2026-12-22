@@ -1,0 +1,12 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+
+const source = await readFile(new URL('../../src/AdminPanel.jsx', import.meta.url), 'utf8')
+
+test('security dashboard only treats a persisted completed scan as authoritative', () => {
+  assert.match(source, /const latestSecuritySummary = latestSecurityScan\?\.status === 'completed'/)
+  assert.match(source, /\(!latestSecurityScan && manualSecurityResult\?\.status === 'completed' \? manualSecurityResult\.summary : null\)/)
+  assert.match(source, /latestSecurityScan\?\.status === 'failed' \? 'Failed'/)
+  assert.match(source, /latestSecurityScanCompleted \? 'Completed' : 'Ready'/)
+})
