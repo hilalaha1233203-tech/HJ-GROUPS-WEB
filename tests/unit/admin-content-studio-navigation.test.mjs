@@ -23,7 +23,7 @@ test('Overview and settings content shortcuts route into the current Content Stu
   assert.match(studio, /initialSelectedRow/)
   assert.match(studio, /useState\(initialCategory\)/)
   assert.match(studio, /useState\(initialCreateAction \|\|/)
-  assert.match(studio, /useState\(initialManageTarget \|\|/)
+  assert.match(studio, /useState\(initialManageTargetValue\)/)
 })
 
 test('security monitor source allows the current Pages origin', async () => {
