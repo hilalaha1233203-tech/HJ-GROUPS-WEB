@@ -2608,7 +2608,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
 
               {playwrightState.status === 'not_configured' && (
                 <p className="admin-settings-note">
-                  The UI is connected to the real workflow controller, but the server-side GitHub Actions credential is not configured. Set <code>HJ_GITHUB_ACTIONS_TOKEN</code> in the backend/server environment (Voroa/Node server); do not place it in VITE_ variables.
+                  The UI is connected to the real workflow controller, but the server-side GitHub Actions credential is not configured. Set <code>HJ_GITHUB_ACTIONS_TOKEN</code> as a Cloudflare Pages Production secret for this site; do not place it in VITE_ variables.
                 </p>
               )}
 
