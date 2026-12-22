@@ -2727,6 +2727,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
 
         {(tab === 'create' || tab === 'manage') && (
           <AdminContentV2
+            key={`${tab}:${contentStudioEntry.category}:${contentStudioEntry.createAction}:${contentStudioEntry.manageTarget}`}
             mode={tab}
             initialCategory={contentStudioEntry.category}
             initialCreateAction={contentStudioEntry.createAction}
