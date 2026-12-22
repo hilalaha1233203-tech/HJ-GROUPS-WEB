@@ -180,6 +180,25 @@ test.describe('HJ GROUPS admin health', () => {
 
     await adminOverlay.getByRole('button', { name: /Overview/i }).first().click()
 
+    // Settings shortcuts must carry the clicked record into the new Manage editor.
+    const settingsCases = [
+      { blockIndex: 0, placeholder: 'Story title' },
+      { blockIndex: 1, placeholder: 'Book title' },
+      { blockIndex: 2, placeholder: 'Video story title' },
+    ]
+    for (const item of settingsCases) {
+      await adminOverlay.getByRole('button', { name: /Management & Settings/i }).click()
+      const contentBlock = adminOverlay.locator('.admin-settings-content-block').nth(item.blockIndex)
+      const contentRow = contentBlock.locator('.admin-settings-item').first()
+      if (await contentRow.count()) {
+        const expectedTitle = (await contentRow.locator('span').first().innerText()).trim()
+        await contentRow.getByRole('button', { name: /Edit/i }).click()
+        await expect(adminOverlay.getByRole('heading', { name: /Manage Content/i })).toBeVisible()
+        await expect(adminOverlay.locator('.admin-v2-form input[placeholder="' + item.placeholder + '"]')).toHaveValue(expectedTitle)
+      }
+      await adminOverlay.getByRole('button', { name: /Overview/i }).first().click()
+    }
+
     const adminUrlBeforeMobileQA = page.url()
     await page.setViewportSize({ width: 390, height: 844 })
     const mobileAdminMetrics = await page.evaluate(() => {
