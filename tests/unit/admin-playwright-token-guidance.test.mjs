@@ -9,3 +9,8 @@ test('Playwright workflow token guidance points to Cloudflare Pages Production s
   assert.doesNotMatch(source, /Voroa\/Node server/)
   assert.match(source, /do not place it in VITE_ variables/)
 })
+
+test('user export invalid-response guidance names the Cloudflare Pages Function', () => {
+  assert.match(source, /Cloudflare Pages export endpoint returned an invalid XLSX response/)
+  assert.doesNotMatch(source, /Start the local HJ GROUPS backend server/)
+})
