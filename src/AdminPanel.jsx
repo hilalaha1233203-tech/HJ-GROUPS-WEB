@@ -336,15 +336,15 @@ function AdminPanel({
   }, [])
 
   const [tab, setTab] = useState('overview')
-  const [contentStudioEntry, setContentStudioEntry] = useState({ category: 'audio', createAction: 'new-story', manageTarget: 'story' })
+  const [contentStudioEntry, setContentStudioEntry] = useState({ category: 'audio', createAction: 'new-story', manageTarget: 'story', selectedId: '' })
 
-  const openContentStudio = (mode, category = 'audio', action = '') => {
+  const openContentStudio = (mode, category = 'audio', action = '', selectedId = '') => {
     const defaults = category === 'audio'
       ? { createAction: 'new-story', manageTarget: 'story' }
       : category === 'books'
         ? { createAction: 'new-book', manageTarget: 'book' }
         : { createAction: 'new-video', manageTarget: 'video-story' }
-    setContentStudioEntry({ category, ...defaults, ...(mode === 'create' ? { createAction: action || defaults.createAction } : { manageTarget: action || defaults.manageTarget }) })
+    setContentStudioEntry({ category, ...defaults, selectedId: mode === 'manage' ? String(selectedId || '') : '', ...(mode === 'create' ? { createAction: action || defaults.createAction } : { manageTarget: action || defaults.manageTarget }) })
     setAdminTab(mode)
   }
 
@@ -2727,11 +2727,12 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
 
         {(tab === 'create' || tab === 'manage') && (
           <AdminContentV2
-            key={`${tab}:${contentStudioEntry.category}:${contentStudioEntry.createAction}:${contentStudioEntry.manageTarget}`}
+            key={`${tab}:${contentStudioEntry.category}:${contentStudioEntry.createAction}:${contentStudioEntry.manageTarget}:${contentStudioEntry.selectedId}`}
             mode={tab}
             initialCategory={contentStudioEntry.category}
             initialCreateAction={contentStudioEntry.createAction}
             initialManageTarget={contentStudioEntry.manageTarget}
+            initialSelectedId={contentStudioEntry.selectedId}
             stories={stories}
             books={books}
             videoStories={videoStories}
@@ -3252,7 +3253,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       {stories.slice(0, 5).map((story) => (
                         <div key={story.id} className="admin-settings-item">
                           <span>{story.title}</span>
-                          <button type="button" onClick={() => openContentStudio('manage', 'audio', 'story')}>✏️ Open in Manage</button>
+                          <button type="button" onClick={() => openContentStudio('manage', 'audio', 'story', `story:${story.id}`)}>✏️ Edit</button>
                         </div>
                       ))}
                     </div>
@@ -3265,7 +3266,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       {books.slice(0, 5).map((book) => (
                         <div key={book.id} className="admin-settings-item">
                           <span>{book.title}</span>
-                          <button type="button" onClick={() => openContentStudio('manage', 'books', 'book')}>✏️ Open in Manage</button>
+                          <button type="button" onClick={() => openContentStudio('manage', 'books', 'book', `book:${book.id}`)}>✏️ Edit</button>
                         </div>
                       ))}
                     </div>
@@ -3278,7 +3279,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       {videoStories.slice(0, 5).map((video) => (
                         <div key={video.id} className="admin-settings-item">
                           <span>{video.title}</span>
-                          <button type="button" onClick={() => openContentStudio('manage', 'videos', 'video-story')}>✏️ Open in Manage</button>
+                          <button type="button" onClick={() => openContentStudio('manage', 'videos', 'video-story', `video-story:${video.id}`)}>✏️ Edit</button>
                         </div>
                       ))}
                     </div>
