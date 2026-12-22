@@ -2530,7 +2530,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                 {(manualSecurityResult?.scanId || latestSecurityScan?.id) && <span>Scan #{manualSecurityResult?.scanId || latestSecurityScan.id}</span>}
               </div>
               <div className="admin-security-scan-meta">
-                <span>Status: <b>{manualSecurityRunning ? 'Running' : manualSecurityResult?.status === 'failed' || latestSecurityScan?.status === 'failed' ? 'Failed' : latestSecurityScanCompleted ? 'Completed' : 'Ready'}</b></span>
+                <span>Status: <b>{manualSecurityRunning ? 'Running' : manualSecurityResult?.status === 'failed' || latestSecurityScan?.status === 'failed' ? 'Failed' : manualSecurityRunning || latestSecurityScan?.status === 'running' ? 'Running' : latestSecurityScanCompleted ? 'Completed' : 'Ready'}</b></span>
                 {latestSecuritySummary && <span>Findings: <b>{latestSecuritySummary.finding_count ?? 0}</b></span>}
               </div>
             </div>
@@ -2700,7 +2700,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                           <tr key={s.id}>
                             <td>🔐 Security Scan</td>
                             <td>{new Date(s.started_at).toLocaleString()}</td>
-                            <td>{s.summary?.overall === 'issues_found' ? '🔴 FAIL' : s.summary?.overall === 'warnings' ? '🟡 WARNING' : '🟢 PASS'}</td>
+                            <td>{s.status === 'failed' ? '🔴 FAILED' : s.status === 'running' ? '🔄 RUNNING' : s.summary?.overall === 'issues_found' ? '🔴 FAIL' : s.summary?.overall === 'warnings' ? '🟡 WARNING' : s.status === 'completed' && s.summary?.overall === 'secure' ? '🟢 PASS' : '⚪ UNKNOWN'}</td>
                             <td>{s.summary?.finding_count ?? 0}</td>
                           </tr>
                         ))}
