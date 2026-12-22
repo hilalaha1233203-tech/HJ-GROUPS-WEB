@@ -2267,9 +2267,14 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
   }
 
   const latestSecurityScan = securityScans[0] || null
-  const latestSecuritySummary = latestSecurityScan?.summary || manualSecurityResult?.summary || null
+  // Only a persisted completed scan may supply the authoritative current summary.
+  // A failed/running scan must never inherit a stale "secure" summary.
+  const latestSecuritySummary = latestSecurityScan?.status === 'completed'
+    ? latestSecurityScan.summary
+    : (!latestSecurityScan && manualSecurityResult?.status === 'completed' ? manualSecurityResult.summary : null)
   const latestSecurityScanCompleted = !manualSecurityRunning && (
-    manualSecurityResult?.status === 'completed' || latestSecurityScan?.status === 'completed'
+    latestSecurityScan?.status === 'completed'
+    || (!latestSecurityScan && manualSecurityResult?.status === 'completed')
   )
   const latestSecurityScanIsClean = latestSecurityScanCompleted
     && latestSecuritySummary?.overall === 'secure'
@@ -2525,7 +2530,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                 {(manualSecurityResult?.scanId || latestSecurityScan?.id) && <span>Scan #{manualSecurityResult?.scanId || latestSecurityScan.id}</span>}
               </div>
               <div className="admin-security-scan-meta">
-                <span>Status: <b>{manualSecurityRunning ? 'Running' : manualSecurityResult?.status === 'failed' ? 'Failed' : latestSecurityScan?.status === 'completed' || manualSecurityResult?.status === 'completed' ? 'Completed' : 'Ready'}</b></span>
+                <span>Status: <b>{manualSecurityRunning ? 'Running' : manualSecurityResult?.status === 'failed' || latestSecurityScan?.status === 'failed' ? 'Failed' : latestSecurityScanCompleted ? 'Completed' : 'Ready'}</b></span>
                 {latestSecuritySummary && <span>Findings: <b>{latestSecuritySummary.finding_count ?? 0}</b></span>}
               </div>
             </div>
