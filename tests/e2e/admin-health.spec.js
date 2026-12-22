@@ -159,6 +159,27 @@ test.describe('HJ GROUPS admin health', () => {
     const adminOverlay = page.locator('.admin-overlay')
     await expect(adminOverlay).toBeVisible()
 
+    // Overview quick actions must open the intended Content Studio form without saving.
+    await adminOverlay.getByRole('button', { name: /Add Audio Story/i }).click()
+    await expect(adminOverlay.getByRole('heading', { name: /Create Content/i })).toBeVisible()
+    await expect(adminOverlay.locator('.admin-v2-form').getByPlaceholder('Story title')).toBeVisible()
+
+    await adminOverlay.getByRole('button', { name: /Overview/i }).first().click()
+    await adminOverlay.getByRole('button', { name: /Add Episode/i }).click()
+    await expect(adminOverlay.getByRole('heading', { name: /Create Content/i })).toBeVisible()
+    await expect(adminOverlay.locator('.admin-v2-form').getByPlaceholder('Episode title')).toBeVisible()
+    await expect(adminOverlay.locator('.admin-v2-form').getByText('Parent Story')).toBeVisible()
+
+    await adminOverlay.getByRole('button', { name: /Overview/i }).first().click()
+    await adminOverlay.getByRole('button', { name: /Add Book/i }).click()
+    await expect(adminOverlay.locator('.admin-v2-form').getByPlaceholder('Book title')).toBeVisible()
+
+    await adminOverlay.getByRole('button', { name: /Overview/i }).first().click()
+    await adminOverlay.getByRole('button', { name: /Add Video Story/i }).click()
+    await expect(adminOverlay.locator('.admin-v2-form').getByPlaceholder('Video story title')).toBeVisible()
+
+    await adminOverlay.getByRole('button', { name: /Overview/i }).first().click()
+
     const adminUrlBeforeMobileQA = page.url()
     await page.setViewportSize({ width: 390, height: 844 })
     const mobileAdminMetrics = await page.evaluate(() => {
