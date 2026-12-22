@@ -6,9 +6,11 @@ const source = await readFile(new URL('../../supabase/functions/hj-security-moni
 
 test('security scan fails instead of reporting completion when finding persistence fails', () => {
   const start = source.indexOf("const { error: findingUpsertError } = await db.from('security_findings').upsert({")
-  const end = source.indexOf("\n  }\n\n  return { scanId: scanRow.id", start)
-  assert.ok(start >= 0 && end > start, 'finding upsert block must exist')
-  const block = source.slice(start, end)
+  const completion = source.indexOf("const { data: scanRow, error: scanError } = await db.from('security_scans').update(scan)", start)
+  assert.ok(start >= 0, 'finding upsert block must exist')
+  assert.ok(completion > start, 'scan completion must happen after finding persistence')
+  const block = source.slice(start, completion)
   assert.match(block, /if \(findingUpsertError\)/)
   assert.match(block, /throw new Error\('Security finding persistence failed\.'/)
+  assert.match(block, /last_scan_id: scanId,/)
 })
