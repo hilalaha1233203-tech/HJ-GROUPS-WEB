@@ -13,4 +13,5 @@ test('Playwright workflow token guidance points to Cloudflare Pages Production s
 test('user export invalid-response guidance names the Cloudflare Pages Function', () => {
   assert.match(source, /Cloudflare Pages export endpoint returned an invalid XLSX response/)
   assert.doesNotMatch(source, /Start the local HJ GROUPS backend server/)
+  assert.doesNotMatch(source, /new TextDecoder\(\)\.decode\(bytes\)/)
 })
