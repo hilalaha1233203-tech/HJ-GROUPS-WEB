@@ -440,7 +440,7 @@ function AdminPanel({
       const bytes = new Uint8Array(buffer)
       if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
         const serverText = new TextDecoder().decode(bytes).trim().slice(0, 240)
-        throw new Error(serverText || 'Server returned an invalid XLSX file. Start the local HJ GROUPS backend server and retry.')
+        throw new Error(serverText || 'The Cloudflare Pages export endpoint returned an invalid XLSX response. Check the Pages Function configuration and retry.')
       }
       const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
       const objectUrl = window.URL.createObjectURL(blob)
