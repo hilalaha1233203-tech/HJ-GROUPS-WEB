@@ -460,9 +460,6 @@ async function runScan(db: any, trigger: 'manual' | 'scheduled' = 'manual') {
     },
   }
 
-  const { data: scanRow, error: scanError } = await db.from('security_scans').update(scan).eq('id', scanId).select('id').single()
-  if (scanError || !scanRow) throw (scanError || new Error('Security scan row was not found.'))
-
   for (const f of findings) {
     const fingerprint = await crypto.subtle.digest(
       'SHA-256',
@@ -495,7 +492,7 @@ async function runScan(db: any, trigger: 'manual' | 'scheduled' = 'manual') {
       recommended_fix: f.recommended_fix,
       verification: f.verification,
       recurring_count: Number(existing?.recurring_count || 0) + 1,
-      last_scan_id: scanRow.id,
+      last_scan_id: scanId,
       updated_at: new Date().toISOString(),
     }, { onConflict: 'fingerprint', ignoreDuplicates: false })
     if (findingUpsertError) {
@@ -505,6 +502,10 @@ async function runScan(db: any, trigger: 'manual' | 'scheduled' = 'manual') {
       throw new Error('Security finding persistence failed.')
     }
   }
+
+  // Mark the scan complete only after every finding has been durably persisted.
+  const { data: scanRow, error: scanError } = await db.from('security_scans').update(scan).eq('id', scanId).select('id').single()
+  if (scanError || !scanRow) throw (scanError || new Error('Security scan row was not found.'))
 
   return { scanId: scanRow.id, summary, findings, progress: scan.summary }
 }
