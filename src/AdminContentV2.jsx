@@ -426,7 +426,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
     {progress && <div className="admin-v2-progress">Processed {progress.processed}/{progress.total} · Imported {progress.imported} · Linked {progress.linked || 0} · Duplicates {progress.duplicates} · Failed {progress.failed}</div>}
   </section>
 }
-export default function AdminContentV2({mode, initialCategory = 'audio', initialCreateAction, initialManageTarget, initialSelectedId = '', stories, books, videoStories, adminStoryIds, adminBookIds, adminVideoIds, onAddStory, onUpdateStory, onAddEpisode, onUpdateEpisode, onDeleteStory, onDeleteEpisode, onRefreshContent, onAddBook, onUpdateBook, onDeleteBook, onAddVideo, onAddVideoEpisode, onUpdateVideoEpisode, onDeleteVideo, onDeleteVideoEpisode, toast}) {
+export default function AdminContentV2({mode, initialCategory = 'audio', initialCreateAction, initialManageTarget, initialSelectedId = '', stories, books, videoStories, adminStoryIds, adminBookIds, adminVideoIds, onAddStory, onUpdateStory, onAddEpisode, onUpdateEpisode, onDeleteStory, onDeleteEpisode, onRefreshContent, onAddBook, onUpdateBook, onDeleteBook, onAddVideo, onUpdateVideo, onAddVideoEpisode, onUpdateVideoEpisode, onDeleteVideo, onDeleteVideoEpisode, toast}) {
   const initialManageTargetValue = initialManageTarget || (initialCategory==='audio'?'story':initialCategory==='books'?'book':'video-story')
   const initialSelectedRow = (() => {
     const raw = String(initialSelectedId || '')
