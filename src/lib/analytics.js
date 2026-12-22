@@ -45,11 +45,12 @@ export async function trackUserActivity(eventType, payload = {}, dedupeKey = nul
 
   try {
     const identity = await getAnalyticsIdentity()
-    if (identity.is_admin) return false
-    if (!identity.user_id && !identity.session_id) return false
+    const { is_admin: isAdmin, ...activityIdentity } = identity
+    if (isAdmin) return false
+    if (!activityIdentity.user_id && !activityIdentity.session_id) return false
 
     const row = {
-      ...identity,
+      ...activityIdentity,
       event_type: eventType,
       story_id: eventType === 'story_view'
         ? normalizeStoryAnalyticsId(payload.story_id)

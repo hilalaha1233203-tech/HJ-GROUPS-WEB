@@ -111,7 +111,10 @@ test('user activity unlock columns are sourced from actual entitlement tables, n
 test('admin/test telemetry is excluded from future client analytics writes', () => {
   const analytics = fs.readFileSync('src/lib/analytics.js', 'utf8')
   assert.match(analytics, /app_metadata\?\.role/)
-  assert.match(analytics, /if \(identity\.is_admin\) return false/)
+  assert.match(analytics, /const \{ is_admin: isAdmin, \.\.\.activityIdentity \} = identity/)
+  assert.match(analytics, /if \(isAdmin\) return false/)
+  assert.match(analytics, /const row = \{\s*\.\.\.activityIdentity,/)
+  assert.doesNotMatch(analytics, /const row = \{\s*\.\.\.identity,/)
 })
 
 test('story analytics uses a stable story-view dedupe key', () => {
