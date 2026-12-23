@@ -336,6 +336,7 @@ function AdminPanel({
   }, [])
 
   const [tab, setTab] = useState('overview')
+  const [contentStudioEntry, setContentStudioEntry] = useState({ category: 'audio', createAction: 'new-story', manageTarget: 'story', selectedId: '' })
 
   const [adminSettings, setAdminSettings] = useState(() => readAdminSettings())
   const [settingsDirty, setSettingsDirty] = useState(false)
@@ -381,6 +382,16 @@ function AdminPanel({
   const setAdminTab = (nextTab) => {
     if (tab !== nextTab) tabHistoryRef.current.push(tab)
     setTab(nextTab)
+  }
+
+  const openContentStudio = (mode, category = 'audio', action = '', selectedId = '') => {
+    const defaults = category === 'audio'
+      ? { createAction: 'new-story', manageTarget: 'story' }
+      : category === 'books'
+        ? { createAction: 'new-book', manageTarget: 'book' }
+        : { createAction: 'new-video', manageTarget: 'video-story' }
+    setContentStudioEntry({ category, ...defaults, selectedId: mode === 'manage' ? String(selectedId || '') : '', ...(mode === 'create' ? { createAction: action || defaults.createAction } : { manageTarget: action || defaults.manageTarget }) })
+    setAdminTab(mode)
   }
 
   const goBackAdminTab = () => {
@@ -2387,7 +2398,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
       <div className="admin-tabs">
         <button className={tab === 'overview' ? 'active' : ''} onClick={() => setAdminTab('overview')}>⌂ Overview</button>
         <button className={tab === 'create' ? 'active' : ''} onClick={() => setAdminTab('create')}>➕ Create</button>
-        <button className={tab === 'manage' ? 'active' : ''} onClick={() => setAdminTab('manage')}>🛠️ Manage</button>
+        <button className={tab === 'manage' ? 'active' : ''} onClick={() => { setContentStudioEntry((current) => ({ ...current, selectedId: '' })); setAdminTab('manage') }}>🛠️ Manage</button>
         <button className={tab === 'analytics' ? 'active' : ''} onClick={() => setAdminTab('analytics')}>📊 Analytics</button>
         <button className={tab === 'security' ? 'active' : ''} onClick={() => setAdminTab('security')}>🛡 Security</button>
         <button className={`admin-settings-tab-button ${tab === 'settings' ? 'active' : ''}`} onClick={() => setAdminTab('settings')}>⚙ Management & Settings</button>
@@ -2446,10 +2457,10 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   <span>↗</span>
                 </div>
                 <div className="admin-quick-actions">
-                  <button onClick={() => setAdminTab('stories')}>＋ Add Audio Story</button>
-                  <button onClick={() => setAdminTab('stories')}>＋ Add Episode</button>
-                  <button onClick={() => setAdminTab('books')}>＋ Add Book</button>
-                  <button onClick={() => setAdminTab('videos')}>＋ Add Video Story</button>
+                  <button onClick={() => openContentStudio('create', 'audio', 'new-story')}>＋ Add Audio Story</button>
+                  <button onClick={() => openContentStudio('create', 'audio', 'add-episode')}>＋ Add Episode</button>
+                  <button onClick={() => openContentStudio('create', 'books', 'new-book')}>＋ Add Book</button>
+                  <button onClick={() => openContentStudio('create', 'videos', 'new-video')}>＋ Add Video Story</button>
                 </div>
               </div>
 
@@ -2463,7 +2474,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                 </div>
                 <div className="admin-recent-list">
                   {stories.slice(0, 5).map((story) => (
-                    <button key={story.id} onClick={() => setAdminTab('stories')}>
+                    <button key={story.id} onClick={() => openContentStudio('manage', 'audio', 'story', `story:${story.id}`)}>
                       <span className="admin-recent-avatar">
                         {story.cover ? <CoverImage src={story.cover} coverPath={story.coverPath} alt="" /> : '🎧'}
                       </span>
@@ -2743,7 +2754,12 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
 
         {(tab === 'create' || tab === 'manage') && (
           <AdminContentV2
+            key={`${tab}:${contentStudioEntry.category}:${contentStudioEntry.createAction}:${contentStudioEntry.manageTarget}:${contentStudioEntry.selectedId}`}
             mode={tab}
+            initialCategory={contentStudioEntry.category}
+            initialCreateAction={contentStudioEntry.createAction}
+            initialManageTarget={contentStudioEntry.manageTarget}
+            initialSelectedId={contentStudioEntry.selectedId}
             stories={stories}
             books={books}
             videoStories={videoStories}
@@ -3259,12 +3275,12 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                 <div className="admin-settings-content-grid">
                   <div className="admin-settings-content-block">
                     <div className="admin-settings-content-title"><span>🎧</span><div><strong>Audio Stories</strong><small>{stories.length} stories · {totalEpisodes} episodes</small></div></div>
-                    <button type="button" className="admin-submit" onClick={() => setAdminTab('stories')}>Open Audio Manager</button>
+                    <button type="button" className="admin-submit" onClick={() => openContentStudio('manage', 'audio', 'story')}>Open Audio Manager</button>
                     <div className="admin-settings-item-list">
                       {stories.slice(0, 5).map((story) => (
                         <div key={story.id} className="admin-settings-item">
                           <span>{story.title}</span>
-                          <button type="button" onClick={() => { setAdminTab('stories'); startEditStory(story) }}>✏️ Edit</button>
+                          <button type="button" onClick={() => openContentStudio('manage', 'audio', 'story', `story:${story.id}`)}>✏️ Edit</button>
                         </div>
                       ))}
                     </div>
@@ -3272,12 +3288,12 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
 
                   <div className="admin-settings-content-block">
                     <div className="admin-settings-content-title"><span>📚</span><div><strong>Books</strong><small>{books.length} books</small></div></div>
-                    <button type="button" className="admin-submit" onClick={() => setAdminTab('books')}>Open Books Manager</button>
+                    <button type="button" className="admin-submit" onClick={() => openContentStudio('manage', 'books', 'book')}>Open Books Manager</button>
                     <div className="admin-settings-item-list">
                       {books.slice(0, 5).map((book) => (
                         <div key={book.id} className="admin-settings-item">
                           <span>{book.title}</span>
-                          <button type="button" onClick={() => { setAdminTab('books'); startEditBook(book) }}>✏️ Edit</button>
+                          <button type="button" onClick={() => openContentStudio('manage', 'books', 'book', `book:${book.id}`)}>✏️ Edit</button>
                         </div>
                       ))}
                     </div>
@@ -3285,12 +3301,12 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
 
                   <div className="admin-settings-content-block">
                     <div className="admin-settings-content-title"><span>🎬</span><div><strong>Videos</strong><small>{videoStories.length} video stories</small></div></div>
-                    <button type="button" className="admin-submit" onClick={() => setAdminTab('videos')}>Open Video Manager</button>
+                    <button type="button" className="admin-submit" onClick={() => openContentStudio('manage', 'videos', 'video-story')}>Open Video Manager</button>
                     <div className="admin-settings-item-list">
                       {videoStories.slice(0, 5).map((video) => (
                         <div key={video.id} className="admin-settings-item">
                           <span>{video.title}</span>
-                          <button type="button" onClick={() => { setAdminTab('videos'); startEditVideo(video) }}>✏️ Edit</button>
+                          <button type="button" onClick={() => openContentStudio('manage', 'videos', 'video-story', `video-story:${video.id}`)}>✏️ Edit</button>
                         </div>
                       ))}
                     </div>
