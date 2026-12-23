@@ -42,45 +42,96 @@ const xmlEscape = (value) => String(value ?? '')
 
 const unique = (items) => Array.from(new Set(items.filter(Boolean)))
 
-async function listAllUsers(client) {
+
+export const ADMIN_EXPORT_LIMITS = Object.freeze({
+  pageSize: 250,
+  maxRowsPerDataset: 5000,
+  maxTotalRows: 15000,
+  maxInputBytes: 4 * 1024 * 1024,
+  maxModelBytes: 4 * 1024 * 1024,
+  maxWorkbookBytes: 8 * 1024 * 1024,
+})
+
+export class AdminExportLimitError extends Error {
+  constructor(message = 'Export is too large for the available server resource budget. Narrow the date range and try again.') {
+    super(message)
+    this.name = 'AdminExportLimitError'
+    this.status = 413
+  }
+}
+
+export function createExportBudget() {
+  return { totalRows: 0, totalBytes: 0, datasets: new Map() }
+}
+
+function accountExportBatch(budget, dataset, batch) {
+  const datasetRows = budget.datasets.get(dataset) || 0
+  const nextDatasetRows = datasetRows + batch.length
+  const nextTotalRows = budget.totalRows + batch.length
+  if (nextDatasetRows > ADMIN_EXPORT_LIMITS.maxRowsPerDataset ||
+      nextTotalRows > ADMIN_EXPORT_LIMITS.maxTotalRows) {
+    throw new AdminExportLimitError()
+  }
+  const batchBytes = new TextEncoder().encode(JSON.stringify(batch)).byteLength
+  if (budget.totalBytes + batchBytes > ADMIN_EXPORT_LIMITS.maxInputBytes) {
+    throw new AdminExportLimitError('Export data exceeds the safe input-size limit. Narrow the date range and try again.')
+  }
+  budget.datasets.set(dataset, nextDatasetRows)
+  budget.totalRows = nextTotalRows
+  budget.totalBytes += batchBytes
+}
+
+export function assertExportModelWithinBudget(model) {
+  const modelBytes = new TextEncoder().encode(JSON.stringify(model)).byteLength
+  if (modelBytes > ADMIN_EXPORT_LIMITS.maxModelBytes) {
+    throw new AdminExportLimitError('Prepared export exceeds the safe workbook-generation limit. Narrow the date range and try again.')
+  }
+}
+
+export async function listAllUsers(client, budget = createExportBudget()) {
   const users = []
-  const perPage = 1000
-  for (let page = 1; page <= 1000; page += 1) {
+  for (let page = 1; ; page += 1) {
+    const remainingDataset = ADMIN_EXPORT_LIMITS.maxRowsPerDataset - users.length
+    const remainingTotal = ADMIN_EXPORT_LIMITS.maxTotalRows - budget.totalRows
+    if (remainingDataset < 0 || remainingTotal < 0) throw new AdminExportLimitError()
+    const perPage = Math.min(ADMIN_EXPORT_LIMITS.pageSize, remainingDataset, remainingTotal) + 1
     const { data, error } = await client.auth.admin.listUsers({ page, perPage })
     if (error) throw error
     const batch = Array.isArray(data?.users) ? data.users : []
+    accountExportBatch(budget, 'auth_users', batch)
     users.push(...batch)
     if (batch.length < perPage) break
   }
   return users.filter((user) => user?.is_anonymous !== true)
 }
 
-async function fetchAllRows(client, table, select, {
+export async function fetchAllRows(client, table, select, {
   start = '',
   end = '',
   orderColumn = 'id',
+  budget = createExportBudget(),
 } = {}) {
   const rows = []
-  const pageSize = 1000
-
-  for (let offset = 0; offset <= 2_000_000; offset += pageSize) {
+  for (let offset = 0; ; ) {
+    const remainingDataset = ADMIN_EXPORT_LIMITS.maxRowsPerDataset - rows.length
+    const remainingTotal = ADMIN_EXPORT_LIMITS.maxTotalRows - budget.totalRows
+    if (remainingDataset < 0 || remainingTotal < 0) throw new AdminExportLimitError()
+    const pageSize = Math.min(ADMIN_EXPORT_LIMITS.pageSize, remainingDataset, remainingTotal) + 1
     let query = client
       .from(table)
       .select(select)
       .order(orderColumn, { ascending: true })
       .range(offset, offset + pageSize - 1)
-
     if (start) query = query.gte('created_at', start)
     if (end) query = query.lt('created_at', end)
-
     const { data, error } = await query
     if (error) throw new Error(table + ': ' + error.message)
-
     const batch = Array.isArray(data) ? data : []
+    accountExportBatch(budget, table, batch)
     rows.push(...batch)
     if (batch.length < pageSize) break
+    offset += pageSize
   }
-
   return rows
 }
 
@@ -985,7 +1036,9 @@ export function buildAdminExportWorkbook(model) {
     })
   })
 
-  return zipBuffer(entries)
+  const workbook = zipBuffer(entries)
+  if (workbook.byteLength > ADMIN_EXPORT_LIMITS.maxWorkbookBytes) throw new AdminExportLimitError('Generated workbook exceeds the safe output-size limit. Narrow the date range and try again.')
+  return workbook
 }
 
 export async function handleAdminUserExport(req, res) {
@@ -1020,35 +1073,20 @@ export async function handleAdminUserExport(req, res) {
     const params = new URL(req.url || '/', 'http://' + (req.headers.host || 'localhost')).searchParams
     const range = resolveDateRange(params)
 
-    const [
-      users,
-      profiles,
-      activity,
-      purchases,
-      paymentOrders,
-      adUnlocks,
-      shortenerUnlocks,
-      sessionLinks,
-      stories,
-      episodes,
-      books,
-      videoStories,
-      videoEpisodes,
-    ] = await Promise.all([
-      listAllUsers(adminClient),
-      fetchAllRows(adminClient, 'profiles', 'id,full_name,email,role,created_at'),
-      fetchAllRows(adminClient, 'user_activity', 'id,user_id,session_id,event_type,story_id,episode_id,book_id,video_story_id,video_episode_id,access_type,created_at', range),
-      fetchAllRows(adminClient, 'purchases', 'id,user_id,story_id,product_type,expires_at,created_at'),
-      fetchAllRows(adminClient, 'payment_orders', 'id,user_id,cashfree_order_id,product_key,content_type,content_id,amount,currency,status,paid_at,created_at'),
-      fetchAllRows(adminClient, 'ad_unlocks', 'id,user_id,content_type,content_id,expires_at,created_at,story_id,start_episode_number,end_episode_number,provider', range),
-      fetchAllRows(adminClient, 'shortener_unlocks', 'id,user_id,content_type,content_id,provider,story_id,start_episode_number,end_episode_number,expires_at,created_at', range),
-      fetchAllRows(adminClient, 'analytics_session_links', 'id,session_id,user_id,linked_at'),
-      fetchAllRows(adminClient, 'stories', 'id,title,created_at'),
-      fetchAllRows(adminClient, 'episodes', 'id,story_id,episode_number,title,number'),
-      fetchAllRows(adminClient, 'books', 'id,title,created_at'),
-      fetchAllRows(adminClient, 'video_stories', 'id,title,created_at'),
-      fetchAllRows(adminClient, 'video_episodes', 'id,video_story_id,title,number'),
-    ])
+    const budget = createExportBudget()
+    const users = await listAllUsers(adminClient, budget)
+    const profiles = await fetchAllRows(adminClient, 'profiles', 'id,full_name,email,role,created_at', { budget })
+    const activity = await fetchAllRows(adminClient, 'user_activity', 'id,user_id,session_id,event_type,story_id,episode_id,book_id,video_story_id,video_episode_id,access_type,created_at', { ...range, budget })
+    const purchases = await fetchAllRows(adminClient, 'purchases', 'id,user_id,story_id,product_type,expires_at,created_at', { budget })
+    const paymentOrders = await fetchAllRows(adminClient, 'payment_orders', 'id,user_id,cashfree_order_id,product_key,content_type,content_id,amount,currency,status,paid_at,created_at', { budget })
+    const adUnlocks = await fetchAllRows(adminClient, 'ad_unlocks', 'id,user_id,content_type,content_id,expires_at,created_at,story_id,start_episode_number,end_episode_number,provider', { ...range, budget })
+    const shortenerUnlocks = await fetchAllRows(adminClient, 'shortener_unlocks', 'id,user_id,content_type,content_id,provider,story_id,start_episode_number,end_episode_number,expires_at,created_at', { ...range, budget })
+    const sessionLinks = await fetchAllRows(adminClient, 'analytics_session_links', 'id,session_id,user_id,linked_at', { budget })
+    const stories = await fetchAllRows(adminClient, 'stories', 'id,title,created_at', { budget })
+    const episodes = await fetchAllRows(adminClient, 'episodes', 'id,story_id,episode_number,title,number', { budget })
+    const books = await fetchAllRows(adminClient, 'books', 'id,title,created_at', { budget })
+    const videoStories = await fetchAllRows(adminClient, 'video_stories', 'id,title,created_at', { budget })
+    const videoEpisodes = await fetchAllRows(adminClient, 'video_episodes', 'id,video_story_id,title,number', { budget })
 
     const model = buildAdminExportModel({
       users,
@@ -1067,7 +1105,9 @@ export async function handleAdminUserExport(req, res) {
       range,
     })
 
+    assertExportModelWithinBudget(model)
     const workbook = buildAdminExportWorkbook(model)
+    if (workbook.byteLength > ADMIN_EXPORT_LIMITS.maxWorkbookBytes) throw new AdminExportLimitError('Generated workbook exceeds the safe output-size limit. Narrow the date range and try again.')
     const stamp = new Date().toISOString().replace(/[:.]/g, '-')
 
     res.writeHead(200, {
@@ -1078,6 +1118,11 @@ export async function handleAdminUserExport(req, res) {
     res.end(workbook)
     return true
   } catch (error) {
+    if (error instanceof AdminExportLimitError) {
+      res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+      res.end(JSON.stringify({ error: error.message }))
+      return true
+    }
     console.error('Admin user export failed:', String(error?.message || error))
     res.writeHead(500, {
       'Content-Type': 'application/json; charset=utf-8',
