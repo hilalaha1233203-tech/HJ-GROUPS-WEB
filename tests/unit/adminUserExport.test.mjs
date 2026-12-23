@@ -233,14 +233,14 @@ test('admin export workbook is a valid XLSX zip and contains no credential field
 
 test('Pages admin export selects only existing video episode columns', () => {
   const pagesExport = fs.readFileSync(path.join(process.cwd(), 'functions/_lib/adminExport.js'), 'utf8')
-  assert.match(pagesExport, /fetchAllRows\(adminClient,'episodes','id,story_id,episode_number,title,number'\)/)
-  assert.match(pagesExport, /fetchAllRows\(adminClient,'video_episodes','id,video_story_id,title,number'\)/)
+  assert.match(pagesExport, /fetchAllRows\(adminClient,'episodes','id,story_id,episode_number,title,number',\s*\{\s*budget\s*\}\)/)
+  assert.match(pagesExport, /fetchAllRows\(adminClient,'video_episodes','id,video_story_id,title,number',\s*\{\s*budget\s*\}\)/)
   assert.doesNotMatch(pagesExport, /fetchAllRows\(adminClient,'video_episodes','[^']*episode_number/)
 })
 
 test('legacy server export also selects only existing video episode columns', () => {
   const legacyExport = fs.readFileSync(path.join(process.cwd(), 'server/adminUserExport.mjs'), 'utf8')
-  assert.match(legacyExport, /fetchAllRows\(adminClient, 'video_episodes', 'id,video_story_id,title,number'\)/)
+  assert.match(legacyExport, /fetchAllRows\(adminClient, 'video_episodes', 'id,video_story_id,title,number',\s*\{\s*budget\s*\}\)/)
   assert.doesNotMatch(legacyExport, /fetchAllRows\(adminClient, 'video_episodes', '[^']*episode_number/)
 })
 
