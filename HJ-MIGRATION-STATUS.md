@@ -2092,3 +2092,38 @@ Cloudflare API read-only deployment inventory confirms the Draft PR branches hav
 - Streaming Worker latest deployment before this audit: deployment `0c2962c4-cf9f-49d5-a035-ff8eed663d7d`, created `2026-12-20T05:56:12Z`, version `f668e9e8-96e6-4ae9-88ad-b6115cc426fd`.
 - Both PR heads were updated after those production deployments. The Worker PR deploy job remained skipped; the Web PR has no production deploy step.
 - Production aliases remain unchanged. No production rollout was initiated by this audit.
+
+
+## 2026-12-23 continuation — live-state correction (supersedes stale historical counts above)
+
+This addendum records the latest verified state and supersedes earlier historical statements in this file wherever they conflict. Historical sections are retained as audit history, not current production truth.
+
+### Current website and data evidence
+- Website production URL: https://hj-groups-web.pages.dev
+- Current verified HJ-GROUPS-WEB main commit at this checkpoint: `075f8b0fbc0415e472c46b04920545c325160db8`.
+- Supabase project status: `ACTIVE_HEALTHY`.
+- Read-only live SQL audit: `public.episodes` contains 950 rows.
+- Read-only live SQL audit: `public.telegram_source_mappings` contains 1,150 rows and 1,150 distinct Telegram message IDs, all for one source peer and audio media.
+- Join audit: all 950 episode rows have a Telegram message ID, match a `telegram_source_mappings` row, and have a pinned `telegram_source_peer_id`. This supersedes old statements that episode mappings were empty or all episodes remained unpinned.
+- Video episode rows and video source mappings were not present in the latest audit; real video import/playback remains unverified. Real PDF/EPUB book import/playback also remains unverified.
+
+### Streaming Worker and playback evidence
+- Streaming Worker production URL: https://hj-telegram-streaming.hilalaha1233203.workers.dev
+- Diagnostic Worker PR #28 is merged and deployed. Production deployment ID: `4d8c82d2-fedd-4cc5-9e4c-18e09fcbe2b8`; deployed version: `6483e9a6-52bb-489c-bf05-a8cdae1cbf25`; traffic allocation: 100%.
+- The latest owner-reported episode switch test (801 → 820) showed a short loading/issue indication, then playback resumed continuously. This is partial functional evidence, not a smooth-switch acceptance pass.
+- The diagnostic trace for Telegram message 984 recorded MTProto connect 520 ms, authorization 213 ms, source-message lookup 311 ms, message found, and direct stream start. The trace did not show a connect/auth/source-lookup failure. The remaining short player delay/notification is not yet isolated to a specific browser media event; do not apply a speculative playback behavior change.
+- Protected playback has succeeded in a prior single-episode test, but full production GET/HEAD/Range/seek and cold-cache/R2-hit acceptance remains pending.
+
+### Current release and PR boundary
+- No production merge or deployment is authorized by this documentation update.
+- Web PR #53 (Android native Telegram share chooser) is open, Ready for Review, mergeable, and has passing Quality Check run `51250090980` and Playwright Website Health run `51250091026` on head `11c0e4d6a9ff24d2def5b4cdb38b2092a71c8d23`. It is not merged or deployed to production.
+- Web PR #48 remains Draft and is not mergeable against the current main. It contains overlapping Content Studio routing work already partly delivered by merged PR #52; re-audit and isolate only still-needed admin/report/scan-origin changes before considering it further.
+- Older stacked Phase PRs must not be merged as-is. No PR merge or production deployment is performed by this addendum.
+- Remaining live acceptance items: authenticated Admin Security Monitor scan; Admin Reports XLSX download; player 801 → 820 switch UX/event isolation; real Worker GET/HEAD/Range/seeking and R2 cold-miss/hit verification; optional video/book source verification.
+- Supabase Security Advisor's latest reported warning: leaked-password protection is disabled. TTS, Web Push and Cashfree remain optional/unconfigured; do not treat them as launch blockers unless those features are explicitly enabled.
+
+### Preservation
+- Episode Analytics unchanged.
+- No Telegram session regeneration or credential changes.
+- No bulk mapping/import/migration, no deletion of Telegram originals, Supabase Storage objects, or R2 objects.
+- No schema/data writes or production configuration changes were performed for this addendum.
