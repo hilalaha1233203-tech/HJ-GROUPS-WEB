@@ -2127,3 +2127,38 @@ This addendum records the latest verified state and supersedes earlier historica
 - No Telegram session regeneration or credential changes.
 - No bulk mapping/import/migration, no deletion of Telegram originals, Supabase Storage objects, or R2 objects.
 - No schema/data writes or production configuration changes were performed for this addendum.
+
+
+## 2026-12-23 follow-up — post-PR #53 deployment and current checks
+
+This follow-up supersedes the PR-state and migration-status details in the earlier 2026-12-23 addendum where they conflict.
+
+### PR #53 and production Pages
+- PR #53, Android native Telegram support-report share chooser, was squash-merged after explicit owner approval.
+- Merge commit: `50372b9cf97d476467f16282a57b886d8e09659c`.
+- Cloudflare Pages check for the merge commit: **SUCCESS**; production build/deployment ID `22021bdb-80c1-4f82-a8d6-9a23d913fe0c`.
+- Verify, patch and repair GitHub workflows passed. The main-branch Playwright Website Health run `51274969732` was still running at the time of this update; do not mark the E2E suite passed until it completes.
+- PR #53 changed only the Android support-report share flow. It did not change backend, Supabase, streaming, media, Episode Analytics, or production secrets.
+
+### Current follow-up PRs
+- PR #54 is this documentation-only correction; it remains open and must not be merged without owner approval.
+- PR #55 is the safe Cloudflare Pages XLSX export error-guidance change. Quality Check passed; Playwright was skipped. It remains Draft and unmerged.
+- PR #56 adds failure-time protected-playback diagnostics to Playwright. Quality Check passed and its Cloudflare preview deployed successfully; its production E2E check is intentionally skipped to avoid extra live Telegram/MTProto egress. It remains open and unmerged.
+- No production playback smoke test was dispatched from these PRs.
+
+### Supabase migration history — current read-only reconciliation
+- The live Supabase migration history includes Phase 3 `20261217093720_phase3_telegram_source_mapping` and Phase 4 `20261218124022_phase4_mtproto_r2_metadata`; both are recorded in the current production migration list.
+- The repository currently contains the Phase 3 and Phase 4 migration files with those exact versions.
+- The Supabase Preview check still reports: `Remote migration versions not found in local migrations directory.`
+- Earlier Analytics and streaming migration history contains version IDs that do not map one-to-one to current filenames (including historical Analytics versions and four 20261008 streaming-source versions while the current repository has consolidated/renamed migration files). This is migration-history drift, not evidence that the live Phase 3/4 schema is absent.
+- Supabase branch status currently reports `MIGRATIONS_FAILED`. Do not reset, rebase, repair migration history, create empty placeholder migrations, or apply DDL as a workaround without first mapping every remote version to its exact historical SQL and reviewing the preview workflow.
+- No production schema or data write was performed during this follow-up.
+
+### Current production preservation and acceptance boundary
+- Existing read-only checks still show 950 episode rows and 1,150 Telegram source mappings; 950/950 episodes are joined to a mapping and have a pinned source peer.
+- Do not regenerate the Telegram session, alter Episode Analytics, bulk-map/re-upload the catalog, or delete original Telegram media or Supabase Storage objects.
+- Protected playback 801 → 820 remains partially successful by owner report but is not a smooth-switch acceptance pass. The diagnostic trace shows MTProto connect/auth/message lookup succeeded; the remaining player delay/notification is not isolated.
+- Admin Reports XLSX download, authenticated Admin scan, full playback Range/seek/cold-cache acceptance, and real video/book import/playback remain outstanding.
+- Supabase Security Advisor still reports leaked-password protection disabled. No auth behavior setting was changed.
+
+Date: 2026-12-23
