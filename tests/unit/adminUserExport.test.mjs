@@ -316,6 +316,26 @@ test('admin export caps auth-user pagination', async () => {
 })
 
 
+
+test('admin export stops before exceeding the external request budget', async () => {
+  const budget = createExportBudget()
+  budget.externalRequests = ADMIN_EXPORT_LIMITS.maxExternalRequests
+  let calls = 0
+  const client = {
+    from() {
+      return {
+        select() { return this },
+        order() { return this },
+        range() { return this },
+        then(resolve) { calls += 1; return Promise.resolve({ data: [], error: null }).then(resolve) },
+      }
+    },
+  }
+  await assert.rejects(fetchAllRows(client, 'limited_table', 'id', { budget }), AdminExportLimitError)
+  assert.equal(calls, 0)
+  assert.equal(budget.externalRequests, ADMIN_EXPORT_LIMITS.maxExternalRequests)
+})
+
 test('admin export rejects an oversized prepared workbook model', () => {
   assert.throws(
     () => assertExportModelWithinBudget({ rows: 'x'.repeat(ADMIN_EXPORT_LIMITS.maxModelBytes + 32) }),
