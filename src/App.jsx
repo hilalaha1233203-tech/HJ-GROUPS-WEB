@@ -8289,7 +8289,11 @@ export function App() {
         matchesLanguage(video, videoLanguageFilter)
     )
 
-  const featuredStories = searchedStories
+  // Keep the hero focused on stories that actually have episodes to play.
+  // Zero-episode titles remain visible in the catalog as Coming Soon.
+  const featuredStories = searchedStories.filter(
+    (story) => Array.isArray(story.episodes) && story.episodes.length > 0
+  )
 
   useEffect(() => {
     setFeaturedIndex(0)

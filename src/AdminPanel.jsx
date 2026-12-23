@@ -2266,6 +2266,21 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
     }
   }
 
+  const latestSecurityScan = securityScans[0] || null
+  // Only a persisted completed scan may supply the authoritative current summary.
+  // A failed/running scan must never inherit a stale "secure" summary.
+  const latestSecuritySummary = latestSecurityScan?.status === 'completed'
+    ? latestSecurityScan.summary
+    : (!latestSecurityScan && manualSecurityResult?.status === 'completed' ? manualSecurityResult.summary : null)
+  const latestSecurityScanCompleted = !manualSecurityRunning && (
+    latestSecurityScan?.status === 'completed'
+    || (!latestSecurityScan && manualSecurityResult?.status === 'completed')
+  )
+  const latestSecurityScanIsClean = latestSecurityScanCompleted
+    && latestSecuritySummary?.overall === 'secure'
+    && Number(latestSecuritySummary?.finding_count) === 0
+  const openSecurityFindingCount = securityFindings.filter((finding) => finding.status !== 'closed').length
+
   const securityCategoryCards = [
     { key: 'authentication', label: 'Authentication', icon: '🔐', progressKey: 'Admin Authentication', match: (f) => /auth|session|admin/i.test(String(f.component || '')) },
     { key: 'database', label: 'Database / RLS', icon: '🗄️', progressKey: 'Database / RLS', match: (f) => /database|rls/i.test(String(f.component || '')) },
@@ -2275,7 +2290,11 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
     { key: 'client', label: 'Client Security', icon: '🛡️', progressKey: 'Client & Media Protection', match: (f) => /client/i.test(String(f.component || '')) },
     { key: 'dependencies', label: 'Dependencies', icon: '📦', progressKey: 'Dependency Advisories', match: (f) => f.category === 'dependency' },
   ].map((item) => {
-    const findings = securityFindings.filter((finding) => finding.status !== 'closed' && item.match(finding))
+    // A completed clean scan is authoritative for current status. Older finding
+    // rows remain visible in the audit history and are never auto-closed here.
+    const findings = latestSecurityScanIsClean
+      ? []
+      : securityFindings.filter((finding) => finding.status !== 'closed' && item.match(finding))
     const severe = findings.some((f) => ['critical', 'high'].includes(f.severity))
     const warning = findings.some((f) => ['medium', 'low'].includes(f.severity))
     const phase = securityProgress.checks.find((check) => check.label === item.progressKey)
@@ -2286,11 +2305,11 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
       findings,
       status: manualSecurityRunning
         ? phaseRunning ? 'RUNNING' : phasePending ? 'PENDING' : severe ? 'FAIL' : warning ? 'WARNING' : 'PASS'
-        : severe ? 'FAIL' : warning ? 'WARNING' : 'PASS',
+        : latestSecurityScanIsClean ? 'PASS' : severe ? 'FAIL' : warning ? 'WARNING' : 'PASS',
     }
   })
 
-  const overallSecurityStatus = manualSecurityResult?.summary?.overall
+  const overallSecurityStatus = latestSecuritySummary?.overall
     || (securityFindings.some((f) => f.status !== 'closed' && ['critical', 'high'].includes(f.severity))
       ? 'issues_found'
       : securityFindings.some((f) => f.status !== 'closed' && ['medium', 'low'].includes(f.severity))
@@ -2508,13 +2527,19 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                         ? '🟡 WARNINGS'
                         : '🟢 SECURE'}
                 </strong>
-                {manualSecurityResult?.scanId && <span>Scan #{manualSecurityResult.scanId}</span>}
+                {(latestSecurityScan?.id || manualSecurityResult?.scanId) && <span>Scan #{latestSecurityScan?.id || manualSecurityResult.scanId}</span>}
               </div>
               <div className="admin-security-scan-meta">
-                <span>Status: <b>{manualSecurityRunning ? 'Running' : manualSecurityResult?.status === 'failed' ? 'Failed' : manualSecurityResult?.status === 'completed' ? 'Completed' : 'Ready'}</b></span>
-                {manualSecurityResult?.summary && <span>Findings: <b>{manualSecurityResult.summary.finding_count ?? 0}</b></span>}
+                <span>Status: <b>{manualSecurityRunning ? 'Running' : latestSecurityScan ? latestSecurityScan.status === 'failed' ? 'Failed' : latestSecurityScan.status === 'running' ? 'Running' : latestSecurityScan.status === 'completed' ? 'Completed' : 'Unknown' : manualSecurityResult?.status === 'failed' ? 'Failed' : manualSecurityRunning ? 'Running' : manualSecurityResult?.status === 'completed' ? 'Completed' : 'Ready'}</b></span>
+                {latestSecuritySummary && <span>Findings: <b>{latestSecuritySummary.finding_count ?? 0}</b></span>}
               </div>
             </div>
+
+            {latestSecurityScanIsClean && openSecurityFindingCount > 0 && (
+              <p className="admin-settings-note" role="status">
+                Latest completed scan is clean (0 findings). {openSecurityFindingCount} older finding record{openSecurityFindingCount === 1 ? '' : 's'} remain in the audit history; they are retained for review and are not automatically marked closed.
+              </p>
+            )}
 
             <div className="admin-security-check-grid">
               {securityCategoryCards.map((card) => (
@@ -2533,7 +2558,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
               ))}
             </div>
 
-            {manualSecurityResult?.error && (
+            {manualSecurityResult?.error && !latestSecurityScanCompleted && (
               <p className="auth-error" role="alert">{manualSecurityResult.error}</p>
             )}
 
@@ -2597,7 +2622,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
 
               {playwrightState.status === 'not_configured' && (
                 <p className="admin-settings-note">
-                  The UI is connected to the real workflow controller, but the server-side GitHub Actions credential is not configured. Set <code>HJ_GITHUB_ACTIONS_TOKEN</code> in the backend/server environment (Voroa/Node server); do not place it in VITE_ variables.
+                  The real GitHub Actions controller needs <code>HJ_GITHUB_ACTIONS_TOKEN</code> as a Cloudflare Pages Production secret. Use a repository-scoped token with Actions read/write access; never expose it through a VITE_ variable.
                 </p>
               )}
 
@@ -2622,11 +2647,11 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
               <>
                 <div className="admin-stat-grid">
                   {[
-                    ['🧾', 'Total Findings', securityFindings.length],
-                    ['🔴', 'Critical', securityFindings.filter(f => f.severity === 'critical' && f.status !== 'closed').length],
-                    ['🟠', 'High', securityFindings.filter(f => f.severity === 'high' && f.status !== 'closed').length],
-                    ['🟡', 'Medium', securityFindings.filter(f => f.severity === 'medium' && f.status !== 'closed').length],
-                    ['🔵', 'Low', securityFindings.filter(f => f.severity === 'low' && f.status !== 'closed').length],
+                    ['🧾', 'Recorded Findings', securityFindings.length],
+                    ['🔴', 'Open Critical', securityFindings.filter(f => f.severity === 'critical' && f.status !== 'closed').length],
+                    ['🟠', 'Open High', securityFindings.filter(f => f.severity === 'high' && f.status !== 'closed').length],
+                    ['🟡', 'Open Medium', securityFindings.filter(f => f.severity === 'medium' && f.status !== 'closed').length],
+                    ['🔵', 'Open Low', securityFindings.filter(f => f.severity === 'low' && f.status !== 'closed').length],
                     ['✓', 'Fixed / Closed', securityFindings.filter(f => ['fixed', 'retested', 'closed'].includes(f.status)).length],
                   ].map(([i, l, v]) => (
                     <div className="admin-stat-card" key={l}><span className="admin-stat-icon">{i}</span><small>{l}</small><strong>{v}</strong></div>
@@ -2645,6 +2670,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                 </div>
 
                 <div className="admin-security-list">
+                  <p className="admin-settings-note">Finding history includes earlier detections. Records stay open until independently retested and explicitly closed.</p>
                   {securityFindings.map(f => (
                     <article key={f.id} data-security-row data-severity={f.severity} className="admin-security-finding">
                       <header>
@@ -2674,7 +2700,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                           <tr key={s.id}>
                             <td>🔐 Security Scan</td>
                             <td>{new Date(s.started_at).toLocaleString()}</td>
-                            <td>{s.summary?.overall === 'issues_found' ? '🔴 FAIL' : s.summary?.overall === 'warnings' ? '🟡 WARNING' : '🟢 PASS'}</td>
+                            <td>{s.status === 'failed' ? '🔴 FAILED' : s.status === 'running' ? '🔄 RUNNING' : s.summary?.overall === 'issues_found' ? '🔴 FAIL' : s.summary?.overall === 'warnings' ? '🟡 WARNING' : s.status === 'completed' && s.summary?.overall === 'secure' ? '🟢 PASS' : '⚪ UNKNOWN'}</td>
                             <td>{s.summary?.finding_count ?? 0}</td>
                           </tr>
                         ))}
