@@ -13,6 +13,7 @@ import {
   createExportBudget,
   fetchAllRows,
   listAllUsers,
+  assertExportModelWithinBudget,
 } from '../../server/adminUserExport.mjs'
 
 const IDS = {
@@ -312,4 +313,23 @@ test('admin export caps auth-user pagination', async () => {
   }
   await assert.rejects(listAllUsers(client, createExportBudget()), AdminExportLimitError)
   assert.ok(calls <= Math.ceil(ADMIN_EXPORT_LIMITS.maxRowsPerDataset / ADMIN_EXPORT_LIMITS.pageSize) + 1)
+})
+
+
+test('admin export rejects an oversized prepared workbook model', () => {
+  assert.throws(
+    () => assertExportModelWithinBudget({ rows: 'x'.repeat(ADMIN_EXPORT_LIMITS.maxModelBytes + 32) }),
+    AdminExportLimitError
+  )
+})
+
+test('Pages and legacy handlers both use sequential bounded fetches and fail closed with 413', () => {
+  const pagesExport = fs.readFileSync(path.join(process.cwd(), 'functions/_lib/adminExport.js'), 'utf8')
+  const legacyExport = fs.readFileSync(path.join(process.cwd(), 'server/adminUserExport.mjs'), 'utf8')
+  assert.match(pagesExport, /const budget=createExportBudget\(\)/)
+  assert.match(pagesExport, /jsonResponse\(request,413,/)
+  assert.match(legacyExport, /const budget = createExportBudget\(\)/)
+  assert.match(legacyExport, /res\.writeHead\(413,/)
+  assert.doesNotMatch(pagesExport.slice(pagesExport.indexOf('const budget=createExportBudget()'), pagesExport.indexOf('const model=buildAdminExportModel')), /Promise\.all/)
+  assert.doesNotMatch(legacyExport.slice(legacyExport.indexOf('const budget = createExportBudget()'), legacyExport.indexOf('const model = buildAdminExportModel')), /Promise\.all/)
 })
