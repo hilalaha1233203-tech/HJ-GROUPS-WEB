@@ -2398,7 +2398,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
       <div className="admin-tabs">
         <button className={tab === 'overview' ? 'active' : ''} onClick={() => setAdminTab('overview')}>⌂ Overview</button>
         <button className={tab === 'create' ? 'active' : ''} onClick={() => setAdminTab('create')}>➕ Create</button>
-        <button className={tab === 'manage' ? 'active' : ''} onClick={() => setAdminTab('manage')}>🛠️ Manage</button>
+        <button className={tab === 'manage' ? 'active' : ''} onClick={() => { setContentStudioEntry((current) => ({ ...current, selectedId: '' })); setAdminTab('manage') }}>🛠️ Manage</button>
         <button className={tab === 'analytics' ? 'active' : ''} onClick={() => setAdminTab('analytics')}>📊 Analytics</button>
         <button className={tab === 'security' ? 'active' : ''} onClick={() => setAdminTab('security')}>🛡 Security</button>
         <button className={`admin-settings-tab-button ${tab === 'settings' ? 'active' : ''}`} onClick={() => setAdminTab('settings')}>⚙ Management & Settings</button>
