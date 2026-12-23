@@ -100,7 +100,8 @@ export async function listAllUsers(client, budget = createExportBudget()) {
     const remainingDataset = ADMIN_EXPORT_LIMITS.maxRowsPerDataset - users.length
     const remainingTotal = ADMIN_EXPORT_LIMITS.maxTotalRows - budget.totalRows
     if (remainingDataset < 0 || remainingTotal < 0) throw new AdminExportLimitError()
-    const perPage = Math.min(ADMIN_EXPORT_LIMITS.pageSize, remainingDataset, remainingTotal) + 1
+    const pageSize = Math.min(ADMIN_EXPORT_LIMITS.pageSize, remainingDataset, remainingTotal)
+    const perPage = pageSize < ADMIN_EXPORT_LIMITS.pageSize ? pageSize + 1 : pageSize
     const { data, error } = await client.auth.admin.listUsers({ page, perPage })
     if (error) throw error
     const batch = Array.isArray(data?.users) ? data.users : []
@@ -122,7 +123,8 @@ export async function fetchAllRows(client, table, select, {
     const remainingDataset = ADMIN_EXPORT_LIMITS.maxRowsPerDataset - rows.length
     const remainingTotal = ADMIN_EXPORT_LIMITS.maxTotalRows - budget.totalRows
     if (remainingDataset < 0 || remainingTotal < 0) throw new AdminExportLimitError()
-    const pageSize = Math.min(ADMIN_EXPORT_LIMITS.pageSize, remainingDataset, remainingTotal) + 1
+    const availablePageSize = Math.min(ADMIN_EXPORT_LIMITS.pageSize, remainingDataset, remainingTotal)
+    const pageSize = availablePageSize < ADMIN_EXPORT_LIMITS.pageSize ? availablePageSize + 1 : availablePageSize
     let query = client
       .from(table)
       .select(select)
