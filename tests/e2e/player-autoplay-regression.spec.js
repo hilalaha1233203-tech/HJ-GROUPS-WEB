@@ -19,6 +19,50 @@ test.use({
   launchOptions: { args: ['--autoplay-policy=user-gesture-required'] },
 })
 
+
+async function expectMediaReadyWithDiagnostics(page, audio, label, timeout = 20_000) {
+  try {
+    await expect.poll(
+      async () => audio.evaluate((element) => element.readyState),
+      { timeout },
+    ).toBeGreaterThanOrEqual(2)
+  } catch (error) {
+    const state = await audio.evaluate((element) => ({
+      paused: element.paused,
+      currentTime: element.currentTime,
+      duration: Number.isFinite(element.duration) ? element.duration : null,
+      readyState: element.readyState,
+      networkState: element.networkState,
+      errorCode: element.error?.code ?? null,
+      errorMessage: String(element.error?.message || '').slice(0, 160),
+      currentPath: (() => { try { return new URL(element.currentSrc || element.src, location.href).pathname } catch { return '' } })(),
+      buffered: Array.from({ length: Math.min(element.buffered.length, 4) }, (_, index) => ({
+        start: Number(element.buffered.start(index).toFixed(2)),
+        end: Number(element.buffered.end(index).toFixed(2)),
+      })),
+    })).catch(() => null)
+    const diagnostics = await page.evaluate(() => (window.__hjPlaybackDiagnostics || []).slice(-20).map((item) => ({
+      event: item?.event ?? null,
+      at: item?.at ?? null,
+      playbackTraceId: item?.playbackTraceId ?? null,
+      requestId: item?.requestId ?? null,
+      episodeId: item?.episodeId ?? null,
+      episodeNumber: item?.episodeNumber ?? null,
+      telegramMessageId: item?.telegramMessageId ?? null,
+      sourcePeerId: item?.sourcePeerId ?? null,
+      readyState: item?.readyState ?? null,
+      networkState: item?.networkState ?? null,
+      mediaErrorCode: item?.mediaErrorCode ?? null,
+      mediaErrorMessage: String(item?.mediaErrorMessage || '').slice(0, 160),
+      currentTime: item?.currentTime ?? null,
+      buffered: item?.buffered ?? [],
+      online: item?.online ?? null,
+      visibility: item?.visibility ?? null,
+    }))).catch(() => [])
+    throw new Error(label + ': media did not reach HAVE_CURRENT_DATA: ' + JSON.stringify({ state, diagnostics }), { cause: error })
+  }
+}
+
 test('mobile player keeps playing a previously failing cold-cache episode', async ({ page }) => {
   let blockedActivityWrites = 0
   await page.route('**/rest/v1/user_activity*', async (route) => {
@@ -112,10 +156,7 @@ test('mobile player keeps playing a previously failing cold-cache episode', asyn
 
   const audio = page.locator('audio').first()
   await expect(audio).toHaveAttribute('src', /\/audio\/message\/25/)
-  await expect.poll(
-    async () => audio.evaluate((element) => element.readyState),
-    { timeout: 15_000 },
-  ).toBeGreaterThanOrEqual(2)
+  await expectMediaReadyWithDiagnostics(page, audio, 'Free episode readiness', 15_000)
 
   try {
     await expect.poll(
@@ -322,10 +363,7 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
 
   const audio = page.locator('audio').first()
   await expect(audio).toHaveAttribute('src', /\/audio\/message\/965/)
-  await expect.poll(
-    async () => audio.evaluate((element) => element.readyState),
-    { timeout: 20_000 },
-  ).toBeGreaterThanOrEqual(2)
+  await expectMediaReadyWithDiagnostics(page, audio, 'Protected episode 801 readiness', 20_000)
   await expect.poll(
     async () => audio.evaluate((element) => element.currentTime),
     { timeout: 25_000 },
@@ -409,7 +447,7 @@ test('admin-authorized mobile player streams a protected cold-cache episode with
   expect(nextResponse.status()).toBe(206)
   expect(nextResponse.headers()['content-type'] || '').toMatch(/^audio\//i)
   await expect(audio).toHaveAttribute('src', new RegExp('/audio/message/' + nextMessageId))
-  await expect.poll(async () => audio.evaluate((element) => element.readyState), { timeout: 20_000 }).toBeGreaterThanOrEqual(2)
+  await expectMediaReadyWithDiagnostics(page, audio, 'Protected next episode readiness', 20_000)
   await expect.poll(
     async () => audio.evaluate((element) => element.currentTime),
     { timeout: 5_000 },
