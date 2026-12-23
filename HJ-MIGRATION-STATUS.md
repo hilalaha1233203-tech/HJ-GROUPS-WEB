@@ -2162,3 +2162,24 @@ This follow-up supersedes the PR-state and migration-status details in the earli
 - Supabase Security Advisor still reports leaked-password protection disabled. No auth behavior setting was changed.
 
 Date: 2026-12-23
+
+
+## 2026-12-23 final continuation — PR #56 merge and main health verification
+
+This addendum supersedes the earlier PR #53/#56 and main workflow states above.
+
+- PR #56 (protected playback readiness diagnostics) was squash-merged after explicit owner approval.
+- Merge commit: `eeca85589b795fa93a09025ef119299069b848d0`; main now points to this commit at this checkpoint.
+- Main-branch Quality Check run `51300560299`: SUCCESS.
+- Main-branch content sync run `51300560291`: SUCCESS.
+- Main-branch app export repair run `51300560414`: SUCCESS.
+- Main-branch Playwright Website Health run `51300560413`: SUCCESS; job step “Run public website health scan” completed successfully.
+- PR #56 is closed/merged. It changes only `tests/e2e/player-autoplay-regression.spec.js`, adding safe media state and last-event diagnostics when readiness times out. It does not change player runtime behavior and is not a playback fix.
+- PR #55 remains Draft/open, Quality Check SUCCESS, Playwright skipped. Its Pages XLSX error-message change has a successful Cloudflare preview deployment; authenticated Admin XLSX download remains unverified.
+- PR #54 remains Draft/open, documentation-only, with its latest Quality Check SUCCESS. Its status text is historical and must be reconciled with this addendum before any review/merge.
+- The reported 801 → 820 switch still resumes after a short loading/issue indication. This remains partial owner-reported evidence, not a smooth-switch acceptance pass. No extra live Telegram/MTProto playback smoke was dispatched.
+- Production Pages URL remains https://hj-groups-web.pages.dev. A successful main Playwright health scan is not equivalent to full protected media, admin, book/video, or migration acceptance.
+
+Preservation remains unchanged: no Episode Analytics changes, no Telegram session regeneration, no bulk catalog migration, no original Telegram media deletion, and no Supabase/R2 data writes from this documentation update.
+
+Date: 2026-12-23
