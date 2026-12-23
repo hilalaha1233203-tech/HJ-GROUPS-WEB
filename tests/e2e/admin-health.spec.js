@@ -343,7 +343,10 @@ test.describe('HJ GROUPS admin health', () => {
       await expect(storyResult).toBeVisible()
       await expect(storyResult).toContainText('2500')
       await storyResult.click()
-      await expect(analyticsSection).toHaveAttribute('data-selected-story-id', /^\d+$/)
+      const selectedStoryId = await analyticsSection.getAttribute('data-selected-story-id')
+      expect(selectedStoryId).toBeTruthy()
+      expect(Number.isSafeInteger(Number(selectedStoryId))).toBe(true)
+      expect(Number(selectedStoryId)).toBeGreaterThan(0)
       await expect(analyticsSection).toHaveAttribute('data-selected-story-title', /2500/)
       await expect(storyPicker).toContainText('2500')
 
