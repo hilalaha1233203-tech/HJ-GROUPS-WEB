@@ -75,7 +75,6 @@ export default function SupportReportOverlay() {
   const [open, setOpen] = useState(false)
   const [issueType, setIssueType] = useState(ISSUE_TYPES[0])
   const [details, setDetails] = useState('')
-  const [screenshot, setScreenshot] = useState(null)
   const [latestError, setLatestError] = useState('')
   const [diagnostics, setDiagnostics] = useState([])
   const [status, setStatus] = useState('')
@@ -175,35 +174,32 @@ export default function SupportReportOverlay() {
     setStatus('')
     try {
       const reportText = buildReportText()
-      const files = screenshot ? [screenshot] : []
-      const canShareFiles = files.length && navigator.canShare?.({ files })
-      if (navigator.share && (!files.length || canShareFiles)) {
-        await navigator.share({
-          title: 'HJ GROUPS Support Report',
-          text: reportText,
-          ...(canShareFiles ? { files } : {}),
-        })
-        setStatus('Share sheet opened. Select Telegram, open @hjgroups_contact_bot and tap Send.')
-        setOpen(false)
-        return
+      // Prefer Android's native share chooser so the user can select Telegram
+      // and choose the intended Telegram account/chat. Nothing is sent automatically.
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            title: 'HJ GROUPS Support Report',
+            text: reportText,
+          })
+          setOpen(false)
+          setStatus('Share sheet opened. Select Telegram, choose the account/chat, review the report and tap Send.')
+          return
+        } catch (shareError) {
+          if (shareError?.name === 'AbortError') {
+            setStatus('Share cancelled. Your report was not sent.')
+            return
+          }
+        }
       }
-      try {
-        await navigator.clipboard.writeText(reportText)
-      } catch {
-        const input = document.createElement('textarea')
-        input.value = reportText
-        input.setAttribute('readonly', '')
-        input.style.position = 'fixed'
-        input.style.opacity = '0'
-        document.body.appendChild(input)
-        input.select()
-        document.execCommand('copy')
-        input.remove()
-      }
-      setStatus('Report copied. Opening @hjgroups_contact_bot…')
-      window.location.href = SUPPORT_BOT
-    } catch (error) {
-      if (error?.name !== 'AbortError') setStatus('Could not open the share sheet. Please try again or open the support bot directly.')
+
+      // Fallback for browsers without Web Share support or if the chooser fails.
+      const telegramUrl = SUPPORT_BOT + '?text=' + encodeURIComponent(reportText)
+      window.location.assign(telegramUrl)
+      setOpen(false)
+      setStatus('Telegram bot chat opened with the report ready. Review it and tap Send.')
+    } catch {
+      setStatus('Could not open Telegram. Please check that Telegram is installed and try again.')
     } finally {
       setBusy(false)
     }
@@ -251,18 +247,6 @@ export default function SupportReportOverlay() {
             </select>
             <label htmlFor="hj-support-details">Describe the issue</label>
             <textarea id="hj-support-details" value={details} onChange={(event) => setDetails(event.target.value)} placeholder="Example: Episode 25 loads but audio does not start…" maxLength={1200} />
-            <label htmlFor="hj-support-shot">Screenshot (optional, max 8 MB)</label>
-            <input id="hj-support-shot" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => {
-              const file = event.target.files?.[0] || null
-              if (file && file.size > 8 * 1024 * 1024) {
-                setScreenshot(null)
-                event.target.value = ''
-                setStatus('Screenshot must be 8 MB or smaller.')
-                return
-              }
-              setScreenshot(file)
-              setStatus('')
-            }} />
             {latestError && <div className="hj-support-status">Detected error: {latestError}</div>}
             <div className="hj-support-actions">
               <button type="button" onClick={() => setOpen(false)}>Cancel</button>
