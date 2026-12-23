@@ -2092,3 +2092,149 @@ Cloudflare API read-only deployment inventory confirms the Draft PR branches hav
 - Streaming Worker latest deployment before this audit: deployment `0c2962c4-cf9f-49d5-a035-ff8eed663d7d`, created `2026-12-20T05:56:12Z`, version `f668e9e8-96e6-4ae9-88ad-b6115cc426fd`.
 - Both PR heads were updated after those production deployments. The Worker PR deploy job remained skipped; the Web PR has no production deploy step.
 - Production aliases remain unchanged. No production rollout was initiated by this audit.
+
+
+## 2026-12-23 continuation — live-state correction (supersedes stale historical counts above)
+
+This addendum records the latest verified state and supersedes earlier historical statements in this file wherever they conflict. Historical sections are retained as audit history, not current production truth.
+
+### Current website and data evidence
+- Website production URL: https://hj-groups-web.pages.dev
+- Current verified HJ-GROUPS-WEB main commit at this checkpoint: `075f8b0fbc0415e472c46b04920545c325160db8`.
+- Supabase project status: `ACTIVE_HEALTHY`.
+- Read-only live SQL audit: `public.episodes` contains 950 rows.
+- Read-only live SQL audit: `public.telegram_source_mappings` contains 1,150 rows and 1,150 distinct Telegram message IDs, all for one source peer and audio media.
+- Join audit: all 950 episode rows have a Telegram message ID, match a `telegram_source_mappings` row, and have a pinned `telegram_source_peer_id`. This supersedes old statements that episode mappings were empty or all episodes remained unpinned.
+- Video episode rows and video source mappings were not present in the latest audit; real video import/playback remains unverified. Real PDF/EPUB book import/playback also remains unverified.
+
+### Streaming Worker and playback evidence
+- Streaming Worker production URL: https://hj-telegram-streaming.hilalaha1233203.workers.dev
+- Diagnostic Worker PR #28 is merged and deployed. Production deployment ID: `4d8c82d2-fedd-4cc5-9e4c-18e09fcbe2b8`; deployed version: `6483e9a6-52bb-489c-bf05-a8cdae1cbf25`; traffic allocation: 100%.
+- The latest owner-reported episode switch test (801 → 820) showed a short loading/issue indication, then playback resumed continuously. This is partial functional evidence, not a smooth-switch acceptance pass.
+- The diagnostic trace for Telegram message 984 recorded MTProto connect 520 ms, authorization 213 ms, source-message lookup 311 ms, message found, and direct stream start. The trace did not show a connect/auth/source-lookup failure. The remaining short player delay/notification is not yet isolated to a specific browser media event; do not apply a speculative playback behavior change.
+- Protected playback has succeeded in a prior single-episode test, but full production GET/HEAD/Range/seek and cold-cache/R2-hit acceptance remains pending.
+
+### Current release and PR boundary
+- No production merge or deployment is authorized by this documentation update.
+- Web PR #53 (Android native Telegram share chooser) is open, Ready for Review, mergeable, and has passing Quality Check run `51250090980` and Playwright Website Health run `51250091026` on head `11c0e4d6a9ff24d2def5b4cdb38b2092a71c8d23`. It is not merged or deployed to production.
+- Web PR #48 remains Draft and is not mergeable against the current main. It contains overlapping Content Studio routing work already partly delivered by merged PR #52; re-audit and isolate only still-needed admin/report/scan-origin changes before considering it further.
+- Older stacked Phase PRs must not be merged as-is. No PR merge or production deployment is performed by this addendum.
+- Remaining live acceptance items: authenticated Admin Security Monitor scan; Admin Reports XLSX download; player 801 → 820 switch UX/event isolation; real Worker GET/HEAD/Range/seeking and R2 cold-miss/hit verification; optional video/book source verification.
+- Supabase Security Advisor's latest reported warning: leaked-password protection is disabled. TTS, Web Push and Cashfree remain optional/unconfigured; do not treat them as launch blockers unless those features are explicitly enabled.
+
+### Preservation
+- Episode Analytics unchanged.
+- No Telegram session regeneration or credential changes.
+- No bulk mapping/import/migration, no deletion of Telegram originals, Supabase Storage objects, or R2 objects.
+- No schema/data writes or production configuration changes were performed for this addendum.
+
+
+## 2026-12-23 follow-up — post-PR #53 deployment and current checks
+
+This follow-up supersedes the PR-state and migration-status details in the earlier 2026-12-23 addendum where they conflict.
+
+### PR #53 and production Pages
+- PR #53, Android native Telegram support-report share chooser, was squash-merged after explicit owner approval.
+- Merge commit: `50372b9cf97d476467f16282a57b886d8e09659c`.
+- Cloudflare Pages check for the merge commit: **SUCCESS**; production build/deployment ID `22021bdb-80c1-4f82-a8d6-9a23d913fe0c`.
+- Verify, patch and repair GitHub workflows passed. The main-branch Playwright Website Health run `51274969732` was still running at the time of this update; do not mark the E2E suite passed until it completes.
+- PR #53 changed only the Android support-report share flow. It did not change backend, Supabase, streaming, media, Episode Analytics, or production secrets.
+
+### Current follow-up PRs
+- PR #54 is this documentation-only correction; it remains open and must not be merged without owner approval.
+- PR #55 is the safe Cloudflare Pages XLSX export error-guidance change. Quality Check passed; Playwright was skipped. It remains Draft and unmerged.
+- PR #56 adds failure-time protected-playback diagnostics to Playwright. Quality Check passed and its Cloudflare preview deployed successfully; its production E2E check is intentionally skipped to avoid extra live Telegram/MTProto egress. It remains open and unmerged.
+- No production playback smoke test was dispatched from these PRs.
+
+### Supabase migration history — current read-only reconciliation
+- The live Supabase migration history includes Phase 3 `20261217093720_phase3_telegram_source_mapping` and Phase 4 `20261218124022_phase4_mtproto_r2_metadata`; both are recorded in the current production migration list.
+- The repository currently contains the Phase 3 and Phase 4 migration files with those exact versions.
+- The Supabase Preview check still reports: `Remote migration versions not found in local migrations directory.`
+- Earlier Analytics and streaming migration history contains version IDs that do not map one-to-one to current filenames (including historical Analytics versions and four 20261008 streaming-source versions while the current repository has consolidated/renamed migration files). This is migration-history drift, not evidence that the live Phase 3/4 schema is absent.
+- Supabase branch status currently reports `MIGRATIONS_FAILED`. Do not reset, rebase, repair migration history, create empty placeholder migrations, or apply DDL as a workaround without first mapping every remote version to its exact historical SQL and reviewing the preview workflow.
+- No production schema or data write was performed during this follow-up.
+
+### Current production preservation and acceptance boundary
+- Existing read-only checks still show 950 episode rows and 1,150 Telegram source mappings; 950/950 episodes are joined to a mapping and have a pinned source peer.
+- Do not regenerate the Telegram session, alter Episode Analytics, bulk-map/re-upload the catalog, or delete original Telegram media or Supabase Storage objects.
+- Protected playback 801 → 820 remains partially successful by owner report but is not a smooth-switch acceptance pass. The diagnostic trace shows MTProto connect/auth/message lookup succeeded; the remaining player delay/notification is not isolated.
+- Admin Reports XLSX download, authenticated Admin scan, full playback Range/seek/cold-cache acceptance, and real video/book import/playback remain outstanding.
+- Supabase Security Advisor still reports leaked-password protection disabled. No auth behavior setting was changed.
+
+Date: 2026-12-23
+
+
+## 2026-12-23 final continuation — PR #56 merge and main health verification
+
+This addendum supersedes the earlier PR #53/#56 and main workflow states above.
+
+- PR #56 (protected playback readiness diagnostics) was squash-merged after explicit owner approval.
+- Merge commit: `eeca85589b795fa93a09025ef119299069b848d0`; main now points to this commit at this checkpoint.
+- Main-branch Quality Check run `51300560299`: SUCCESS.
+- Main-branch content sync run `51300560291`: SUCCESS.
+- Main-branch app export repair run `51300560414`: SUCCESS.
+- Main-branch Playwright Website Health run `51300560413`: SUCCESS; job step “Run public website health scan” completed successfully.
+- PR #56 is closed/merged. It changes only `tests/e2e/player-autoplay-regression.spec.js`, adding safe media state and last-event diagnostics when readiness times out. It does not change player runtime behavior and is not a playback fix.
+- PR #55 remains Draft/open, Quality Check SUCCESS, Playwright skipped. Its Pages XLSX error-message change has a successful Cloudflare preview deployment; authenticated Admin XLSX download remains unverified.
+- PR #54 remains Draft/open, documentation-only, with its latest Quality Check SUCCESS. Its status text is historical and must be reconciled with this addendum before any review/merge.
+- The reported 801 → 820 switch still resumes after a short loading/issue indication. This remains partial owner-reported evidence, not a smooth-switch acceptance pass. No extra live Telegram/MTProto playback smoke was dispatched.
+- Production Pages URL remains https://hj-groups-web.pages.dev. A successful main Playwright health scan is not equivalent to full protected media, admin, book/video, or migration acceptance.
+
+Preservation remains unchanged: no Episode Analytics changes, no Telegram session regeneration, no bulk catalog migration, no original Telegram media deletion, and no Supabase/R2 data writes from this documentation update.
+
+Date: 2026-12-23
+
+
+## 2026-12-23 continuation — refreshed GitHub state after PR #56
+
+This section supersedes conflicting PR and main-branch checkpoints above.
+
+### Main and verified workflows
+- Git ref refs/heads/main was read directly; current main SHA is eeca85589b795fa93a09025ef119299069b848d0.
+- Main push workflows on that exact SHA: Quality Check SUCCESS; Fix content sync SUCCESS; Repair App default export SUCCESS; HJ GROUPS Playwright Website Health SUCCESS.
+- The Playwright result is the public website health workflow. It does not establish authenticated admin, protected-media range/seek, or book/video acceptance.
+
+### Current HJ-GROUPS-WEB PR state
+- PR #53 (Android native Telegram share chooser) is CLOSED/MERGED. Merge commit 50372b9cf97d476467f16282a57b886d8e09659c. Its earlier open/unmerged statement is historical only.
+- PR #56 (protected playback readiness diagnostics) is CLOSED/MERGED. Merge commit eeca85589b795fa93a09025ef119299069b848d0. It adds test diagnostics only; it is not a playback runtime fix.
+- PR #54 (this status-document correction) remains Draft/open; latest head 296ed12ba700878352532a8229a8b03f8104f7bd; Quality Check SUCCESS. It is mergeable according to GitHub, but no merge is authorized.
+- PR #55 (safe Pages XLSX error guidance) remains Draft/open; head df45509a22ba4c01249376ad7cea92f03d917cd8; Quality Check SUCCESS; Playwright Website Health SKIPPED. Preview deployment succeeded at https://9508787e.hj-groups-web.pages.dev. This validates the preview build, not the authenticated XLSX download.
+- PR #48 remains Draft/open and not mergeable; it is a 32-commit stacked branch with overlapping Content Studio changes. Do not merge as-is or duplicate changes already on main.
+- PR #39 remains a Draft documentation/health-monitoring plan; no runtime incident ingestion or admin incident inbox is implemented by that document.
+
+### Other repositories
+- HJ-Telegram-Streaming PR #25 remains Draft/open and mergeable. Its Worker verification workflows pass. The production MTProto smoke is manual opt-in only and remains unrun; it would incur live Telegram egress. No approval to dispatch it is recorded.
+- HJ-GROUPS-OF-FILES PR #9 remains Draft/open and not mergeable; it is a documentation-only runtime-independence audit. Files remains independent maintenance tooling, not website runtime.
+
+### Outstanding acceptance — unchanged
+- Authenticated Admin Security Monitor scan and Admin Reports XLSX download.
+- Smooth 801 → 820 player transition: owner reports playback resumes after a short loading/issue indication; no clean-switch pass is claimed.
+- Production Worker GET/HEAD/Range/seek and R2 cold-miss/hit verification.
+- Real video and PDF/EPUB import/playback.
+- Supabase migration-history reconciliation and leaked-password protection warning review.
+
+### Preservation and release boundary
+- No production merge/deploy or live Telegram smoke was performed by this update.
+- No Supabase schema/data writes, Telegram session regeneration, bulk episode migration, original media deletion, R2 object deletion, or Episode Analytics changes.
+- Keep PRs Draft until the remaining checks are independently evidenced and the owner approves the relevant release action.
+
+Date: 2026-12-23
+
+
+## 2026-12-23 continuation — Pages Admin XLSX environment audit
+
+Read-only Cloudflare Pages project configuration was inspected for project `hj-groups-web`:
+- Production deployment configuration lists `SUPABASE_SECRET_KEY` as a `secret_text` binding, along with `SUPABASE_PUBLISHABLE_KEY`. Secret values were not retrieved or exposed.
+- Preview configuration does not list `SUPABASE_SECRET_KEY`; it has the publishable key and public Supabase URL only. This is consistent with preview intentionally not having server-side export credentials.
+- PR #55 Playwright Website Health run `51252224791` was SKIPPED. The test source requires `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD`; without them, the authenticated admin navigation/export test skips. Therefore its XLSX download assertion has not run.
+- PR #55 Quality Check run `51252224752` is SUCCESS. Its Cloudflare preview is not proof of authenticated export behavior.
+- The production export handler checks for a server secret and bearer token, verifies the user as admin, reads the export datasets, and returns XLSX bytes. The handler catches internal errors and returns a generic 500; no production authenticated request was made in this audit.
+
+### Next acceptance gate
+- A real authenticated Admin test account and corresponding GitHub Actions secrets are required to enable the authenticated Playwright test. Do not put credentials in repository files or PR comments.
+- Preview cannot prove the export route unless a separately controlled preview secret is configured; do not copy production secrets into Preview merely to make the test pass.
+- Production XLSX acceptance remains pending until an authorized admin session downloads and opens the generated workbook successfully.
+
+No secret values were read, changed, or copied. No production deployment, database write, user export, or Episode Analytics change was performed.
+
+Date: 2026-12-23
