@@ -8,6 +8,11 @@ import {
   buildAdminExportModel,
   buildAdminExportWorkbook,
   SECURITY_NOTE,
+  ADMIN_EXPORT_LIMITS,
+  AdminExportLimitError,
+  createExportBudget,
+  fetchAllRows,
+  listAllUsers,
 } from '../../server/adminUserExport.mjs'
 
 const IDS = {
@@ -236,4 +241,75 @@ test('legacy server export also selects only existing video episode columns', ()
   const legacyExport = fs.readFileSync(path.join(process.cwd(), 'server/adminUserExport.mjs'), 'utf8')
   assert.match(legacyExport, /fetchAllRows\(adminClient, 'video_episodes', 'id,video_story_id,title,number'\)/)
   assert.doesNotMatch(legacyExport, /fetchAllRows\(adminClient, 'video_episodes', '[^']*episode_number/)
+})
+
+
+test('admin export pagination stops at the per-dataset row ceiling without returning partial data', async () => {
+  let calls = 0
+  const client = {
+    from() {
+      let offset = 0
+      let limit = 0
+      const query = {
+        select() { return this },
+        order() { return this },
+        range(start, end) { offset = start; limit = end - start + 1; return this },
+        then(resolve) {
+          calls += 1
+          const data = Array.from({ length: Math.min(limit, ADMIN_EXPORT_LIMITS.maxRowsPerDataset + 1 - offset) }, (_, index) => ({ id: offset + index }))
+          return Promise.resolve({ data, error: null }).then(resolve)
+        },
+      }
+      return query
+    },
+  }
+  await assert.rejects(
+    fetchAllRows(client, 'large_table', 'id', { budget: createExportBudget() }),
+    AdminExportLimitError
+  )
+  assert.equal(calls, Math.ceil(ADMIN_EXPORT_LIMITS.maxRowsPerDataset / ADMIN_EXPORT_LIMITS.pageSize) + 1)
+})
+
+test('admin export enforces a shared total-row budget across datasets', async () => {
+  const budget = createExportBudget()
+  budget.totalRows = ADMIN_EXPORT_LIMITS.maxTotalRows
+  const client = {
+    from() {
+      return {
+        select() { return this },
+        order() { return this },
+        range() { return this },
+        then(resolve) { return Promise.resolve({ data: [{ id: 1 }], error: null }).then(resolve) },
+      }
+    },
+  }
+  await assert.rejects(fetchAllRows(client, 'second_table', 'id', { budget }), AdminExportLimitError)
+})
+
+test('admin export rejects oversized response batches before retaining rows', async () => {
+  const client = {
+    from() {
+      return {
+        select() { return this },
+        order() { return this },
+        range() { return this },
+        then(resolve) {
+          return Promise.resolve({ data: [{ id: 1, payload: 'x'.repeat(ADMIN_EXPORT_LIMITS.maxInputBytes + 32) }], error: null }).then(resolve)
+        },
+      }
+    },
+  }
+  await assert.rejects(fetchAllRows(client, 'wide_table', 'id,payload'), AdminExportLimitError)
+})
+
+test('admin export caps auth-user pagination', async () => {
+  let calls = 0
+  const client = {
+    auth: { admin: { async listUsers({ page, perPage }) {
+      calls += 1
+      return { data: { users: Array.from({ length: perPage }, (_, index) => ({ id: (page - 1) * perPage + index + 1 })) }, error: null }
+    } } },
+  }
+  await assert.rejects(listAllUsers(client, createExportBudget()), AdminExportLimitError)
+  assert.ok(calls <= Math.ceil(ADMIN_EXPORT_LIMITS.maxRowsPerDataset / ADMIN_EXPORT_LIMITS.pageSize) + 1)
 })
