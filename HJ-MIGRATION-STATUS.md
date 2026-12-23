@@ -2219,3 +2219,22 @@ This section supersedes conflicting PR and main-branch checkpoints above.
 - Keep PRs Draft until the remaining checks are independently evidenced and the owner approves the relevant release action.
 
 Date: 2026-12-23
+
+
+## 2026-12-23 continuation — Pages Admin XLSX environment audit
+
+Read-only Cloudflare Pages project configuration was inspected for project `hj-groups-web`:
+- Production deployment configuration lists `SUPABASE_SECRET_KEY` as a `secret_text` binding, along with `SUPABASE_PUBLISHABLE_KEY`. Secret values were not retrieved or exposed.
+- Preview configuration does not list `SUPABASE_SECRET_KEY`; it has the publishable key and public Supabase URL only. This is consistent with preview intentionally not having server-side export credentials.
+- PR #55 Playwright Website Health run `51252224791` was SKIPPED. The test source requires `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD`; without them, the authenticated admin navigation/export test skips. Therefore its XLSX download assertion has not run.
+- PR #55 Quality Check run `51252224752` is SUCCESS. Its Cloudflare preview is not proof of authenticated export behavior.
+- The production export handler checks for a server secret and bearer token, verifies the user as admin, reads the export datasets, and returns XLSX bytes. The handler catches internal errors and returns a generic 500; no production authenticated request was made in this audit.
+
+### Next acceptance gate
+- A real authenticated Admin test account and corresponding GitHub Actions secrets are required to enable the authenticated Playwright test. Do not put credentials in repository files or PR comments.
+- Preview cannot prove the export route unless a separately controlled preview secret is configured; do not copy production secrets into Preview merely to make the test pass.
+- Production XLSX acceptance remains pending until an authorized admin session downloads and opens the generated workbook successfully.
+
+No secret values were read, changed, or copied. No production deployment, database write, user export, or Episode Analytics change was performed.
+
+Date: 2026-12-23
