@@ -461,22 +461,22 @@ export default function AdminContentV2({mode, initialCategory = 'audio', initial
   const [bulkEditApplyAvailable,setBulkEditApplyAvailable]=useState(false)
   const [bulkEditAvailable,setBulkEditAvailable]=useState(true)
   const [parentId,setParentId]=useState('')
-  const [edit,setEdit]=useState(null)
-  const [title,setTitle]=useState('')
-  const [description,setDescription]=useState('')
-  const [cover,setCover]=useState('')
+  const [edit,setEdit]=useState(initialSelectedRow)
+  const [title,setTitle]=useState(initialSelectedRow?.title || '')
+  const [description,setDescription]=useState(initialSelectedRow?.description || '')
+  const [cover,setCover]=useState(initialSelectedRow?.cover || '')
   const [coverUploading,setCoverUploading]=useState(false)
-  const [language,setLanguage]=useState('Tamil')
-  const [genre,setGenre]=useState(['Fantasy'])
-  const [status,setStatus]=useState('ongoing')
-  const [accessType,setAccessType]=useState(['free'])
+  const [language,setLanguage]=useState(initialSelectedRow?.language || 'Tamil')
+  const [genre,setGenre]=useState(() => normalizeGenreSelection(initialSelectedRow?.genre, ['Fantasy']))
+  const [status,setStatus]=useState(normalizeContentStatus(initialSelectedRow?.status))
+  const [accessType,setAccessType]=useState(() => initialSelectedRow ? resolveAccessType(initialSelectedRow) : ['free'])
   const [number,setNumber]=useState('')
   const [src,setSrc]=useState('')
   const [telegramUrl,setTelegramUrl]=useState('')
-  const [bookType,setBookType]=useState('pdf')
-  const [author,setAuthor]=useState('')
-  const [file,setFile]=useState('')
-  const [filePath,setFilePath]=useState('')
+  const [bookType,setBookType]=useState(initialSelectedRow?.type || 'pdf')
+  const [author,setAuthor]=useState(initialSelectedRow?.author || '')
+  const [file,setFile]=useState(initialSelectedRow?.file || '')
+  const [filePath,setFilePath]=useState(initialSelectedRow?.filePath || '')
 
   const notify = (m,t='success') => toast?.(m,t)
   const resetList=()=>{setPage(1);setSelectedId('');setEdit(null)}
@@ -538,12 +538,14 @@ export default function AdminContentV2({mode, initialCategory = 'audio', initial
   const sourceRows = useMemo(()=>{
     const rows = category==='audio'?stories:category==='books'?books:videoStories
     const q=search.trim().toLowerCase()
+    const selectedPrefix = category==='audio'?'story:':category==='books'?'book:':'video-story:'
     return rows.filter(x=>!q||String(x.title||'').toLowerCase().includes(q)).filter(x=>{
-      if(category==='audio') return adminStoryIds.includes(x.id)
-      if(category==='books') return adminBookIds.includes(x.id)
-      return adminVideoIds.includes(x.id)
+      const isRequestedShortcutItem = String(initialSelectedId || '') === selectedPrefix + String(x.id)
+      if(category==='audio') return adminStoryIds.includes(x.id) || isRequestedShortcutItem
+      if(category==='books') return adminBookIds.includes(x.id) || isRequestedShortcutItem
+      return adminVideoIds.includes(x.id) || isRequestedShortcutItem
     })
-  },[category,search,stories,books,videoStories,adminStoryIds,adminBookIds,adminVideoIds])
+  },[category,search,stories,books,videoStories,adminStoryIds,adminBookIds,adminVideoIds,initialSelectedId])
   const audioEpisodeRows=useMemo(()=>{
     const story=stories.find(x=>String(x.id)===String(parentId)); const rows=story?.episodes||[]; const q=search.trim().toLowerCase()
     return rows.filter(e=>!q||String(e.title||'').toLowerCase().includes(q)||String(e.number).includes(q))
