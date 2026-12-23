@@ -65,9 +65,16 @@ test('support report redacts sensitive URL query values and never serializes acc
   assert.match(support, /window\.location\.origin \+ window\.location\.pathname/)
 })
 
-test('support screenshot remains optional and size-limited', () => {
-  assert.match(support, /file\.size > 8 \* 1024 \* 1024/)
-  assert.match(support, /accept="image\/png,image\/jpeg,image\/webp"/)
+test('support report opens the native text share chooser and preserves explicit Telegram send', () => {
+  assert.match(support, /typeof navigator\.share === 'function'/)
+  assert.match(support, /title: 'HJ GROUPS Support Report'/)
+  assert.match(support, /text: reportText/)
+  assert.match(support, /shareError\?\.name === 'AbortError'/)
+  assert.match(support, /Share cancelled\. Your report was not sent\./)
+  assert.match(support, /SUPPORT_BOT \+ '\?text=' \+ encodeURIComponent\(reportText\)/)
+  assert.match(support, /review the report and tap Send/)
+  assert.doesNotMatch(support, /const \[screenshot, setScreenshot\]/)
+  assert.doesNotMatch(support, /hj-support-shot/)
 })
 
 
