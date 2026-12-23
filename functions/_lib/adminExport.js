@@ -50,6 +50,7 @@ const unique = (items) => Array.from(new Set(items.filter(Boolean)))
 
 
 export const ADMIN_EXPORT_LIMITS = Object.freeze({
+  maxExternalRequests: 40,
   pageSize: 250,
   maxRowsPerDataset: 5000,
   maxTotalRows: 15000,
@@ -67,7 +68,14 @@ export class AdminExportLimitError extends Error {
 }
 
 export function createExportBudget() {
-  return { totalRows: 0, totalBytes: 0, datasets: new Map() }
+  return { totalRows: 0, totalBytes: 0, externalRequests: 0, datasets: new Map() }
+}
+
+export function accountExportRequest(budget) {
+  if (budget.externalRequests >= ADMIN_EXPORT_LIMITS.maxExternalRequests) {
+    throw new AdminExportLimitError('Export reached its safe database-request limit. Narrow the date range and try again.')
+  }
+  budget.externalRequests += 1
 }
 
 function accountExportBatch(budget, dataset, batch) {
@@ -102,6 +110,7 @@ export async function listAllUsers(client, budget = createExportBudget()) {
     if (remainingDataset < 0 || remainingTotal < 0) throw new AdminExportLimitError()
     const pageSize = Math.min(ADMIN_EXPORT_LIMITS.pageSize, remainingDataset, remainingTotal)
     const perPage = pageSize < ADMIN_EXPORT_LIMITS.pageSize ? pageSize + 1 : pageSize
+    accountExportRequest(budget)
     const { data, error } = await client.auth.admin.listUsers({ page, perPage })
     if (error) throw error
     const batch = Array.isArray(data?.users) ? data.users : []
@@ -132,6 +141,7 @@ export async function fetchAllRows(client, table, select, {
       .range(offset, offset + pageSize - 1)
     if (start) query = query.gte('created_at', start)
     if (end) query = query.lt('created_at', end)
+    accountExportRequest(budget)
     const { data, error } = await query
     if (error) throw new Error(table + ': ' + error.message)
     const batch = Array.isArray(data) ? data : []
