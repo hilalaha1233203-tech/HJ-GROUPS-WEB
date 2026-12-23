@@ -2183,3 +2183,39 @@ This addendum supersedes the earlier PR #53/#56 and main workflow states above.
 Preservation remains unchanged: no Episode Analytics changes, no Telegram session regeneration, no bulk catalog migration, no original Telegram media deletion, and no Supabase/R2 data writes from this documentation update.
 
 Date: 2026-12-23
+
+
+## 2026-12-23 continuation — refreshed GitHub state after PR #56
+
+This section supersedes conflicting PR and main-branch checkpoints above.
+
+### Main and verified workflows
+- Git ref refs/heads/main was read directly; current main SHA is eeca85589b795fa93a09025ef119299069b848d0.
+- Main push workflows on that exact SHA: Quality Check SUCCESS; Fix content sync SUCCESS; Repair App default export SUCCESS; HJ GROUPS Playwright Website Health SUCCESS.
+- The Playwright result is the public website health workflow. It does not establish authenticated admin, protected-media range/seek, or book/video acceptance.
+
+### Current HJ-GROUPS-WEB PR state
+- PR #53 (Android native Telegram share chooser) is CLOSED/MERGED. Merge commit 50372b9cf97d476467f16282a57b886d8e09659c. Its earlier open/unmerged statement is historical only.
+- PR #56 (protected playback readiness diagnostics) is CLOSED/MERGED. Merge commit eeca85589b795fa93a09025ef119299069b848d0. It adds test diagnostics only; it is not a playback runtime fix.
+- PR #54 (this status-document correction) remains Draft/open; latest head 296ed12ba700878352532a8229a8b03f8104f7bd; Quality Check SUCCESS. It is mergeable according to GitHub, but no merge is authorized.
+- PR #55 (safe Pages XLSX error guidance) remains Draft/open; head df45509a22ba4c01249376ad7cea92f03d917cd8; Quality Check SUCCESS; Playwright Website Health SKIPPED. Preview deployment succeeded at https://9508787e.hj-groups-web.pages.dev. This validates the preview build, not the authenticated XLSX download.
+- PR #48 remains Draft/open and not mergeable; it is a 32-commit stacked branch with overlapping Content Studio changes. Do not merge as-is or duplicate changes already on main.
+- PR #39 remains a Draft documentation/health-monitoring plan; no runtime incident ingestion or admin incident inbox is implemented by that document.
+
+### Other repositories
+- HJ-Telegram-Streaming PR #25 remains Draft/open and mergeable. Its Worker verification workflows pass. The production MTProto smoke is manual opt-in only and remains unrun; it would incur live Telegram egress. No approval to dispatch it is recorded.
+- HJ-GROUPS-OF-FILES PR #9 remains Draft/open and not mergeable; it is a documentation-only runtime-independence audit. Files remains independent maintenance tooling, not website runtime.
+
+### Outstanding acceptance — unchanged
+- Authenticated Admin Security Monitor scan and Admin Reports XLSX download.
+- Smooth 801 → 820 player transition: owner reports playback resumes after a short loading/issue indication; no clean-switch pass is claimed.
+- Production Worker GET/HEAD/Range/seek and R2 cold-miss/hit verification.
+- Real video and PDF/EPUB import/playback.
+- Supabase migration-history reconciliation and leaked-password protection warning review.
+
+### Preservation and release boundary
+- No production merge/deploy or live Telegram smoke was performed by this update.
+- No Supabase schema/data writes, Telegram session regeneration, bulk episode migration, original media deletion, R2 object deletion, or Episode Analytics changes.
+- Keep PRs Draft until the remaining checks are independently evidenced and the owner approves the relevant release action.
+
+Date: 2026-12-23
