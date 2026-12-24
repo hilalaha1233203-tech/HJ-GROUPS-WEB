@@ -594,6 +594,15 @@ function AdminPanel({
     }
   }
 
+  const getPlaywrightProgress = () => {
+    const steps = (playwrightState.jobs || []).flatMap(job => job.steps || [])
+    const completed = steps.filter(step => step.status === 'completed').length
+    const total = steps.length
+    const current = steps.find(step => step.status === 'in_progress') || null
+    const finished = ['passed', 'failed'].includes(playwrightState.status)
+    return { steps, completed, total, current, percent: total ? Math.round((completed / total) * 100) : finished ? 100 : 0 }
+  }
+
   const runPlaywrightCheck = async () => {
     if (playwrightLoading || ['queued', 'running', 'in_progress'].includes(playwrightState.status)) return
     setPlaywrightLoading(true)
@@ -2651,6 +2660,23 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
               {playwrightState.error && (
                 <p className="auth-error" role="alert">{playwrightState.error}</p>
               )}
+
+              {(() => {
+                const progress = getPlaywrightProgress()
+                return <div className="admin-playwright-progress">
+                  <div className="admin-playwright-progress-head">
+                    <strong>Workflow progress</strong>
+                    <span>{progress.total ? progress.completed + '/' + progress.total + ' steps' : ['passed', 'failed'].includes(playwrightState.status) ? 'Completed' : 'Waiting for runner'}</span>
+                  </div>
+                  <div className="admin-playwright-progress-track"><span style={{ width: progress.percent + '%' }} /></div>
+                  <small>{progress.current ? 'Current: ' + progress.current.name : progress.total && progress.completed === progress.total ? 'All workflow steps completed' : 'Progress updates from the real GitHub Actions job.'}</small>
+                  {progress.steps.length > 0 && <div className="admin-playwright-progress-steps">
+                    {progress.steps.map((step, index) => <span key={step.number || index} className={'step-' + (step.conclusion || step.status || 'pending')}>
+                      {(step.conclusion === 'success' || step.status === 'completed') ? '✓' : step.status === 'in_progress' ? '↻' : step.conclusion === 'failure' ? '✕' : '○'} {step.name}
+                    </span>)}
+                  </div>}
+                </div>
+              })()}
 
               {playwrightState.status === 'not_configured' && (
                 <p className="admin-settings-note">
