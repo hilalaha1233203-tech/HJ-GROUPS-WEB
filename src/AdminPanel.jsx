@@ -2734,24 +2734,47 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       <thead><tr><th>Check</th><th>Time</th><th>Result</th><th>Findings</th></tr></thead>
                       <tbody>
                         {securityScans.map(s => (
-                          <tr key={s.id}>
-                            <td>🔐 Security Scan</td>
-                            <td>{new Date(s.started_at).toLocaleString()}</td>
+                          <tr key={s.id} className="admin-security-history-row" onClick={() => setSelectedSecurityScanId(current => current === s.id ? null : s.id)} aria-expanded={selectedSecurityScanId === s.id}>
+                            <td>🔐 Security Scan</td><td>{new Date(s.started_at).toLocaleString()}</td>
                             <td>{s.status === 'failed' ? '🔴 FAILED' : s.status === 'running' ? '🔄 RUNNING' : s.summary?.overall === 'issues_found' ? '🔴 FAIL' : s.summary?.overall === 'warnings' ? '🟡 WARNING' : s.status === 'completed' && s.summary?.overall === 'secure' ? '🟢 PASS' : '⚪ UNKNOWN'}</td>
-                            <td>{s.summary?.finding_count ?? 0}</td>
+                            <td>{s.summary?.finding_count ?? 0} · Tap for details</td>
                           </tr>
                         ))}
-                        {playwrightState.run?.createdAt && (
-                          <tr>
-                            <td>🧪 Playwright</td>
-                            <td>{new Date(playwrightState.run.createdAt).toLocaleString()}</td>
-                            <td>{playwrightState.status === 'passed' ? '🟢 PASS' : playwrightState.status === 'failed' ? '🔴 FAIL' : '🟡 ' + String(playwrightState.status || 'RUNNING').toUpperCase()}</td>
-                            <td>{playwrightState.tests ? `${playwrightState.tests.passed} passed / ${playwrightState.tests.failed} failed / ${playwrightState.tests.skipped} skipped` : '—'}</td>
-                          </tr>
-                        )}
+
                       </tbody>
                     </table>
                   </div>
+                  {selectedSecurityScanId && (() => {
+                    const scan = securityScans.find(item => item.id === selectedSecurityScanId)
+                    if (!scan) return null
+                    const checks = Array.isArray(scan.summary?.checks) ? scan.summary.checks : []
+                    return <div className="admin-security-thread admin-security-scan-thread">
+                      <h4>🔐 Scan details · {new Date(scan.started_at).toLocaleString()}</h4>
+                      <div className="admin-security-thread-message"><small>RESULT</small><p>{scan.summary?.overall || scan.status} · {scan.summary?.finding_count ?? 0} finding(s)</p></div>
+                      {checks.map((check, index) => <div className="admin-security-thread-message" key={check.id || check.name || index}><small>{check.name || check.label || ('Check ' + (index + 1))} · {check.status || check.result || 'completed'}</small><p>{check.details || check.message || check.description || 'Completed; no extra detail recorded.'}</p></div>)}
+                    </div>
+                  })()}
+                </section>
+
+                <section className="admin-section">
+                  <h3>🧪 Playwright scan history</h3>
+                  <p className="admin-settings-note">Recent workflow runs. Open any run to see test totals, job steps and the exact error excerpt.</p>
+                  <div className="admin-playwright-history">
+                    {playwrightHistory.map(run => <button type="button" key={run.id} className={'admin-playwright-history-item' + (selectedPlaywrightRunId === run.id ? ' is-active' : '')} onClick={() => void loadPlaywrightRunDetails(run.id)}>
+                      <span><b>Run #{run.runNumber}</b><small>{run.event || 'workflow'} · {run.branch || 'main'} · {run.createdAt ? new Date(run.createdAt).toLocaleString() : '—'}</small></span>
+                      <strong className={run.conclusion === 'success' ? 'is-pass' : run.conclusion === 'failure' ? 'is-fail' : ''}>{run.status === 'completed' ? run.conclusion || 'completed' : run.status}</strong>
+                    </button>)}
+                    {!playwrightHistory.length && <div className="admin-empty">No Playwright history available.</div>}
+                  </div>
+                  {selectedPlaywrightRunId && <div className="admin-security-thread admin-playwright-detail">
+                    {playwrightDetailLoading ? <p>Loading run details…</p> : playwrightDetail?.error ? <p>{playwrightDetail.error}</p> : playwrightDetail ? <>
+                      <h4>🧪 Run #{playwrightDetail.run?.runNumber || selectedPlaywrightRunId}</h4>
+                      <div className="admin-security-thread-message"><small>TEST SUMMARY</small><p>{playwrightDetail.tests ? (playwrightDetail.tests.passed + ' passed · ' + playwrightDetail.tests.failed + ' failed · ' + playwrightDetail.tests.skipped + ' skipped') : 'Test totals unavailable in run logs.'}</p></div>
+                      {(playwrightDetail.jobs || []).map(job => <div className="admin-security-thread-message" key={job.id}><small>{job.name} · {job.conclusion || job.status}</small><p>{(job.steps || []).map(step => step.name + ': ' + (step.conclusion || step.status)).join(' · ') || 'No step details.'}</p></div>)}
+                      {playwrightDetail.failureSummary && <div className="admin-security-thread-message admin-security-thread-action"><small>FAILED TEST / ERROR</small><pre>{playwrightDetail.failureSummary}</pre></div>}
+                      {playwrightDetail.run?.htmlUrl && <a href={playwrightDetail.run.htmlUrl} target="_blank" rel="noreferrer">Open full GitHub Actions report ↗</a>}
+                    </> : null}
+                  </div>}
                 </section>
 
                 <section className="admin-section">
