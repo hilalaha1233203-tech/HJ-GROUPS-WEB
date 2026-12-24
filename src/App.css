@@ -8368,3 +8368,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .admin-playwright-history-item>strong.is-fail{color:#ff9292}
 .admin-playwright-detail a{color:#b9c0ff;font-size:12px;text-decoration:underline}
 @media(max-width:650px){.admin-security-finding-toggle{padding:13px}.admin-security-thread-message{max-width:100%}.admin-playwright-history-item{align-items:flex-start;flex-direction:column}.admin-security-stat-hint{font-size:9px}}
+
+
+.admin-playwright-progress{margin:14px 0;padding:13px 14px;border:1px solid rgba(124,131,255,.16);border-radius:13px;background:rgba(124,131,255,.035)}
+.admin-playwright-progress-head{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.admin-playwright-progress-head strong{font-size:12px;color:#e7e9f5}
+.admin-playwright-progress-head span{font-size:11px;color:#aeb5ff;font-variant-numeric:tabular-nums}
+.admin-playwright-progress-track{height:7px;margin:10px 0 7px;overflow:hidden;border-radius:99px;background:rgba(255,255,255,.08)}
+.admin-playwright-progress-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#6475e8,#7c83ff);transition:width .2s ease}
+.admin-playwright-progress>small{color:#8f99b3;font-size:10px}
+.admin-playwright-progress-steps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.admin-playwright-progress-steps span{padding:5px 8px;border:1px solid rgba(255,255,255,.07);border-radius:8px;background:rgba(255,255,255,.025);color:#9da6bc;font-size:9px}
+.admin-playwright-progress-steps .step-success,.admin-playwright-progress-steps .step-completed{color:#83dca7;border-color:rgba(131,220,167,.18)}
+.admin-playwright-progress-steps .step-failure{color:#ff9a9a;border-color:rgba(255,154,154,.2)}
+.admin-playwright-progress-steps .step-in_progress{color:#c5c9ff;border-color:rgba(124,131,255,.25)}
+@media(max-width:650px){.admin-playwright-progress{padding:11px}.admin-playwright-progress-head{align-items:flex-start;flex-direction:column}}
