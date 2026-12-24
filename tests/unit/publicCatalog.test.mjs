@@ -224,7 +224,7 @@ test('fresh public-catalog refresh bypasses and replaces the canonical edge cach
   const originalCaches = globalThis.caches
   const cache = makeCache()
   const oldCatalog = { ...emptyCatalog, stories: [{ id: 1, title: 'stale' }] }
-  await cache.put(new Request('https://catalog-fresh.test/api/public-catalog'), new Response(JSON.stringify(oldCatalog)))
+  await cache.put(new Request('https://catalog-fresh.test/api/public-catalog?catalog_version=3'), new Response(JSON.stringify(oldCatalog)))
   let fetchCalls = 0
   globalThis.caches = { default: cache }
   globalThis.fetch = async () => {
@@ -241,7 +241,7 @@ test('fresh public-catalog refresh bypasses and replaces the canonical edge cach
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('X-HJ-Public-Catalog-Cache'), 'MISS')
     assert.equal(fetchCalls, 5)
-    const canonical = await cache.match(new Request('https://catalog-fresh.test/api/public-catalog'))
+    const canonical = await cache.match(new Request('https://catalog-fresh.test/api/public-catalog?catalog_version=3'))
     assert.ok(canonical)
     assert.deepEqual(await canonical.json(), emptyCatalog)
   } finally {
