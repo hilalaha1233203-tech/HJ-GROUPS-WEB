@@ -12,15 +12,24 @@ on:
       - "playwright.config.*"
       - ".github/workflows/playwright.yml"
   workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Safe scan avoids live cold-cache media traffic; full runs the complete E2E suite.'
+        required: true
+        default: safe
+        type: choice
+        options:
+          - safe
+          - full
   schedule:
     - cron: '30 14 * * *'
 
 jobs:
   e2e:
-    if: github.event_name != 'pull_request' || contains(fromJSON('[25,32,33,34,35,38,40,41,42,43,44,46,47,48,49,52,53,60]'), github.event.pull_request.number)
+    if: github.event_name != 'pull_request' || contains(fromJSON('[25,32,33,34,35,38,40,41,42,43,44,46,47,48,49,52,53,60,67]'), github.event.pull_request.number)
     runs-on: ubuntu-latest
     env:
-      PLAYWRIGHT_BASE_URL: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 32 && 'https://feat-playback-session-guard.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 33 && 'https://fix-e2e-shortener-noop-analy.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 34 && 'https://fix-legacy-episode-catalog-d.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 35 && 'https://fix-playback-switch-stale-pa.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 38 && 'https://test-player-autoplay-regress.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 40 && 'https://test-protected-playback-diag.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 41 && 'https://fix-episode-switch-position.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 42 && 'https://fix-analytics-picker-tts-dev.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 43 && 'https://fix-player-navigation-stall.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 44 && 'https://fb6c3638.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 46 && 'https://fix-e2e-analytics-story-id-r.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 47 && 'https://c0b57fb2.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 48 && 'https://fix-admin-content-shortcuts.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 49 && 'https://fix-launch-dashboard-playwri.hj-groups-web.pages.dev' || github.event.pull_request.number == 52 && 'https://fix-admin-content-studio-sho.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 53 && 'https://fix-support-report-native-sh.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 60 && 'https://test-admin-analytics-dynamic.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && 'https://feat-hj-ui-refresh-20261219.hj-groups-web.pages.dev' || 'https://hj-groups-web.pages.dev' }}
+      PLAYWRIGHT_BASE_URL: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 32 && 'https://feat-playback-session-guard.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 33 && 'https://fix-e2e-shortener-noop-analy.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 34 && 'https://fix-legacy-episode-catalog-d.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 35 && 'https://fix-playback-switch-stale-pa.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 38 && 'https://test-player-autoplay-regress.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 40 && 'https://test-protected-playback-diag.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 41 && 'https://fix-episode-switch-position.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 42 && 'https://fix-analytics-picker-tts-dev.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 43 && 'https://fix-player-navigation-stall.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 44 && 'https://fb6c3638.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 46 && 'https://fix-e2e-analytics-story-id-r.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 47 && 'https://c0b57fb2.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 48 && 'https://fix-admin-content-shortcuts.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 49 && 'https://fix-launch-dashboard-playwri.hj-groups-web.pages.dev' || github.event.pull_request.number == 52 && 'https://fix-admin-content-studio-sho.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 53 && 'https://fix-support-report-native-sh.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 60 && 'https://test-admin-analytics-dynamic.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && github.event.pull_request.number == 67 && 'https://integration-admin-unlock-rec.hj-groups-web.pages.dev' || github.event_name == 'pull_request' && 'https://feat-hj-ui-refresh-20261219.hj-groups-web.pages.dev' || 'https://hj-groups-web.pages.dev' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -61,13 +70,16 @@ jobs:
           STRICT_QA: 'true'
           STRICT_TTS_QA: 'false'
           E2E_PREVIEW_NO_SERVICE_KEY: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
-          E2E_MOCK_ADMIN_ANALYTICS: ${{ github.event_name == 'pull_request' && (github.event.pull_request.number == 44 || github.event.pull_request.number == 46 || github.event.pull_request.number == 48 || github.event.pull_request.number == 52) && 'true' || 'false' }}
+          E2E_MOCK_ADMIN_ANALYTICS: ${{ (github.event_name == 'pull_request' && (github.event.pull_request.number == 44 || github.event.pull_request.number == 46 || github.event.pull_request.number == 48 || github.event.pull_request.number == 52)) && 'true' || (github.event_name == 'workflow_dispatch' && github.event.inputs.profile != 'full') && 'true' || 'false' }}
           E2E_PREVIEW_CORS_EXPECTED: ${{ github.event_name == 'pull_request' && 'false' || 'true' }}
           E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
           PLAYWRIGHT_STREAMING_URL: https://hj-telegram-streaming.hilalaha1233203.workers.dev
         run: |
-          if [[ "${{ github.event_name }}" == "pull_request" && "${{ github.event.pull_request.number }}" == "53" ]]; then
+          if [[ "${{ github.event_name }}" == "pull_request" && "${{ github.event.pull_request.number }}" == "67" ]]; then
+            # PR 67 gets one bounded home-shell browser smoke; do not exercise cold-cache media or the full suite.
+            npx playwright test tests/e2e/site-health.spec.js -g "home shell loads"
+          elif [[ "${{ github.event_name }}" == "pull_request" && "${{ github.event.pull_request.number }}" == "53" ]]; then
             npx playwright test tests/e2e/support-report-share.spec.js
           elif [[ "${{ github.event_name }}" == "pull_request" && "${{ github.event.pull_request.number }}" == "46" ]]; then
             # PR 46 is a focused assertion correction; validate the admin health suite on its isolated preview.
@@ -80,8 +92,17 @@ jobs:
             npx playwright test tests/e2e/admin-health.spec.js tests/e2e/site-health.spec.js
           elif [[ "${{ github.event_name }}" == "pull_request" && ( "${{ github.event.pull_request.number }}" == "38" || "${{ github.event.pull_request.number }}" == "40" || "${{ github.event.pull_request.number }}" == "41" || "${{ github.event.pull_request.number }}" == "43" ) ]]; then
             npx playwright test tests/e2e/admin-health.spec.js tests/e2e/player-autoplay-regression.spec.js tests/e2e/site-health.spec.js
-          else
+          elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ github.event.inputs.profile }}" == "full" ]]; then
             npm run test:e2e
+          elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            # The Admin dashboard button runs a bounded public + admin health scan.
+            # It deliberately excludes protected cold-cache playback to protect free-tier media egress.
+            npx playwright test tests/e2e/admin-health.spec.js tests/e2e/site-health.spec.js
+          elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            npm run test:e2e
+          else
+            # Scheduled and main-branch health checks stay media-free by default.
+            npx playwright test tests/e2e/site-health.spec.js
           fi
 
       - name: Upload test artifacts

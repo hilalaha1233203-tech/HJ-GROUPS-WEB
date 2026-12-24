@@ -354,6 +354,13 @@ function AdminPanel({
   const [manualSecurityResult, setManualSecurityResult] = useState(null)
   const [securityProgress, setSecurityProgress] = useState({ progress_percent: 0, completed_checks: 0, total_checks: 0, current_check: null, checks: [] })
   const [playwrightState, setPlaywrightState] = useState({ status: 'not_run', run: null, tests: null, jobs: [], error: '' })
+  const [playwrightHistory, setPlaywrightHistory] = useState([])
+  const [selectedPlaywrightRunId, setSelectedPlaywrightRunId] = useState(null)
+  const [playwrightDetail, setPlaywrightDetail] = useState(null)
+  const [playwrightDetailLoading, setPlaywrightDetailLoading] = useState(false)
+  const [securityFilter, setSecurityFilter] = useState('')
+  const [selectedSecurityFindingId, setSelectedSecurityFindingId] = useState(null)
+  const [selectedSecurityScanId, setSelectedSecurityScanId] = useState(null)
   const [playwrightLoading, setPlaywrightLoading] = useState(false)
   const [analyticsData, setAnalyticsData] = useState(null)
   const [analyticsStorySearch, setAnalyticsStorySearch] = useState('')
@@ -523,7 +530,7 @@ function AdminPanel({
     }
   }
 
-  const callAdminPlaywright = useCallback(async (action) => {
+  const callAdminPlaywright = useCallback(async (action, extra = {}) => {
     const { data: { session } = {} } = await supabase.auth.getSession()
     if (!session?.access_token) throw new Error('Admin session is unavailable.')
     const response = await fetch('/api/admin/playwright', {
@@ -533,7 +540,7 @@ function AdminPanel({
         'Content-Type': 'application/json',
         Authorization: 'Bearer ' + session.access_token,
       },
-      body: JSON.stringify({ action }),
+      body: JSON.stringify({ action, ...extra }),
       cache: 'no-store',
     })
     const payload = await response.json().catch(() => null)
@@ -560,6 +567,7 @@ function AdminPanel({
         error: '',
         browserCoverage: data?.browserCoverage || [],
       })
+      setPlaywrightHistory(Array.isArray(data?.history) ? data.history : [])
     } catch (error) {
       const payload = error?.payload
       if (payload?.status === 'not_configured') {
@@ -571,6 +579,29 @@ function AdminPanel({
       setPlaywrightLoading(false)
     }
   }, [callAdminPlaywright])
+
+  const loadPlaywrightRunDetails = async (runId) => {
+    if (!runId || playwrightDetailLoading) return
+    setSelectedPlaywrightRunId(runId)
+    setPlaywrightDetail(null)
+    setPlaywrightDetailLoading(true)
+    try {
+      setPlaywrightDetail(await callAdminPlaywright('details', { runId }))
+    } catch (error) {
+      setPlaywrightDetail({ error: String(error?.message || 'Run details unavailable.') })
+    } finally {
+      setPlaywrightDetailLoading(false)
+    }
+  }
+
+  const getPlaywrightProgress = () => {
+    const steps = (playwrightState.jobs || []).flatMap(job => job.steps || [])
+    const completed = steps.filter(step => step.status === 'completed').length
+    const total = steps.length
+    const current = steps.find(step => step.status === 'in_progress') || null
+    const finished = ['passed', 'failed'].includes(playwrightState.status)
+    return { steps, completed, total, current, percent: total ? Math.round((completed / total) * 100) : finished ? 100 : 0 }
+  }
 
   const runPlaywrightCheck = async () => {
     if (playwrightLoading || ['queued', 'running', 'in_progress'].includes(playwrightState.status)) return
@@ -2600,7 +2631,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                 <div>
                   <div className="admin-eyebrow">REAL BROWSER VERIFICATION</div>
                   <h3>🧪 Browser / Playwright Verification</h3>
-                  <p>Uses the existing <code>.github/workflows/playwright.yml</code> workflow. No simulated PASS results.</p>
+                  <p>Uses the real GitHub Actions workflow. Dashboard scans run bounded public/admin checks by default; full cold-cache media playback stays in the separate full profile. No simulated PASS results.</p>
                 </div>
                 <div className={`admin-security-playwright-badge status-${String(playwrightState.status || 'not_run').toLowerCase()}`}>
                   {playwrightState.status === 'passed' ? '🟢 Passed'
@@ -2630,6 +2661,23 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                 <p className="auth-error" role="alert">{playwrightState.error}</p>
               )}
 
+              {(() => {
+                const progress = getPlaywrightProgress()
+                return <div className="admin-playwright-progress">
+                  <div className="admin-playwright-progress-head">
+                    <strong>Workflow progress</strong>
+                    <span>{progress.total ? progress.completed + '/' + progress.total + ' steps' : ['passed', 'failed'].includes(playwrightState.status) ? 'Completed' : 'Waiting for runner'}</span>
+                  </div>
+                  <div className="admin-playwright-progress-track"><span style={{ width: progress.percent + '%' }} /></div>
+                  <small>{progress.current ? 'Current: ' + progress.current.name : progress.total && progress.completed === progress.total ? 'All workflow steps completed' : 'Progress updates from the real GitHub Actions job.'}</small>
+                  {progress.steps.length > 0 && <div className="admin-playwright-progress-steps">
+                    {progress.steps.map((step, index) => <span key={step.number || index} className={'step-' + (step.conclusion || step.status || 'pending')}>
+                      {step.conclusion === 'success' ? '✓' : step.status === 'in_progress' ? '↻' : step.conclusion === 'failure' ? '✕' : step.conclusion === 'skipped' ? '–' : '○'} {step.name}
+                    </span>)}
+                  </div>}
+                </div>
+              })()}
+
               {playwrightState.status === 'not_configured' && (
                 <p className="admin-settings-note">
                   The real GitHub Actions controller needs <code>HJ_GITHUB_ACTIONS_TOKEN</code> as a Cloudflare Pages Production secret. Use a repository-scoped token with Actions read/write access; never expose it through a VITE_ variable.
@@ -2657,47 +2705,52 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
               <>
                 <div className="admin-stat-grid">
                   {[
-                    ['🧾', 'Recorded Findings', securityFindings.length],
-                    ['🔴', 'Open Critical', securityFindings.filter(f => f.severity === 'critical' && f.status !== 'closed').length],
-                    ['🟠', 'Open High', securityFindings.filter(f => f.severity === 'high' && f.status !== 'closed').length],
-                    ['🟡', 'Open Medium', securityFindings.filter(f => f.severity === 'medium' && f.status !== 'closed').length],
-                    ['🔵', 'Open Low', securityFindings.filter(f => f.severity === 'low' && f.status !== 'closed').length],
-                    ['✓', 'Fixed / Closed', securityFindings.filter(f => ['fixed', 'retested', 'closed'].includes(f.status)).length],
-                  ].map(([i, l, v]) => (
-                    <div className="admin-stat-card" key={l}><span className="admin-stat-icon">{i}</span><small>{l}</small><strong>{v}</strong></div>
+                    ['🧾', 'Recorded Findings', securityFindings.length, ''],
+                    ['🔴', 'Open Critical', securityFindings.filter(f => f.severity === 'critical' && !['closed', 'fixed', 'retested'].includes(f.status)).length, 'critical'],
+                    ['🟠', 'Open High', securityFindings.filter(f => f.severity === 'high' && !['closed', 'fixed', 'retested'].includes(f.status)).length, 'high'],
+                    ['🟡', 'Open Medium', securityFindings.filter(f => f.severity === 'medium' && !['closed', 'fixed', 'retested'].includes(f.status)).length, 'medium'],
+                    ['🔵', 'Open Low', securityFindings.filter(f => f.severity === 'low' && !['closed', 'fixed', 'retested'].includes(f.status)).length, 'low'],
+                    ['✓', 'Fixed / Closed', securityFindings.filter(f => ['fixed', 'retested', 'closed'].includes(f.status)).length, 'closed'],
+                  ].map(([i, l, v, filter]) => (
+                    <button type="button" className={`admin-stat-card admin-security-stat-button${securityFilter === filter ? ' is-active' : ''}`} key={l} aria-pressed={securityFilter === filter} onClick={() => { setSecurityFilter(filter); setSelectedSecurityFindingId(null) }}>
+                      <span className="admin-stat-icon">{i}</span><small>{l}</small><strong>{v}</strong><span className="admin-security-stat-hint">View details ↗</span>
+                    </button>
                   ))}
                 </div>
 
                 <div className="admin-security-filters">
-                  <select aria-label="Severity filter" onChange={e => document.querySelectorAll('[data-security-row]').forEach(el => { el.hidden = !!e.target.value && el.dataset.severity !== e.target.value })}>
-                    <option value="">All severities</option>
-                    <option value="critical">Critical</option>
-                    <option value="high">High</option>
-                    <option value="medium">Medium</option>
-                    <option value="low">Low</option>
-                    <option value="informational">Informational</option>
+                  <select aria-label="Severity filter" value={securityFilter} onChange={e => { setSecurityFilter(e.target.value); setSelectedSecurityFindingId(null) }}>
+                    <option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option>
+                    <option value="medium">Medium</option><option value="low">Low</option><option value="informational">Informational</option>
+                    <option value="closed">Fixed / Closed</option>
                   </select>
                 </div>
 
                 <div className="admin-security-list">
                   <p className="admin-settings-note">Finding history includes earlier detections. Records stay open until independently retested and explicitly closed.</p>
-                  {securityFindings.map(f => (
+                  {securityFindings.filter(f => securityFilter === 'closed'
+                    ? ['fixed', 'retested', 'closed'].includes(f.status)
+                    : securityFilter ? f.severity === securityFilter && !['closed', 'fixed', 'retested'].includes(f.status) : true
+                  ).map(f => (
                     <article key={f.id} data-security-row data-severity={f.severity} className="admin-security-finding">
-                      <header>
-                        <strong>{({ critical: '🔴 Critical', high: '🟠 High', medium: '🟡 Medium', low: '🔵 Low', informational: '🟢 Informational' })[f.severity] || f.severity}</strong>
-                        <span>{String(f.status || 'new').replace('_', ' ')}</span>
-                      </header>
-                      <h3>{f.description}</h3>
-                      <p><b>Component:</b> {f.component} · <b>Location:</b> {f.location || 'Not specified'}</p>
-                      <p><b>Impact:</b> {f.impact || 'Not provided'}</p>
-                      <p><b>Evidence:</b> {f.evidence || 'Not provided'}</p>
-                      <p><b>Root cause:</b> {f.root_cause || 'Not verified'}</p>
-                      <p><b>Recommended fix:</b> {f.recommended_fix || 'Not provided'}</p>
-                      <p><b>Verification:</b> {f.verification || 'Retest after remediation.'}</p>
-                      <small>First: {f.first_detected_at ? new Date(f.first_detected_at).toLocaleString() : '—'} · Last: {f.last_detected_at ? new Date(f.last_detected_at).toLocaleString() : '—'} · Recurrences: {f.recurring_count || 1}</small>
+                      <button type="button" className="admin-security-finding-toggle" aria-expanded={selectedSecurityFindingId === f.id} onClick={() => setSelectedSecurityFindingId(current => current === f.id ? null : f.id)}>
+                        <span className="admin-security-finding-title">
+                          <strong>{({ critical: '🔴 Critical', high: '🟠 High', medium: '🟡 Medium', low: '🔵 Low', informational: '🟢 Informational' })[f.severity] || f.severity}</strong>
+                          <b>{f.description}</b><small>{f.component} · {String(f.status || 'new').replace('_', ' ')} · {f.recurring_count || 1} detection(s)</small>
+                        </span><span className="admin-security-expand-mark">{selectedSecurityFindingId === f.id ? '−' : '+'}</span>
+                      </button>
+                      {selectedSecurityFindingId === f.id && <div className="admin-security-thread">
+                        <div className="admin-security-thread-message"><small>COMPONENT / LOCATION</small><p>{f.component} · {f.location || 'Not specified'}</p></div>
+                        <div className="admin-security-thread-message"><small>IMPACT</small><p>{f.impact || 'Not provided'}</p></div>
+                        <div className="admin-security-thread-message"><small>EVIDENCE</small><p>{f.evidence || 'Not provided'}</p></div>
+                        <div className="admin-security-thread-message"><small>ROOT CAUSE</small><p>{f.root_cause || 'Not verified'}</p></div>
+                        <div className="admin-security-thread-message"><small>RECOMMENDED FIX</small><p>{f.recommended_fix || 'Not provided'}</p></div>
+                        <div className="admin-security-thread-message"><small>VERIFICATION</small><p>{f.verification || 'Retest after remediation.'}</p></div>
+                        <small className="admin-security-thread-meta">First: {f.first_detected_at ? new Date(f.first_detected_at).toLocaleString() : '—'} · Last: {f.last_detected_at ? new Date(f.last_detected_at).toLocaleString() : '—'}</small>
+                      </div>}
                     </article>
                   ))}
-                  {!securityFindings.length && <div className="admin-empty">No recorded findings yet. Run a manual security check to populate the report.</div>}
+                  {!securityFindings.filter(f => securityFilter === 'closed' ? ['fixed', 'retested', 'closed'].includes(f.status) : securityFilter ? f.severity === securityFilter && !['closed', 'fixed', 'retested'].includes(f.status) : true).length && <div className="admin-empty">No findings in this view. Select another category or run a new scan.</div>}
                 </div>
 
                 <section className="admin-section">
@@ -2707,24 +2760,47 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       <thead><tr><th>Check</th><th>Time</th><th>Result</th><th>Findings</th></tr></thead>
                       <tbody>
                         {securityScans.map(s => (
-                          <tr key={s.id}>
-                            <td>🔐 Security Scan</td>
-                            <td>{new Date(s.started_at).toLocaleString()}</td>
+                          <tr key={s.id} className="admin-security-history-row" onClick={() => setSelectedSecurityScanId(current => current === s.id ? null : s.id)} aria-expanded={selectedSecurityScanId === s.id}>
+                            <td>🔐 Security Scan</td><td>{new Date(s.started_at).toLocaleString()}</td>
                             <td>{s.status === 'failed' ? '🔴 FAILED' : s.status === 'running' ? '🔄 RUNNING' : s.summary?.overall === 'issues_found' ? '🔴 FAIL' : s.summary?.overall === 'warnings' ? '🟡 WARNING' : s.status === 'completed' && s.summary?.overall === 'secure' ? '🟢 PASS' : '⚪ UNKNOWN'}</td>
-                            <td>{s.summary?.finding_count ?? 0}</td>
+                            <td>{s.summary?.finding_count ?? 0} · Tap for details</td>
                           </tr>
                         ))}
-                        {playwrightState.run?.createdAt && (
-                          <tr>
-                            <td>🧪 Playwright</td>
-                            <td>{new Date(playwrightState.run.createdAt).toLocaleString()}</td>
-                            <td>{playwrightState.status === 'passed' ? '🟢 PASS' : playwrightState.status === 'failed' ? '🔴 FAIL' : '🟡 ' + String(playwrightState.status || 'RUNNING').toUpperCase()}</td>
-                            <td>{playwrightState.tests ? `${playwrightState.tests.passed} passed / ${playwrightState.tests.failed} failed / ${playwrightState.tests.skipped} skipped` : '—'}</td>
-                          </tr>
-                        )}
+
                       </tbody>
                     </table>
                   </div>
+                  {selectedSecurityScanId && (() => {
+                    const scan = securityScans.find(item => item.id === selectedSecurityScanId)
+                    if (!scan) return null
+                    const checks = Array.isArray(scan.summary?.checks) ? scan.summary.checks : []
+                    return <div className="admin-security-thread admin-security-scan-thread">
+                      <h4>🔐 Scan details · {new Date(scan.started_at).toLocaleString()}</h4>
+                      <div className="admin-security-thread-message"><small>RESULT</small><p>{scan.summary?.overall || scan.status} · {scan.summary?.finding_count ?? 0} finding(s)</p></div>
+                      {checks.map((check, index) => <div className="admin-security-thread-message" key={check.id || check.name || index}><small>{check.name || check.label || ('Check ' + (index + 1))} · {check.status || check.result || 'completed'}</small><p>{check.details || check.message || check.description || 'Completed; no extra detail recorded.'}</p></div>)}
+                    </div>
+                  })()}
+                </section>
+
+                <section className="admin-section">
+                  <h3>🧪 Playwright scan history</h3>
+                  <p className="admin-settings-note">Recent workflow runs. Open any run to see test totals, job steps and the exact error excerpt.</p>
+                  <div className="admin-playwright-history">
+                    {playwrightHistory.map(run => <button type="button" key={run.id} className={'admin-playwright-history-item' + (selectedPlaywrightRunId === run.id ? ' is-active' : '')} onClick={() => void loadPlaywrightRunDetails(run.id)}>
+                      <span><b>Run #{run.runNumber}</b><small>{run.event || 'workflow'} · {run.branch || 'main'} · {run.createdAt ? new Date(run.createdAt).toLocaleString() : '—'}</small></span>
+                      <strong className={run.conclusion === 'success' ? 'is-pass' : run.conclusion === 'failure' ? 'is-fail' : ''}>{run.status === 'completed' ? run.conclusion || 'completed' : run.status}</strong>
+                    </button>)}
+                    {!playwrightHistory.length && <div className="admin-empty">No Playwright history available.</div>}
+                  </div>
+                  {selectedPlaywrightRunId && <div className="admin-security-thread admin-playwright-detail">
+                    {playwrightDetailLoading ? <p>Loading run details…</p> : playwrightDetail?.error ? <p>{playwrightDetail.error}</p> : playwrightDetail ? <>
+                      <h4>🧪 Run #{playwrightDetail.run?.runNumber || selectedPlaywrightRunId}</h4>
+                      <div className="admin-security-thread-message"><small>TEST SUMMARY</small><p>{playwrightDetail.tests ? (playwrightDetail.tests.passed + ' passed · ' + playwrightDetail.tests.failed + ' failed · ' + playwrightDetail.tests.skipped + ' skipped') : 'Test totals unavailable in run logs.'}</p></div>
+                      {(playwrightDetail.jobs || []).map(job => <div className="admin-security-thread-message" key={job.id}><small>{job.name} · {job.conclusion || job.status}</small><p>{(job.steps || []).map(step => step.name + ': ' + (step.conclusion || step.status)).join(' · ') || 'No step details.'}</p></div>)}
+                      {playwrightDetail.failureSummary && <div className="admin-security-thread-message admin-security-thread-action"><small>FAILED TEST / ERROR</small><pre>{playwrightDetail.failureSummary}</pre></div>}
+                      {playwrightDetail.run?.htmlUrl && <a href={playwrightDetail.run.htmlUrl} target="_blank" rel="noreferrer">Open full GitHub Actions report ↗</a>}
+                    </> : null}
+                  </div>}
                 </section>
 
                 <section className="admin-section">
@@ -3324,11 +3400,11 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                 <div className="admin-settings-form-grid">
                   <label>Provider
                     <select value={adminSettings.ads.provider} onChange={(e) => updateAdminSetting('ads', 'provider', e.target.value)}>
-                      <option value="">Select provider</option><option value="google">Google Ad Manager / AdSense</option><option value="admob">Google AdMob</option><option value="unity">Unity Ads</option><option value="applovin">AppLovin</option><option value="custom">Custom provider</option>
+                      <option value="">Select provider</option><option value="google">Google Ad Manager (Web rewarded)</option>
                     </select>
                   </label>
-                  <label>Publisher / App ID<input value={adminSettings.ads.publisherId} onChange={(e) => updateAdminSetting('ads', 'publisherId', e.target.value)} placeholder="Publisher / App ID" /></label>
-                  <label>Rewarded Ad Unit ID<input value={adminSettings.ads.rewardedAdUnitId} onChange={(e) => updateAdminSetting('ads', 'rewardedAdUnitId', e.target.value)} placeholder="Rewarded placement ID" /></label>
+                  <label>Rewarded Ad Unit Path<input value={adminSettings.ads.rewardedAdUnitId} onChange={(e) => updateAdminSetting('ads', 'rewardedAdUnitId', e.target.value)} placeholder="/1234567/hj_groups_rewarded" /></label>
+                  <small className="admin-settings-note">This website integration supports Google Ad Manager web rewarded ads (GPT). Enter the full unit path in /network-code/ad-unit format. AdSense Auto ads and AdMob app IDs are not compatible here. Keep Ads disabled until your Google Ad Manager rewarded inventory is configured.</small>
                   <label>Interstitial Ad Unit ID<input value={adminSettings.ads.interstitialAdUnitId} onChange={(e) => updateAdminSetting('ads', 'interstitialAdUnitId', e.target.value)} placeholder="Optional interstitial ID" /></label>
                   <label>Unlock duration (minutes)<input type="number" min="1" max="1440" value={adminSettings.ads.unlockDurationMinutes} onChange={(e) => updateAdminSetting('ads', 'unlockDurationMinutes', Number(e.target.value) || 360)} /></label>
                   <label className="admin-settings-toggle">

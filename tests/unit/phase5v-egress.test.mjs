@@ -13,6 +13,21 @@ test('catalog client has no direct fallback, Realtime subscription, or polling',
   assert.doesNotMatch(source, /select\('\*'\)/)
 })
 
+test('public catalog fetch omits browser cookies, including shortener return cookies', async () => {
+  let requestOptions
+  const fetcher = createPublicCatalogFetcher({
+    fetchImpl: async (_url, options) => {
+      requestOptions = options
+      return new Response(JSON.stringify({ ok: true, stories: [] }), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      })
+    },
+  })
+  assert.equal((await fetcher()).ok, true)
+  assert.equal(requestOptions.credentials, 'omit')
+  assert.equal(requestOptions.method, 'GET')
+})
+
 test('402/429/5xx opens a five-minute circuit breaker without retries', async () => {
   for (const status of [402, 429, 503]) {
     let now = 1_000_000
@@ -169,6 +184,17 @@ test('authorization is no-store; failed upstream status is not cached', async ()
     if (oldCaches) Object.defineProperty(globalThis, 'caches', oldCaches)
     else delete globalThis.caches
   }
+})
+
+test('catalog load failure offers an explicit retry and does not show a false empty-catalog state', async () => {
+  const source = await readFile(new URL('../../src/App.jsx', import.meta.url), 'utf8')
+  assert.match(source, /const retryPublicCatalog = async \(\) =>/)
+  assert.match(source, /className="catalog-retry-button"/)
+  assert.match(source, /!catalogLoadWarning && searchedStories\.length === 0/)
+  assert.match(source, /PUBLIC_CATALOG_COOLDOWN/)
+  assert.match(source, /protect service quota/)
+  assert.doesNotMatch(source, /fetchTelegramContent\(\{\s*fresh:\s*true/)
+  assert.equal((source.match(/\) : !catalogLoadWarning \?/g) || []).length, 2)
 })
 
 test('audio preload remains disabled and friendly catalog warning is present', async () => {
