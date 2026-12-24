@@ -4306,7 +4306,7 @@ export function App() {
     storyId,
     contentType
   ) => {
-    if (canAccessContent(item, adsKey, storyId)) {
+    if (canAccessContent(item, adsKey, storyId, contentType)) {
       onGranted()
       return
     }
