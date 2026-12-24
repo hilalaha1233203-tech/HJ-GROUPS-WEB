@@ -43,36 +43,57 @@ function baseHeaders() {
   });
 }
 
+const PUBLIC_CATALOG_PAGE_SIZE = 1000;
+const PUBLIC_CATALOG_MAX_PAGES = 9;
+
 async function fetchTable(supabaseUrl, supabaseKey, table, columns) {
-  const params = new URLSearchParams({
-    select: columns.join(","),
-    order: "id.asc",
-  });
+  const rows = [];
 
-  const response = await fetch(
-    supabaseUrl.replace(/\/+$/, "") + "/rest/v1/" + table + "?" + params.toString(),
-    {
-      method: "GET",
-      headers: {
-        apikey: supabaseKey,
-        Accept: "application/json",
+  for (let page = 0; page < PUBLIC_CATALOG_MAX_PAGES; page += 1) {
+    const start = page * PUBLIC_CATALOG_PAGE_SIZE;
+    const params = new URLSearchParams({
+      select: columns.join(","),
+      order: "id.asc",
+      limit: String(PUBLIC_CATALOG_PAGE_SIZE),
+      offset: String(start),
+    });
+
+    const response = await fetch(
+      supabaseUrl.replace(/\/+$/, "") + "/rest/v1/" + table + "?" + params.toString(),
+      {
+        method: "GET",
+        headers: {
+          apikey: supabaseKey,
+          Accept: "application/json",
+        },
       },
-    },
+    );
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      if (
+        response.status === 404 &&
+        /could not find the table|schema cache|relation .* does not exist/i.test(body)
+      ) {
+        if (page === 0) return [];
+        throw new Error("Supabase " + table + " disappeared during catalog pagination");
+      }
+      throw new Error("Supabase " + table + " request failed: HTTP " + response.status);
+    }
+
+    const batch = await response.json();
+    if (!Array.isArray(batch)) {
+      throw new Error("Supabase " + table + " returned an invalid catalog page");
+    }
+    rows.push(...batch);
+
+    if (batch.length < PUBLIC_CATALOG_PAGE_SIZE) return rows;
+  }
+
+  throw new Error(
+    "Supabase " + table + " exceeded the public catalog pagination safety limit (" +
+    PUBLIC_CATALOG_PAGE_SIZE * PUBLIC_CATALOG_MAX_PAGES + " rows)",
   );
-
-  if (response.ok) {
-    return await response.json();
-  }
-
-  const body = await response.text().catch(() => "");
-  if (
-    response.status === 404 &&
-    /could not find the table|schema cache|relation .* does not exist/i.test(body)
-  ) {
-    return [];
-  }
-
-  throw new Error("Supabase " + table + " request failed: HTTP " + response.status);
 }
 
 export async function onRequestGet(context) {
@@ -92,6 +113,7 @@ export async function onRequestGet(context) {
   const isFresh = url.searchParams.has("refresh");
   const canonicalUrl = new URL(url);
   canonicalUrl.searchParams.delete("refresh");
+  canonicalUrl.searchParams.set("catalog_version", "3");
   const cacheKey = new Request(canonicalUrl.toString(), { method: "GET" });
   const cache = caches.default;
 
@@ -142,6 +164,7 @@ export async function onRequestGet(context) {
 
     const payload = {
       ok: true,
+      catalogVersion: 3,
       stories: Array.isArray(stories) ? stories : [],
       episodes: Array.isArray(episodes) ? episodes : [],
       // Telegram access hashes are account-session scoped; keep them out of public and R2-cached catalog payloads.
@@ -191,6 +214,7 @@ export async function onRequestGet(context) {
           const stale = JSON.parse(await object.text());
           if (
             stale?.ok === true &&
+            stale?.catalogVersion === 3 &&
             Array.isArray(stale.stories) &&
             Array.isArray(stale.episodes) &&
             Array.isArray(stale.books) &&
