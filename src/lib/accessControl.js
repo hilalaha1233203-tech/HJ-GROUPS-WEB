@@ -171,17 +171,25 @@ export function adsKeyFor(kind, ...ids) {
 
 export function canAccess(
   item,
-  { isAdmin, hasVipAccess = false, loggedIn = false, adsKey, purchasedStoryIds, storyId } = {}
+  { isAdmin, hasVipAccess = false, loggedIn = false, adsKey, purchasedStoryIds, storyId, temporaryFreeAccessIds, hasAllContentFreeAccess = false } = {}
 ) {
   if (!item) return false
   if (isAdmin) return true
   if (item.available === false) return false
 
-  // Temporary admin free-access grants are merged into the user's entitlement
-  // key set. The wildcard is issued only by the authenticated self-access API.
-  if (purchasedStoryIds?.has('*')) return true
-
   const types = resolveAccessType(item)
+  if (loggedIn && hasAllContentFreeAccess) return true
+  if (loggedIn && temporaryFreeAccessIds?.size) {
+    const episodeStoryId = storyId ?? item.story_id ?? item.storyId ?? item.video_story_id
+    const episodeNumber = item.number ?? item.episode_number
+    const episodeGrantKey = episodeStoryId != null && episodeNumber != null
+      ? String(episodeStoryId) + ':episode:' + String(episodeNumber)
+      : null
+    const grantCandidates = [storyId, item.story_id, item.storyId, item.video_story_id, item.id, episodeGrantKey]
+      .filter((value) => value !== undefined && value !== null && value !== '')
+      .map(String)
+    if (grantCandidates.some((key) => temporaryFreeAccessIds.has(key))) return true
+  }
   const requiresPurchase =
     types.includes('vip') ||
     types.includes('premium')
