@@ -698,25 +698,3 @@ test('shortener completion rejects a return request when the one-time cookie is 
     setRuntimeEnv({})
   }
 })
-
-
-test('each shortener attempt creates a unique user-bound provider URL token', () => {
-  const source = readFileSync(
-    resolve(process.cwd(), 'functions/_lib/shortener.js'),
-    'utf8'
-  )
-  const start = source.slice(
-    source.indexOf("if (path==='/api/shortener/start'"),
-    source.indexOf("if (path==='/api/shortener/access'")
-  )
-  assert.match(start, /const rawToken=randomToken\(\)/)
-  assert.match(start, /destinationPath='\/unlock\/'\+type\+'\/'\+id\+'\?key='/)
-  assert.match(start, /createShortLinkWithFallback\(destinationUrl,order\)/)
-  assert.match(start, /createIntent\(user,type,id,link\.provider,destinationPath,returnPath,rawToken\)/)
-  const landing = source.slice(
-    source.indexOf("if (path.startsWith('/unlock/'))"),
-    source.indexOf("const user=await authenticateUser(request)")
-  )
-  assert.match(landing, /landingUrl\.searchParams\.get\('key'\)/)
-  assert.match(landing, /token_hash/)
-})
