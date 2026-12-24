@@ -1361,11 +1361,11 @@ export function App() {
           cache: 'no-store',
         })
 
-        // A normal sign-in has no returned ad-unlock cookie. The endpoint
-        // answers 204 for that expected no-op; only parse a real completion payload.
+        // This effect runs only when shortener_return=1 is present. A 204
+        // therefore means the one-time return cookie was missing; keep the
+        // marker and surface the failure instead of silently treating it as done.
         if (response.status === 204) {
-          clearShortenerReturnMarker()
-          if (mounted) setShortenerReturnError('')
+          if (mounted) setShortenerReturnError('The provider returned, but the unlock confirmation cookie was missing. The episode is not confirmed unlocked. Do not repeat the shortener task; contact support with this message.')
           return
         }
         if (!response.ok) {
