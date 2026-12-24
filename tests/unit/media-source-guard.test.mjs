@@ -29,3 +29,12 @@ test('current media source guard rejects a source with a stale unlock ticket', (
     false,
   )
 })
+
+test('stale or failed network streams reconnect once on explicit resume', async () => {
+  const { shouldReconnectMediaStream } = await import('../../src/lib/mediaSourceGuard.js')
+  assert.equal(shouldReconnectMediaStream(2, 0, 0), true)
+  assert.equal(shouldReconnectMediaStream(0, 120_000, 0), true)
+  assert.equal(shouldReconnectMediaStream(0, 30_000, 0), false)
+  assert.equal(shouldReconnectMediaStream(4, 120_000, 0), false)
+  assert.equal(shouldReconnectMediaStream(2, 120_000, 1), false)
+})
