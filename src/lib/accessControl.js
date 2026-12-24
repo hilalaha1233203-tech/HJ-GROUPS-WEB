@@ -182,12 +182,14 @@ export function canAccess(
   if (loggedIn && temporaryFreeAccessIds?.size) {
     const episodeStoryId = storyId ?? item.story_id ?? item.storyId ?? item.video_story_id
     const episodeNumber = item.number ?? item.episode_number
-    const episodeGrantKey = episodeStoryId != null && episodeNumber != null
-      ? String(episodeStoryId) + ':episode:' + String(episodeNumber)
+    const normalizeGrantStoryId = (value) => String(value ?? '').replace(/^tg-(?:story|video)-/i, '')
+    const normalizedEpisodeStoryId = episodeStoryId == null ? null : normalizeGrantStoryId(episodeStoryId)
+    const episodeGrantKey = normalizedEpisodeStoryId && episodeNumber != null
+      ? normalizedEpisodeStoryId + ':episode:' + String(episodeNumber)
       : null
     const grantCandidates = [storyId, item.story_id, item.storyId, item.video_story_id, item.id, episodeGrantKey]
       .filter((value) => value !== undefined && value !== null && value !== '')
-      .map(String)
+      .map(normalizeGrantStoryId)
     if (grantCandidates.some((key) => temporaryFreeAccessIds.has(key))) return true
   }
   const requiresPurchase =
