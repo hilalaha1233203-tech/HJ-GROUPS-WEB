@@ -29,3 +29,12 @@ test('explicit player minimize collapses the full player without stopping playba
   assert.match(control, /title="Minimize player"/)
   assert.doesNotMatch(control, /setCurrentTrack|setCurrentEpisode|stopPlayback|pausePlayback|setPlaying\(false\)/)
 })
+
+test('episode playback ignores queued events from detached or replaced media sources', () => {
+  const app = read('src/App.jsx')
+  assert.match(app, /isCurrentMediaSource\(media, currentMediaSrc, window\.location\.href\)/)
+  assert.match(app, /const handleTimeUpdate =\s*\(event\) =>/)
+  assert.match(app, /const handleLoadedMetadata =\s*\(event\) =>/)
+  assert.match(app, /const handleMediaError = \(event\) =>/)
+  assert.match(app, /onError=\{handleMediaError\}/)
+})
