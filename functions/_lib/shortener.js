@@ -172,10 +172,46 @@ async function purchaseAccess(userId,row,type) {
   return (rows||[]).some((r)=>!r.expires_at || Date.parse(r.expires_at)>Date.now());
 }
 
+async function activeContentAccessGrant(userId,type,id,row) {
+  const now = new Date().toISOString();
+  let grants;
+  try {
+    grants = await supabaseJson('/rest/v1/user_content_access_grants', {
+      params: {
+        select: 'scope_type,content_type,story_id,episode_numbers,starts_at,expires_at',
+        user_id: 'eq.' + userId,
+        starts_at: 'lte.' + now,
+        expires_at: 'gt.' + now,
+        order: 'expires_at.asc',
+        limit: 200,
+      },
+    });
+  } catch {
+    // The migration is additive. If it has not been applied yet, preserve
+    // the existing VIP, purchase and shortener entitlement paths.
+    return null;
+  }
+  const storyId = type === 'audio' ? Number(row?.story_id)
+    : type === 'video' ? Number(row?.video_story_id)
+      : Number(id);
+  const episodeNumber = Number(row?.number ?? row?.episode_number);
+  for (const grant of Array.isArray(grants) ? grants : []) {
+    if (grant.scope_type === 'all') return { source: 'admin_free_access', expiresAt: grant.expires_at };
+    if (grant.content_type !== type || Number(grant.story_id) !== storyId) continue;
+    if (grant.scope_type === 'story') return { source: 'admin_free_access', expiresAt: grant.expires_at, storyId };
+    if (grant.scope_type === 'episodes' && Array.isArray(grant.episode_numbers) && grant.episode_numbers.map(Number).includes(episodeNumber)) {
+      return { source: 'admin_free_access', expiresAt: grant.expires_at, storyId, episodeNumber };
+    }
+  }
+  return null;
+}
+
 async function existingAccess(user,type,id,row,userId) {
   if (!user) return null;
   if (isAdminUser(user)) return { source:'admin', expiresAt:null };
   if (await hasActiveVipGrant(userId)) return { source:'admin_vip', expiresAt:null };
+  const freeGrant = await activeContentAccessGrant(userId,type,id,row);
+  if (freeGrant) return freeGrant;
   const short = await activeShortenerUnlock(userId,type,id,row);
   if (short?.expires_at) return {
     source:'shortener_unlock', expiresAt:short.expires_at,
