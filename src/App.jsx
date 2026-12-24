@@ -1785,6 +1785,7 @@ export function App() {
   const [telegramBooks, setTelegramBooks] = useState([])
   const [telegramVideoStories, setTelegramVideoStories] = useState([])
   const [catalogLoadWarning, setCatalogLoadWarning] = useState(false)
+  const [catalogRetrying, setCatalogRetrying] = useState(false)
 
   const publicTelegramStories = telegramStories.map((story) => ({
     ...story,
@@ -2506,6 +2507,25 @@ export function App() {
     setTelegramBooks(data.books)
     setTelegramVideoStories(data.videoStories)
     return data
+  }
+
+  const retryPublicCatalog = async () => {
+    if (catalogRetrying) return
+    setCatalogRetrying(true)
+    try {
+      const data = await fetchTelegramContent()
+      setTelegramStories(data.stories)
+      setTelegramBooks(data.books)
+      setTelegramVideoStories(data.videoStories)
+      setCatalogLoadWarning(false)
+    } catch (error) {
+      setCatalogLoadWarning(true)
+      if (error?.message !== 'PUBLIC_CATALOG_COOLDOWN') {
+        console.warn('Public story catalog retry failed.')
+      }
+    } finally {
+      setCatalogRetrying(false)
+    }
   }
 
   const addBook = async (book) => {
@@ -8574,7 +8594,15 @@ export function App() {
       <WebPushPrompt user={user} />
       {catalogLoadWarning && (
         <div className="catalog-load-warning" role="status" aria-live="polite">
-          The story catalog is temporarily unavailable. Some content may be missing; please refresh in a few minutes.
+          <span>The story catalog is temporarily unavailable. Try again in a moment.</span>
+          <button
+            type="button"
+            className="catalog-retry-button"
+            onClick={retryPublicCatalog}
+            disabled={catalogRetrying}
+          >
+            {catalogRetrying ? 'Retrying…' : 'Try again'}
+          </button>
         </div>
       )}
       <canvas
@@ -8973,7 +9001,7 @@ export function App() {
               />
             </div>
 
-            {searchedStories.length === 0 && (
+            {!catalogLoadWarning && searchedStories.length === 0 && (
               <div className="empty-state story-language-empty-state">
                 <span>🌐</span>
                 <h2>No audio stories found</h2>
