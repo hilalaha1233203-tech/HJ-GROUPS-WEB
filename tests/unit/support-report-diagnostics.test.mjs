@@ -32,9 +32,12 @@ test('player diagnostics include story, episode, Telegram source and media state
 })
 
 test('audio and video emit buffering, failure and playback lifecycle events', () => {
-  for (const eventName of ['onLoadStart', 'onCanPlay', 'onPlaying', 'onWaiting', 'onStalled', 'onError']) {
-    assert.ok(app.includes(eventName + '={handleMediaDiagnostic}') || app.includes(eventName + '={(event)'), 'missing media event: ' + eventName)
+  for (const eventName of ['onLoadStart', 'onCanPlay', 'onPlaying', 'onWaiting', 'onStalled']) {
+    assert.ok(app.includes(eventName + '={handleMediaDiagnostic}'), 'missing media event: ' + eventName)
   }
+  assert.match(app, /onError=\{handleMediaError\}/)
+  assert.match(app, /const handleMediaError = \(event\) =>/)
+  assert.match(app, /handleMediaDiagnostic\(event\)/)
   assert.match(app, /emitPlaybackDiagnostic\('play_rejected'/)
   assert.match(app, /emitPlaybackDiagnostic\('source_resolve_failed'/)
   assert.match(app, /emitPlaybackDiagnostic\('pause'/)
