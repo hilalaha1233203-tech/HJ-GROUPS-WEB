@@ -5,6 +5,7 @@ import ePub from 'epubjs'
 
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
+import { isCurrentMediaSource } from './lib/mediaSourceGuard.js'
 import { getAuthRedirectUrl } from './lib/authRedirect'
 import { PASSWORD_RESET_PATH, getAuthRecoveryParams, cleanAuthCallbackUrl } from './lib/authRecovery'
 import Auth from './Auth'
@@ -4543,6 +4544,8 @@ export function App() {
     const media = event?.currentTarget || getMediaElement()
     if (!media || media !== getMediaElement()) return
     const eventName = event?.type || 'media_event'
+    // Ignore queued events from a source that has already been detached or replaced.
+    if (!isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
     emitPlaybackDiagnostic(eventName, media)
 
     if (eventName === 'playing' || eventName === 'canplay' || eventName === 'timeupdate') {
@@ -5138,11 +5141,10 @@ export function App() {
   }
 
   const handleTimeUpdate =
-    () => {
-      const media =
-        getMediaElement()
+    (event) => {
+      const media = event?.currentTarget || getMediaElement()
 
-      if (!media) return
+      if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
 
       const nextTime = media.currentTime || 0
       setCurrentTime(nextTime)
@@ -5165,8 +5167,10 @@ export function App() {
       }
     }
 
-  const handleMediaPlay = () => {
-    emitPlaybackDiagnostic('play', getMediaElement())
+  const handleMediaPlay = (event) => {
+    const media = event?.currentTarget || getMediaElement()
+    if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+    emitPlaybackDiagnostic('play', media)
     const analyticsMedia = analyticsCurrentMediaRef.current
     const episode = analyticsMedia?.episode || currentEpisode
     const story = analyticsMedia?.story || currentStory
@@ -5190,11 +5194,19 @@ export function App() {
     void startMediaListener(Number.isFinite(mediaDuration) && mediaDuration > 0 ? mediaDuration : 0)
   }
 
-  const handleMediaPause = (event) => {
-    // Ignore a delayed pause from a previous audio/video element after the
-    // player has switched to the other media kind.
+  const handleMediaError = (event) => {
     const media = event?.currentTarget || getMediaElement()
-    if (!media || media !== getMediaElement() || !media.paused) return
+    if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+    handleMediaDiagnostic(event)
+    console.error('Media playback failed:', currentEpisode?.src)
+    clearMediaLoadingNotice()
+    setIsPlaying(false)
+  }
+
+  const handleMediaPause = (event) => {
+    // Ignore a delayed pause from a previous element or source.
+    const media = event?.currentTarget || getMediaElement()
+    if (!media || media !== getMediaElement() || !media.paused || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
     emitPlaybackDiagnostic('pause', media)
     // The shared element can dispatch a late pause for its previous source
     // after a newly selected episode has already resumed playback.
@@ -5202,12 +5214,11 @@ export function App() {
   }
 
   const handleLoadedMetadata =
-    () => {
-      const media =
-        getMediaElement()
+    (event) => {
+      const media = event?.currentTarget || getMediaElement()
 
+      if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
       clearMediaLoadingNotice()
-      if (!media) return
       emitPlaybackDiagnostic('loadedmetadata', media)
 
       setDuration(
@@ -5220,8 +5231,10 @@ export function App() {
     }
 
   const handleEnded =
-    () => {
-      emitPlaybackDiagnostic('ended', getMediaElement())
+    (event) => {
+      const media = event?.currentTarget || getMediaElement()
+      if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+      emitPlaybackDiagnostic('ended', media)
       void stopMediaListener()
       const analyticsMedia = analyticsCurrentMediaRef.current
       const episode = analyticsMedia?.episode || currentEpisode
@@ -8673,12 +8686,7 @@ export function App() {
             onEnded={
               handleEnded
             }
-            onError={(event) => {
-              handleMediaDiagnostic(event)
-              console.error('Media playback failed:', currentEpisode?.src)
-              clearMediaLoadingNotice()
-              setIsPlaying(false)
-            }}
+            onError={handleMediaError}
           />
         )}
 
@@ -8711,12 +8719,7 @@ export function App() {
             onEnded={
               handleEnded
             }
-             onError={(event) => {
-               handleMediaDiagnostic(event)
-               console.error('Media playback failed:', currentEpisode?.src)
-               clearMediaLoadingNotice()
-               setIsPlaying(false)
-             }}
+             onError={handleMediaError}
           />
         )}
 
@@ -10614,12 +10617,7 @@ export function App() {
                       }
                       onEnded={
                         handleEnded
-                      }
-                      onError={() => {
-                        console.error('Media playback failed:', currentEpisode?.src)
-                        clearMediaLoadingNotice()
-                         setIsPlaying(false)
-                      }}
+                      }331981onError={handleMediaError}
                     />
                   ) : (
                     <CoverImage
