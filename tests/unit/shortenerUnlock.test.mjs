@@ -659,6 +659,6 @@ test('Google Rewarded Ads configuration is explicitly limited to Google Ad Manag
   assert.match(panel, /\/network-code\/ad-unit/)
   assert.doesNotMatch(panel, /Google AdMob|Google Ad Manager \/ AdSense/)
   assert.equal((ads.match(/Configure a Google Ad Manager web rewarded unit path/g) || []).length, 2)
-  assert.equal((ads.split(String.raw\`!/^\/\d+\/[^\s]+$/\`).length - 1), 2)
+  assert.equal((ads.split("!/^\/\d+\/[^\s]+$/").length - 1), 2)
   assert.match(client, /Google Ad Manager web ad unit/)
 })
