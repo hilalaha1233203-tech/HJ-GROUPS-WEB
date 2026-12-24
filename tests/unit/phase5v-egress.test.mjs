@@ -176,6 +176,9 @@ test('catalog load failure offers an explicit retry and does not show a false em
   assert.match(source, /const retryPublicCatalog = async \(\) =>/)
   assert.match(source, /className="catalog-retry-button"/)
   assert.match(source, /!catalogLoadWarning && searchedStories\.length === 0/)
+  assert.match(source, /PUBLIC_CATALOG_COOLDOWN/)
+  assert.match(source, /protect service quota/)
+  assert.doesNotMatch(source, /fetchTelegramContent\(\{\s*fresh:\s*true/)
   assert.equal((source.match(/\) : !catalogLoadWarning \?/g) || []).length, 2)
 })
 
