@@ -84,7 +84,9 @@ export async function handleVipAdmin(request) {
     if (action === 'grant_content') {
       const scopeType = String(body?.scopeType || '').trim().toLowerCase();
       const contentType = body?.contentType == null ? null : String(body.contentType).trim().toLowerCase();
-      const storyId = body?.storyId == null || body.storyId === '' ? null : validPositiveId(body.storyId);
+      const storyIdText = String(body?.storyId ?? '').trim();
+      const storyIdMatch = storyIdText.match(/^(?:tg-(?:story|video)-)?(\\d+)$/i);
+      const storyId = storyIdMatch ? validPositiveId(storyIdMatch[1]) : null;
       const episodeNumbers = normalizeEpisodeNumbers(body?.episodeNumbers);
       const startsAt = body?.startsAt ? Date.parse(body.startsAt) : Date.now();
       const expiresAt = Date.parse(body?.expiresAt || '');
