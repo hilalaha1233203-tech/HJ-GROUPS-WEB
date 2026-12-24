@@ -408,9 +408,11 @@ export async function handleShortener(request) {
     if (path==='/api/shortener/complete' && request.method==='POST') {
       const cookies=parseCookies(request);
       const rawCode=String(cookies.hj_unlock_code||'').trim();
-      // Completion is probed after sign-in; absence of a return cookie is normal.
-      // Keep this idempotent no-op from surfacing as an HTTP 400 in ordinary sessions.
-      if (!rawCode) return new Response(null,{status:204,headers:{'Cache-Control':'no-store'}});
+      // This endpoint is called only after the /unlock redirect marked the URL
+      // with shortener_return=1. A missing completion cookie is therefore a
+      // failed return handshake, not an ordinary sign-in no-op. Never report
+      // success or clear the return marker when the one-time credential is absent.
+      if (!rawCode) return jsonResponse(request,400,{error:'Unlock return cookie is missing. The provider return was not verified; do not repeat the provider task yet.'});
       const secret=envString('UNLOCK_TOKEN_SECRET');
       if (!secret) return jsonResponse(request,503,{error:'Temporary unlock is not configured.'});
       const hash=await hmacHex(secret,rawCode);
