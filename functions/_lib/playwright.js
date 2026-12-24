@@ -143,7 +143,7 @@ export async function handleAdminPlaywright(request) {
   } catch {
     return jsonResponse(request, 400, { error: 'Invalid JSON request' });
   }
-  const action = body?.action === 'start' ? 'start' : 'status';
+  const action = body?.action === 'start' ? 'start' : body?.action === 'details' ? 'details' : 'status';
   if (!rateLimit(user.id, action)) {
     return jsonResponse(request, 429, { error: 'Playwright control is rate-limited. Please wait before trying again.' });
   }
