@@ -171,6 +171,13 @@ test('authorization is no-store; failed upstream status is not cached', async ()
   }
 })
 
+test('catalog load failure offers an explicit retry and does not show a false empty-catalog state', async () => {
+  const source = await readFile(new URL('../../src/App.jsx', import.meta.url), 'utf8')
+  assert.match(source, /const retryPublicCatalog = async \(\) =>/)
+  assert.match(source, /className="catalog-retry-button"/)
+  assert.match(source, /!catalogLoadWarning && searchedStories\.length === 0/)
+})
+
 test('audio preload remains disabled and friendly catalog warning is present', async () => {
   const source = await readFile(new URL('../../src/App.jsx', import.meta.url), 'utf8')
   assert.match(source, /<audio[\s\S]*?preload="none"/)
