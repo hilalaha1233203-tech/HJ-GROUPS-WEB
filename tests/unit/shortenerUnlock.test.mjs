@@ -572,6 +572,22 @@ test('Pages completion probe runs only after the verified shortener return redir
 })
 
 
+test('Pages shortener landing validates the one-time intent cookie without requiring a navigation bearer token', () => {
+  const handler = readFileSync(
+    resolve(process.cwd(), 'functions/_lib/shortener.js'),
+    'utf8'
+  )
+  const landingStart = handler.indexOf("if (path.startsWith('/unlock/'))")
+  const authStart = handler.indexOf("const user=await authenticateUser(request)", landingStart)
+  assert.ok(landingStart >= 0 && authStart > landingStart)
+  const landing = handler.slice(landingStart, authStart)
+  assert.match(landing, /hj_unlock_intent/)
+  assert.match(landing, /token_hash/)
+  assert.doesNotMatch(landing, /authenticateUser\(request\)/)
+  assert.match(handler, /if \(path==='\/api\/shortener\/complete' && request\.method==='POST'\)/)
+  assert.match(handler, /const user=await authenticateUser\(request\)/)
+})
+
 test('admin entitlement probes bypass user unlock ledger database reads', async () => {
   const { setRuntimeEnv } = await import('../../functions/_lib/runtime.js')
   const { handleAds } = await import('../../functions/_lib/ads.js')
