@@ -22,6 +22,15 @@ test('temporary story grant unlocks every protected item in only the selected st
   }), false)
 })
 
+test('temporary grants normalize catalog-prefixed Telegram story ids', () => {
+  assert.equal(canAccess({ id: 7001, story_id: 'tg-story-41', number: 8, accessType: 'premium' }, {
+    loggedIn: true, temporaryFreeAccessIds: new Set(['41']),
+  }), true)
+  assert.equal(canAccess({ id: 7001, story_id: 'tg-story-41', number: 8, accessType: 'ads' }, {
+    loggedIn: true, temporaryFreeAccessIds: new Set(['41:episode:8']),
+  }), true)
+})
+
 test('temporary episode grant unlocks only the selected episode numbers within its story', () => {
   const grants = new Set(['41:episode:5', '41:episode:12'])
   const options = { loggedIn: true, temporaryFreeAccessIds: grants }
