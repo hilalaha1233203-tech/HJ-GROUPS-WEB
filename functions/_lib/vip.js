@@ -66,7 +66,7 @@ export async function handleVipAdmin(request) {
 
   try {
     if (request.method === 'GET') {
-      const [users, grants, contentGrants] = await Promise.all([listUsers(), listGrants(), listContentGrants()]);
+      const [users, grants, contentGrants] = await Promise.all([listUsers(), listGrants(), listContentGrants().catch(() => [])]);
       return jsonResponse(request, 200, { ok: true, users, grants, contentGrants });
     }
     if (request.method !== 'POST') return jsonResponse(request, 405, { error: 'Method not allowed' }, { Allow: 'GET, POST' });
@@ -180,7 +180,7 @@ export async function handleVipSelf(request) {
     const now = new Date().toISOString();
     const [rows, contentGrants] = await Promise.all([
       supabaseJson('/rest/v1/user_vip_grants', { params: { select: 'expires_at', user_id: 'eq.' + user.id, limit: 1 } }),
-      supabaseJson('/rest/v1/user_content_access_grants', { params: { select: 'scope_type,content_type,story_id,episode_numbers,starts_at,expires_at', user_id: 'eq.' + user.id, starts_at: 'lte.' + now, expires_at: 'gt.' + now, limit: 200 } }),
+      supabaseJson('/rest/v1/user_content_access_grants', { params: { select: 'scope_type,content_type,story_id,episode_numbers,starts_at,expires_at', user_id: 'eq.' + user.id, starts_at: 'lte.' + now, expires_at: 'gt.' + now, limit: 200 } }).catch(() => []),
     ]);
     const row = Array.isArray(rows) ? rows[0] : null;
     const active = Boolean(row) && (!row.expires_at || Date.parse(row.expires_at) > Date.now());
