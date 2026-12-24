@@ -1251,6 +1251,8 @@ export function App() {
   const [unlockedAds, setUnlockedAds] =
     useState(() => loadUnlockedAds())
 
+  const [shortenerReturnError, setShortenerReturnError] = useState('')
+
   const [adModalOpen, setAdModalOpen] =
     useState(false)
 
@@ -1325,9 +1327,13 @@ export function App() {
   }, [user?.id])
 
   useEffect(() => {
-    if (!user?.id) return undefined
     const returnUrl = new URL(window.location.href)
     if (returnUrl.searchParams.get('shortener_return') !== '1') return undefined
+    if (!user?.id) {
+      setShortenerReturnError('Shortener task returned. Sign in to the same account to finish unlocking this episode.')
+      return undefined
+    }
+    setShortenerReturnError('Finishing your shortener unlock…')
     const clearShortenerReturnMarker = () => {
       const currentUrl = new URL(window.location.href)
       if (currentUrl.searchParams.get('shortener_return') !== '1') return
@@ -1343,7 +1349,10 @@ export function App() {
     const completeReturnedUnlock = async () => {
       try {
         const { data: { session } = {} } = await supabase.auth.getSession()
-        if (!session?.access_token) return
+        if (!session?.access_token) {
+          if (mounted) setShortenerReturnError('Your sign-in session is not ready. Tap Retry to finish the unlock; do not repeat the shortener task yet.')
+          return
+        }
 
         const response = await fetch('/api/shortener/complete', {
           method: 'POST',
@@ -1358,10 +1367,19 @@ export function App() {
           clearShortenerReturnMarker()
           return
         }
-        if (!response.ok) return
+        if (!response.ok) {
+          let detail = ''
+          try { detail = (await response.json())?.error || '' } catch {}
+          if (mounted) setShortenerReturnError(detail ? `Unlock could not be completed: ${detail}` : `Unlock could not be completed (HTTP ${response.status}). Tap Retry; do not repeat the provider task yet.`)
+          return
+        }
         const payload = await response.json()
-        if (!payload?.ok || !payload.expiresAt) return
+        if (!payload?.ok || !payload.expiresAt) {
+          if (mounted) setShortenerReturnError('The provider returned, but the server did not confirm the unlock. Tap Retry before starting another shortener task.')
+          return
+        }
         clearShortenerReturnMarker()
+        if (mounted) setShortenerReturnError('')
 
         if (payload?.source === 'shortener_unlock' || payload?.reusedExisting === false) {
           void trackUserActivity('shortener_unlock_completed', {
@@ -1400,6 +1418,7 @@ export function App() {
         }
       } catch (error) {
         console.warn('Temporary ad unlock completion failed:', error)
+        if (mounted) setShortenerReturnError('Network or server error while completing the unlock. Tap Retry; do not repeat the shortener task yet.')
       }
     }
 
@@ -8597,6 +8616,14 @@ export function App() {
   return (
     <div className={accountSettings.reducedMotion ? 'app reduced-motion' : 'app'}>
       <WebPushPrompt user={user} />
+      {shortenerReturnError && (
+        <div className="catalog-load-warning" role="status" aria-live="polite">
+          <span>{shortenerReturnError}</span>
+          <button type="button" className="catalog-retry-button" onClick={() => window.location.reload()}>
+            Retry unlock
+          </button>
+        </div>
+      )}
       {catalogLoadWarning && (
         <div className="catalog-load-warning" role="status" aria-live="polite">
           <span>{catalogRetryMessage || 'The story catalog is temporarily unavailable. Please try again shortly.'}</span>
