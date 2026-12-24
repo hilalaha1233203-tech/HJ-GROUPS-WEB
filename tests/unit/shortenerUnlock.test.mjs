@@ -559,18 +559,56 @@ test('Pages completion probe runs only after the verified shortener return redir
   assert.match(handler, /target\.searchParams\.set\('shortener_return','1'\)/)
   assert.match(app, /returnUrl\.searchParams\.get\('shortener_return'\) !== '1'/)
   assert.match(app, /currentUrl\.searchParams\.delete\('shortener_return'\)/)
-  assert.match(app, /if \(response\.status === 204\) \{\s*clearShortenerReturnMarker\(\)/)
+  assert.match(app, /if \(response\.status === 204\) \{[\s\S]*?unlock confirmation cookie was missing[\s\S]*?return/)
+  assert.match(handler, /if \(!rawCode\) return jsonResponse\(request,400,\{error:'Unlock return cookie is missing/)
   const completionEffect = app.slice(
     app.indexOf("const returnUrl = new URL(window.location.href)"),
     app.indexOf("/* =======================================================\\n     SEARCH", app.indexOf("const returnUrl = new URL(window.location.href)"))
   )
-  assert.match(
-    completionEffect,
-    /if \(!response\.ok\) return[\s\S]*?clearShortenerReturnMarker\(\)\s+if \(payload\?\.source/,
-    'transient completion errors must preserve the return marker for retry'
-  )
+  assert.match(completionEffect, /if \(!response\.ok\) \{[\s\S]*?setShortenerReturnError/)
+  assert.match(completionEffect, /if \(!session\?\.access_token\) \{[\s\S]*?setShortenerReturnError/)
+  assert.match(completionEffect, /catch \(error\) \{[\s\S]*?setShortenerReturnError/)
+  assert.match(app, /Retry unlock/)
+  assert.match(app, /window\.location\.reload\(\)/)
+  assert.match(completionEffect, /if \(!response\.ok\)[\s\S]*?return[\s\S]*?clearShortenerReturnMarker\(\)/)
 })
 
+
+test('Pages shortener landing validates the one-time intent cookie without requiring a navigation bearer token', () => {
+  const handler = readFileSync(
+    resolve(process.cwd(), 'functions/_lib/shortener.js'),
+    'utf8'
+  )
+  const landingStart = handler.indexOf("if (path.startsWith('/unlock/'))")
+  const authStart = handler.indexOf("const user=await authenticateUser(request)", landingStart)
+  assert.ok(landingStart >= 0 && authStart > landingStart)
+  const landing = handler.slice(landingStart, authStart)
+  assert.match(landing, /hj_unlock_intent/)
+  assert.match(landing, /token_hash/)
+  assert.doesNotMatch(landing, /authenticateUser\(request\)/)
+  assert.match(handler, /if \(path==='\/api\/shortener\/complete' && request\.method==='POST'\)/)
+  assert.match(handler, /const user=await authenticateUser\(request\)/)
+})
+
+test('protected-media access recognizes Google Rewarded Ads grants stored in ad_unlocks', () => {
+  const source = readFileSync(
+    resolve(process.cwd(), 'functions/_lib/shortener.js'),
+    'utf8'
+  )
+  assert.match(source, /async function activeRewardedAdUnlock\(userId,type,id,row\)/)
+  const helperStart = source.indexOf('async function activeRewardedAdUnlock')
+  const helperEnd = source.indexOf('async function purchaseAccess', helperStart)
+  const helper = source.slice(helperStart, helperEnd)
+  assert.match(helper, /\/rest\/v1\/ad_unlocks/)
+  assert.match(helper, /provider:'eq\.rewarded_ad'/)
+  assert.match(helper, /start_episode_number:'lte\.'\+episodeNumber/)
+  assert.match(helper, /end_episode_number:'gte\.'\+episodeNumber/)
+  const accessStart = source.indexOf('async function existingAccess')
+  const accessEnd = source.indexOf('async function findPermanentLink', accessStart)
+  const access = source.slice(accessStart, accessEnd)
+  assert.match(access, /activeRewardedAdUnlock\(userId,type,id,row\)/)
+  assert.match(access, /source:'rewarded_ad'/)
+})
 
 test('admin entitlement probes bypass user unlock ledger database reads', async () => {
   const { setRuntimeEnv } = await import('../../functions/_lib/runtime.js')
@@ -608,6 +646,53 @@ test('admin entitlement probes bypass user unlock ledger database reads', async 
     assert.deepEqual(await access.json(), { ok: true, source: 'admin', expiresAt: null })
     assert.equal(calls.length, 3)
     assert.ok(calls.every((url) => url.includes('/auth/v1/user')))
+  } finally {
+    global.fetch = originalFetch
+    setRuntimeEnv({})
+  }
+})
+
+test('Google Rewarded Ads configuration is explicitly limited to Google Ad Manager web rewarded units', () => {
+  const panel = readFileSync(resolve(process.cwd(), 'src/AdminPanel.jsx'), 'utf8')
+  const ads = readFileSync(resolve(process.cwd(), 'functions/_lib/ads.js'), 'utf8')
+  const client = readFileSync(resolve(process.cwd(), 'src/lib/rewardedAds.js'), 'utf8')
+  assert.match(panel, /Google Ad Manager \(Web rewarded\)/)
+  assert.match(panel, /Rewarded Ad Unit Path/)
+  assert.match(panel, /\/network-code\/ad-unit/)
+  assert.doesNotMatch(panel, /Google AdMob|Google Ad Manager \/ AdSense/)
+  assert.equal((ads.match(/Configure a Google Ad Manager web rewarded unit path/g) || []).length, 2)
+  assert.equal((ads.split("!/^\\/\\d+\\/[^\\s]+$/").length - 1), 2)
+  assert.match(client, /Google Ad Manager web ad unit/)
+})
+
+
+test('shortener completion rejects a return request when the one-time cookie is missing', async () => {
+  const { setRuntimeEnv } = await import('../../functions/_lib/runtime.js')
+  const { handleShortener } = await import('../../functions/_lib/shortener.js')
+  const originalFetch = global.fetch
+  const calls = []
+  setRuntimeEnv({
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+  })
+  global.fetch = async (url) => {
+    calls.push(String(url))
+    return new Response(JSON.stringify({
+      id: 'user-123',
+      app_metadata: {},
+      user_metadata: {},
+    }), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+
+  try {
+    const response = await handleShortener(new Request('https://preview.example/api/shortener/complete', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer test-user-jwt' },
+    }))
+    assert.equal(response.status, 400)
+    assert.match((await response.json()).error, /return cookie is missing/i)
+    assert.equal(calls.length, 1, 'must authenticate but must not query or mutate unlock records')
+    assert.ok(calls[0].includes('/auth/v1/user'))
   } finally {
     global.fetch = originalFetch
     setRuntimeEnv({})

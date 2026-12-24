@@ -12,6 +12,15 @@ on:
       - "playwright.config.*"
       - ".github/workflows/playwright.yml"
   workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Safe scan avoids live cold-cache media traffic; full runs the complete E2E suite.'
+        required: true
+        default: safe
+        type: choice
+        options:
+          - safe
+          - full
   schedule:
     - cron: '30 14 * * *'
 
@@ -61,7 +70,7 @@ jobs:
           STRICT_QA: 'true'
           STRICT_TTS_QA: 'false'
           E2E_PREVIEW_NO_SERVICE_KEY: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
-          E2E_MOCK_ADMIN_ANALYTICS: ${{ github.event_name == 'pull_request' && (github.event.pull_request.number == 44 || github.event.pull_request.number == 46 || github.event.pull_request.number == 48 || github.event.pull_request.number == 52) && 'true' || 'false' }}
+          E2E_MOCK_ADMIN_ANALYTICS: ${{ (github.event_name == 'pull_request' && (github.event.pull_request.number == 44 || github.event.pull_request.number == 46 || github.event.pull_request.number == 48 || github.event.pull_request.number == 52)) && 'true' || (github.event_name == 'workflow_dispatch' && github.event.inputs.profile != 'full') && 'true' || 'false' }}
           E2E_PREVIEW_CORS_EXPECTED: ${{ github.event_name == 'pull_request' && 'false' || 'true' }}
           E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
@@ -80,8 +89,17 @@ jobs:
             npx playwright test tests/e2e/admin-health.spec.js tests/e2e/site-health.spec.js
           elif [[ "${{ github.event_name }}" == "pull_request" && ( "${{ github.event.pull_request.number }}" == "38" || "${{ github.event.pull_request.number }}" == "40" || "${{ github.event.pull_request.number }}" == "41" || "${{ github.event.pull_request.number }}" == "43" ) ]]; then
             npx playwright test tests/e2e/admin-health.spec.js tests/e2e/player-autoplay-regression.spec.js tests/e2e/site-health.spec.js
-          else
+          elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ github.event.inputs.profile }}" == "full" ]]; then
             npm run test:e2e
+          elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            # The Admin dashboard button runs a bounded public + admin health scan.
+            # It deliberately excludes protected cold-cache playback to protect free-tier media egress.
+            npx playwright test tests/e2e/admin-health.spec.js tests/e2e/site-health.spec.js
+          elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            npm run test:e2e
+          else
+            # Scheduled and main-branch health checks stay media-free by default.
+            npx playwright test tests/e2e/site-health.spec.js
           fi
 
       - name: Upload test artifacts

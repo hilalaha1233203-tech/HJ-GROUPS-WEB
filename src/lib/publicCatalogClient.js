@@ -37,6 +37,11 @@ export function createPublicCatalogFetcher(options = {}) {
           method: "GET",
           headers: { Accept: "application/json" },
           cache: fresh ? "no-store" : "default",
+          // This endpoint returns only public catalog data. Do not send the
+          // shortener's HttpOnly return cookie (or any other browser cookies):
+          // the Pages Function intentionally rejects cookie-bearing requests
+          // so authenticated state can never enter the shared public cache.
+          credentials: "omit",
         });
       } catch (error) {
         lastNetworkError = error;
