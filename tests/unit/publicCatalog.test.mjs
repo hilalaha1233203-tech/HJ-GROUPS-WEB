@@ -42,6 +42,7 @@ function context(host, env) {
 
 const emptyCatalog = {
   ok: true,
+  catalogVersion: 3,
   stories: [],
   episodes: [],
   books: [],
