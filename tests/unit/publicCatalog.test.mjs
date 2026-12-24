@@ -249,3 +249,49 @@ test('fresh public-catalog refresh bypasses and replaces the canonical edge cach
     else globalThis.caches = originalCaches
   }
 })
+
+
+test('public catalog paginates tables beyond Supabase default 1000-row limit', async () => {
+  const originalFetch = globalThis.fetch
+  const originalCaches = globalThis.caches
+  globalThis.caches = { default: makeCache() }
+  const requests = []
+  globalThis.fetch = async (url) => {
+    const parsed = new URL(String(url))
+    requests.push(parsed)
+    if (parsed.pathname.endsWith('/episodes')) {
+      const offset = Number(parsed.searchParams.get('offset') || 0)
+      const limit = Number(parsed.searchParams.get('limit') || 0)
+      const count = offset === 0 ? limit : 50
+      return new Response(JSON.stringify(Array.from({ length: count }, (_, index) => ({
+        id: offset + index + 1,
+        story_id: 3,
+        number: offset + index + 1,
+        access_type: ['premium', 'vip', 'ads'],
+      }))), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }
+    return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }
+  try {
+    const ctx = context('catalog-pagination.test', {
+      VITE_SUPABASE_URL: 'https://supabase.test',
+      VITE_HJ_CLIENT_KEY: 'sb_publishable_test',
+    })
+    const response = await onRequestGet(ctx)
+    assert.equal(response.status, 200)
+    const payload = await response.json()
+    assert.equal(payload.episodes.length, 1050)
+    assert.equal(payload.episodes[0].id, 1)
+    assert.equal(payload.episodes[1049].id, 1050)
+    const episodeRequests = requests.filter((request) => request.pathname.endsWith('/episodes'))
+    assert.equal(episodeRequests.length, 2)
+    assert.equal(episodeRequests[0].searchParams.get('limit'), '1000')
+    assert.equal(episodeRequests[0].searchParams.get('offset'), '0')
+    assert.equal(episodeRequests[1].searchParams.get('offset'), '1000')
+    assert.deepEqual(payload.episodes[1049].access_type, ['premium', 'vip', 'ads'])
+  } finally {
+    globalThis.fetch = originalFetch
+    if (originalCaches === undefined) delete globalThis.caches
+    else globalThis.caches = originalCaches
+  }
+})
