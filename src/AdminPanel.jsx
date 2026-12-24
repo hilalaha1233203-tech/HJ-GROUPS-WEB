@@ -2672,7 +2672,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   <small>{progress.current ? 'Current: ' + progress.current.name : progress.total && progress.completed === progress.total ? 'All workflow steps completed' : 'Progress updates from the real GitHub Actions job.'}</small>
                   {progress.steps.length > 0 && <div className="admin-playwright-progress-steps">
                     {progress.steps.map((step, index) => <span key={step.number || index} className={'step-' + (step.conclusion || step.status || 'pending')}>
-                      {(step.conclusion === 'success' || step.status === 'completed') ? '✓' : step.status === 'in_progress' ? '↻' : step.conclusion === 'failure' ? '✕' : '○'} {step.name}
+                      {step.conclusion === 'success' ? '✓' : step.status === 'in_progress' ? '↻' : step.conclusion === 'failure' ? '✕' : step.conclusion === 'skipped' ? '–' : '○'} {step.name}
                     </span>)}
                   </div>}
                 </div>
