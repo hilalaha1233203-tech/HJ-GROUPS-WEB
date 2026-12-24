@@ -13,6 +13,21 @@ test('catalog client has no direct fallback, Realtime subscription, or polling',
   assert.doesNotMatch(source, /select\('\*'\)/)
 })
 
+test('public catalog fetch omits browser cookies, including shortener return cookies', async () => {
+  let requestOptions
+  const fetcher = createPublicCatalogFetcher({
+    fetchImpl: async (_url, options) => {
+      requestOptions = options
+      return new Response(JSON.stringify({ ok: true, stories: [] }), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      })
+    },
+  })
+  assert.equal((await fetcher()).ok, true)
+  assert.equal(requestOptions.credentials, 'omit')
+  assert.equal(requestOptions.method, 'GET')
+})
+
 test('402/429/5xx opens a five-minute circuit breaker without retries', async () => {
   for (const status of [402, 429, 503]) {
     let now = 1_000_000
