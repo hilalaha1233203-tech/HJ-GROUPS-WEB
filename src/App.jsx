@@ -9882,7 +9882,7 @@ export function App() {
                 <h2>No books available</h2>
                 <p>Books will appear here when they are added.</p>
               </div>
-            )}
+            ) : null}
           </section>
         </main>
       )}
@@ -9958,7 +9958,7 @@ export function App() {
                 <h2>No video stories available</h2>
                 <p>Video stories will appear here when they are added.</p>
               </div>
-            )}
+            ) : null}
           </section>
         </main>
       )}
