@@ -564,11 +564,12 @@ test('Pages completion probe runs only after the verified shortener return redir
     app.indexOf("const returnUrl = new URL(window.location.href)"),
     app.indexOf("/* =======================================================\\n     SEARCH", app.indexOf("const returnUrl = new URL(window.location.href)"))
   )
-  assert.match(
-    completionEffect,
-    /if \(!response\.ok\) return[\s\S]*?clearShortenerReturnMarker\(\)\s+if \(payload\?\.source/,
-    'transient completion errors must preserve the return marker for retry'
-  )
+  assert.match(completionEffect, /if \(!response\.ok\) \{[\s\S]*?setShortenerReturnError/)
+  assert.match(completionEffect, /if \(!session\?\.access_token\) \{[\s\S]*?setShortenerReturnError/)
+  assert.match(completionEffect, /catch \(error\) \{[\s\S]*?setShortenerReturnError/)
+  assert.match(app, /Retry unlock/)
+  assert.match(app, /window\.location\.reload\(\)/)
+  assert.match(completionEffect, /if \(!response\.ok\)[\s\S]*?return[\s\S]*?clearShortenerReturnMarker\(\)/)
 })
 
 
