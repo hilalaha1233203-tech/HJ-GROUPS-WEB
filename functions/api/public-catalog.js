@@ -43,36 +43,57 @@ function baseHeaders() {
   });
 }
 
+const PUBLIC_CATALOG_PAGE_SIZE = 1000;
+const PUBLIC_CATALOG_MAX_PAGES = 9;
+
 async function fetchTable(supabaseUrl, supabaseKey, table, columns) {
-  const params = new URLSearchParams({
-    select: columns.join(","),
-    order: "id.asc",
-  });
+  const rows = [];
 
-  const response = await fetch(
-    supabaseUrl.replace(/\/+$/, "") + "/rest/v1/" + table + "?" + params.toString(),
-    {
-      method: "GET",
-      headers: {
-        apikey: supabaseKey,
-        Accept: "application/json",
+  for (let page = 0; page < PUBLIC_CATALOG_MAX_PAGES; page += 1) {
+    const start = page * PUBLIC_CATALOG_PAGE_SIZE;
+    const end = start + PUBLIC_CATALOG_PAGE_SIZE - 1;
+    const params = new URLSearchParams({
+      select: columns.join(","),
+      order: "id.asc",
+    });
+
+    const response = await fetch(
+      supabaseUrl.replace(/\\/+$/, "") + "/rest/v1/" + table + "?" + params.toString(),
+      {
+        method: "GET",
+        headers: {
+          apikey: supabaseKey,
+          Accept: "application/json",
+          "Range-Unit": "items",
+          Range: start + "-" + end,
+        },
       },
-    },
+    );
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      if (
+        response.status === 404 &&
+        /could not find the table|schema cache|relation .* does not exist/i.test(body)
+      ) {
+        return page === 0 ? [] : rows;
+      }
+      throw new Error("Supabase " + table + " request failed: HTTP " + response.status);
+    }
+
+    const batch = await response.json();
+    if (!Array.isArray(batch)) {
+      throw new Error("Supabase " + table + " returned an invalid catalog page");
+    }
+    rows.push(...batch);
+
+    if (batch.length < PUBLIC_CATALOG_PAGE_SIZE) return rows;
+  }
+
+  throw new Error(
+    "Supabase " + table + " exceeded the public catalog pagination safety limit (" +
+    PUBLIC_CATALOG_PAGE_SIZE * PUBLIC_CATALOG_MAX_PAGES + " rows)",
   );
-
-  if (response.ok) {
-    return await response.json();
-  }
-
-  const body = await response.text().catch(() => "");
-  if (
-    response.status === 404 &&
-    /could not find the table|schema cache|relation .* does not exist/i.test(body)
-  ) {
-    return [];
-  }
-
-  throw new Error("Supabase " + table + " request failed: HTTP " + response.status);
 }
 
 export async function onRequestGet(context) {
