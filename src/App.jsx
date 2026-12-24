@@ -5269,6 +5269,11 @@ export function App() {
     handleMediaDiagnostic(event)
     console.error('Media playback failed:', currentEpisode?.src)
     clearMediaLoadingNotice()
+    if (media.error?.code === 2) {
+      showMediaLoadingNotice('Connection interrupted. Tap Play to reconnect from your last position.')
+    } else if (media.error?.code === 4) {
+      showMediaLoadingNotice('This media source could not be decoded. Please send a playback report.')
+    }
     setIsPlaying(false)
   }
 
