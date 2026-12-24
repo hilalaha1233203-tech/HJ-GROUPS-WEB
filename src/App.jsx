@@ -1365,6 +1365,7 @@ export function App() {
         // answers 204 for that expected no-op; only parse a real completion payload.
         if (response.status === 204) {
           clearShortenerReturnMarker()
+          if (mounted) setShortenerReturnError('')
           return
         }
         if (!response.ok) {
