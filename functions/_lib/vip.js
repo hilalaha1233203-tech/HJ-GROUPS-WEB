@@ -190,10 +190,10 @@ export async function handleVipSelf(request) {
     let allContentFree = false;
     for (const grant of Array.isArray(contentGrants) ? contentGrants : []) {
       if (grant.scope_type === 'all') allContentFree = true;
-      else if (grant.scope_type === 'story' && grant.story_id != null) freeAccessIds.add(String(grant.story_id));
+      else if (grant.scope_type === 'story' && grant.story_id != null && ['audio', 'video'].includes(grant.content_type)) freeAccessIds.add(grant.content_type + ':' + String(grant.story_id));
       else if (grant.scope_type === 'episodes' && grant.story_id != null) {
         for (const episodeNumber of Array.isArray(grant.episode_numbers) ? grant.episode_numbers : []) {
-          freeAccessIds.add(String(grant.story_id) + ':episode:' + String(episodeNumber));
+          if (['audio', 'video'].includes(grant.content_type)) freeAccessIds.add(grant.content_type + ':' + String(grant.story_id) + ':episode:' + String(episodeNumber));
         }
       }
     }
