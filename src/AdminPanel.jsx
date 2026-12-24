@@ -2631,7 +2631,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                 <div>
                   <div className="admin-eyebrow">REAL BROWSER VERIFICATION</div>
                   <h3>🧪 Browser / Playwright Verification</h3>
-                  <p>Uses the existing <code>.github/workflows/playwright.yml</code> workflow. No simulated PASS results.</p>
+                  <p>Uses the real GitHub Actions workflow. Dashboard scans run bounded public/admin checks by default; full cold-cache media playback stays in the separate full profile. No simulated PASS results.</p>
                 </div>
                 <div className={`admin-security-playwright-badge status-${String(playwrightState.status || 'not_run').toLowerCase()}`}>
                   {playwrightState.status === 'passed' ? '🟢 Passed'
