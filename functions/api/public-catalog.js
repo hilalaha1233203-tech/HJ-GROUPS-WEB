@@ -51,7 +51,6 @@ async function fetchTable(supabaseUrl, supabaseKey, table, columns) {
 
   for (let page = 0; page < PUBLIC_CATALOG_MAX_PAGES; page += 1) {
     const start = page * PUBLIC_CATALOG_PAGE_SIZE;
-    const end = start + PUBLIC_CATALOG_PAGE_SIZE - 1;
     const params = new URLSearchParams({
       select: columns.join(","),
       order: "id.asc",
