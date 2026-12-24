@@ -1786,6 +1786,7 @@ export function App() {
   const [telegramVideoStories, setTelegramVideoStories] = useState([])
   const [catalogLoadWarning, setCatalogLoadWarning] = useState(false)
   const [catalogRetrying, setCatalogRetrying] = useState(false)
+  const [catalogRetryMessage, setCatalogRetryMessage] = useState('')
 
   const publicTelegramStories = telegramStories.map((story) => ({
     ...story,
@@ -2518,9 +2519,13 @@ export function App() {
       setTelegramBooks(data.books)
       setTelegramVideoStories(data.videoStories)
       setCatalogLoadWarning(false)
+      setCatalogRetryMessage('')
     } catch (error) {
       setCatalogLoadWarning(true)
-      if (error?.message !== 'PUBLIC_CATALOG_COOLDOWN') {
+      if (error?.message === 'PUBLIC_CATALOG_COOLDOWN') {
+        setCatalogRetryMessage('Automatic retry is paused briefly to protect service quota. Please wait a few minutes before trying again.')
+      } else {
+        setCatalogRetryMessage('The catalog is still unavailable. Please try again later.')
         console.warn('Public story catalog retry failed.')
       }
     } finally {
@@ -8594,7 +8599,7 @@ export function App() {
       <WebPushPrompt user={user} />
       {catalogLoadWarning && (
         <div className="catalog-load-warning" role="status" aria-live="polite">
-          <span>The story catalog is temporarily unavailable. Try again in a moment.</span>
+          <span>{catalogRetryMessage || 'The story catalog is temporarily unavailable. Please try again shortly.'}</span>
           <button
             type="button"
             className="catalog-retry-button"
