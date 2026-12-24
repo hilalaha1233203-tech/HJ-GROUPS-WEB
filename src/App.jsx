@@ -4005,13 +4005,19 @@ export function App() {
     })
   }
 
-  const getEpisodeAccessLabel = (
-    episode
-  ) =>
-    accessLabel(episode, {
-      isAdmin,
-      hasVipAccess,
-    })
+  const getEpisodeAccessLabel = (episode) => {
+    const storyId = episode?.story_id ?? episode?.storyId ?? episode?.video_story_id
+    const episodeNumber = episode?.number ?? episode?.episode_number
+    const episodeGrantKey = storyId != null && episodeNumber != null
+      ? String(storyId) + ':episode:' + String(episodeNumber)
+      : null
+    if (loggedIn && (hasAllContentFreeAccess ||
+      (storyId != null && temporaryFreeAccessIds.has(String(storyId))) ||
+      (episodeGrantKey && temporaryFreeAccessIds.has(episodeGrantKey)))) {
+      return '🎁 Free Access'
+    }
+    return accessLabel(episode, { isAdmin, hasVipAccess })
+  }
 
   const startShortenerUnlock = async () => {
     const pending = pendingUnlockRef.current
