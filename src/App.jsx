@@ -4008,11 +4008,12 @@ export function App() {
   const getEpisodeAccessLabel = (episode) => {
     const storyId = episode?.story_id ?? episode?.storyId ?? episode?.video_story_id
     const episodeNumber = episode?.number ?? episode?.episode_number
-    const episodeGrantKey = storyId != null && episodeNumber != null
-      ? String(storyId) + ':episode:' + String(episodeNumber)
+    const normalizedStoryId = storyId == null ? null : String(storyId).replace(/^tg-(?:story|video)-/i, '')
+    const episodeGrantKey = normalizedStoryId && episodeNumber != null
+      ? normalizedStoryId + ':episode:' + String(episodeNumber)
       : null
     if (loggedIn && (hasAllContentFreeAccess ||
-      (storyId != null && temporaryFreeAccessIds.has(String(storyId))) ||
+      (normalizedStoryId && temporaryFreeAccessIds.has(normalizedStoryId)) ||
       (episodeGrantKey && temporaryFreeAccessIds.has(episodeGrantKey)))) {
       return '🎁 Free Access'
     }
