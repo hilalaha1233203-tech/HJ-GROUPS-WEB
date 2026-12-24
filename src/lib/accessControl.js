@@ -177,6 +177,10 @@ export function canAccess(
   if (isAdmin) return true
   if (item.available === false) return false
 
+  // Temporary admin free-access grants are merged into the user's entitlement
+  // key set. The wildcard is issued only by the authenticated self-access API.
+  if (purchasedStoryIds?.has('*')) return true
+
   const types = resolveAccessType(item)
   const requiresPurchase =
     types.includes('vip') ||
@@ -195,11 +199,18 @@ export function canAccess(
     if (!loggedIn) return false
     if (!purchasedStoryIds || purchasedStoryIds.size === 0) return false
 
+    const episodeStoryId = storyId ?? item.story_id ?? item.storyId ?? item.video_story_id
+    const episodeNumber = item.number ?? item.episode_number
+    const episodeGrantKey = episodeStoryId != null && episodeNumber != null
+      ? String(episodeStoryId) + ':episode:' + String(episodeNumber)
+      : null
     const candidates = [
       storyId,
       item.story_id,
       item.storyId,
+      item.video_story_id,
       item.id,
+      episodeGrantKey,
     ].filter((value) => value !== undefined && value !== null && value !== '')
 
     for (const candidate of candidates) {
