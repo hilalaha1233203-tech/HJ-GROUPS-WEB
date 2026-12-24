@@ -279,7 +279,12 @@ export async function handleShortener(request) {
       if (!intent) return Response.redirect(new URL('/?unlock_error=invalid_session',request.url),303);
       if (intent.content_type!==type || Number(intent.content_id)!==id) return Response.redirect(new URL('/?unlock_error=target_mismatch',request.url),303);
       if (intent.status!=='pending') return Response.redirect(new URL('/?unlock_error=already_used',request.url),303);
-      if (String(intent.user_id)!==String((await authenticateUser(request))?.id||'')) return Response.redirect(new URL('/?unlock_error=user_mismatch',request.url),303);
+      // This is a top-level browser navigation from the provider, so it cannot
+      // attach the Supabase bearer token stored in the app's browser session.
+      // The HttpOnly, high-entropy intent cookie is the credential here: it was
+      // minted only by the authenticated /start request and resolves to a
+      // user-bound, expiring, one-time server record. /complete still requires
+      // the same authenticated user before granting any entitlement.
       if (Date.parse(intent.expires_at||'')<=Date.now()) {
         await supabaseRequest('/rest/v1/ad_unlock_intents',{method:'PATCH',body:{status:'expired'},params:{id:'eq.'+intent.id}});
         return Response.redirect(new URL('/?unlock_error=expired',request.url),303);
