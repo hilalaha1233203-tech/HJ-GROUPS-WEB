@@ -113,6 +113,7 @@ export async function onRequestGet(context) {
   const isFresh = url.searchParams.has("refresh");
   const canonicalUrl = new URL(url);
   canonicalUrl.searchParams.delete("refresh");
+  canonicalUrl.searchParams.set("catalog_version", "3");
   const cacheKey = new Request(canonicalUrl.toString(), { method: "GET" });
   const cache = caches.default;
 
@@ -163,6 +164,7 @@ export async function onRequestGet(context) {
 
     const payload = {
       ok: true,
+      catalogVersion: 3,
       stories: Array.isArray(stories) ? stories : [],
       episodes: Array.isArray(episodes) ? episodes : [],
       // Telegram access hashes are account-session scoped; keep them out of public and R2-cached catalog payloads.
@@ -212,6 +214,7 @@ export async function onRequestGet(context) {
           const stale = JSON.parse(await object.text());
           if (
             stale?.ok === true &&
+            stale?.catalogVersion === 3 &&
             Array.isArray(stale.stories) &&
             Array.isArray(stale.episodes) &&
             Array.isArray(stale.books) &&
