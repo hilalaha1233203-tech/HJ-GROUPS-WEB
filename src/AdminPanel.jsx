@@ -3324,11 +3324,11 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                 <div className="admin-settings-form-grid">
                   <label>Provider
                     <select value={adminSettings.ads.provider} onChange={(e) => updateAdminSetting('ads', 'provider', e.target.value)}>
-                      <option value="">Select provider</option><option value="google">Google Ad Manager / AdSense</option><option value="admob">Google AdMob</option><option value="unity">Unity Ads</option><option value="applovin">AppLovin</option><option value="custom">Custom provider</option>
+                      <option value="">Select provider</option><option value="google">Google Ad Manager (Web rewarded)</option>
                     </select>
                   </label>
-                  <label>Publisher / App ID<input value={adminSettings.ads.publisherId} onChange={(e) => updateAdminSetting('ads', 'publisherId', e.target.value)} placeholder="Publisher / App ID" /></label>
-                  <label>Rewarded Ad Unit ID<input value={adminSettings.ads.rewardedAdUnitId} onChange={(e) => updateAdminSetting('ads', 'rewardedAdUnitId', e.target.value)} placeholder="Rewarded placement ID" /></label>
+                  <label>Rewarded Ad Unit Path<input value={adminSettings.ads.rewardedAdUnitId} onChange={(e) => updateAdminSetting('ads', 'rewardedAdUnitId', e.target.value)} placeholder="/1234567/hj_groups_rewarded" /></label>
+                  <small className="admin-settings-note">This website integration supports Google Ad Manager web rewarded ads (GPT). Enter the full unit path in /network-code/ad-unit format. AdSense Auto ads and AdMob app IDs are not compatible here. Keep Ads disabled until your Google Ad Manager rewarded inventory is configured.</small>
                   <label>Interstitial Ad Unit ID<input value={adminSettings.ads.interstitialAdUnitId} onChange={(e) => updateAdminSetting('ads', 'interstitialAdUnitId', e.target.value)} placeholder="Optional interstitial ID" /></label>
                   <label>Unlock duration (minutes)<input type="number" min="1" max="1440" value={adminSettings.ads.unlockDurationMinutes} onChange={(e) => updateAdminSetting('ads', 'unlockDurationMinutes', Number(e.target.value) || 360)} /></label>
                   <label className="admin-settings-toggle">
