@@ -588,6 +588,26 @@ test('Pages shortener landing validates the one-time intent cookie without requi
   assert.match(handler, /const user=await authenticateUser\(request\)/)
 })
 
+test('protected-media access recognizes Google Rewarded Ads grants stored in ad_unlocks', () => {
+  const source = readFileSync(
+    resolve(process.cwd(), 'functions/_lib/shortener.js'),
+    'utf8'
+  )
+  assert.match(source, /async function activeRewardedAdUnlock\(userId,type,id,row\)/)
+  const helperStart = source.indexOf('async function activeRewardedAdUnlock')
+  const helperEnd = source.indexOf('async function purchaseAccess', helperStart)
+  const helper = source.slice(helperStart, helperEnd)
+  assert.match(helper, /\/rest\/v1\/ad_unlocks/)
+  assert.match(helper, /provider:'eq\.rewarded_ad'/)
+  assert.match(helper, /start_episode_number:'lte\.'\+episodeNumber/)
+  assert.match(helper, /end_episode_number:'gte\.'\+episodeNumber/)
+  const accessStart = source.indexOf('async function existingAccess')
+  const accessEnd = source.indexOf('async function findPermanentLink', accessStart)
+  const access = source.slice(accessStart, accessEnd)
+  assert.match(access, /activeRewardedAdUnlock\(userId,type,id,row\)/)
+  assert.match(access, /source:'rewarded_ad'/)
+})
+
 test('admin entitlement probes bypass user unlock ledger database reads', async () => {
   const { setRuntimeEnv } = await import('../../functions/_lib/runtime.js')
   const { handleAds } = await import('../../functions/_lib/ads.js')
