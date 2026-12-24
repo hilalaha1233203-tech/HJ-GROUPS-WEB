@@ -269,10 +269,9 @@ function cookieHeader(name,value,maxAge,httpOnly=true) {
   return name+'='+encodeURIComponent(value)+'; Path=/; Max-Age='+maxAge+'; SameSite=Lax'+(httpOnly?'; HttpOnly':'')+'; Secure';
 }
 
-async function createIntent(user,type,id,provider,destinationPath,returnPath) {
+async function createIntent(user,type,id,provider,destinationPath,returnPath,rawToken) {
   const secret=envString('UNLOCK_TOKEN_SECRET');
   if (!secret) throw new Error('Temporary unlock is not configured.');
-  const rawToken=randomToken();
   const tokenHash=await hmacHex(secret,rawToken);
   const expiresAt=new Date(Date.now()+UNLOCK_INTENT_TTL_MINUTES*60_000).toISOString();
   const response=await supabaseRequest('/rest/v1/ad_unlock_intents',{
@@ -300,7 +299,11 @@ export async function handleShortener(request) {
       if (!ALLOWED_CONTENT_TYPES.has(type)||!id) return Response.redirect(new URL('/?unlock_error=invalid_target',request.url),303);
 
       const cookies=parseCookies(request);
-      const rawToken=String(cookies.hj_unlock_intent||cookies.hj_unlock_code||'');
+      // Each unlock attempt receives its own random password/token embedded in
+      // the provider destination URL. This survives provider/browser redirects
+      // even when the original app cookie jar is unavailable.
+      const landingUrl=new URL(request.url);
+      const rawToken=String(landingUrl.searchParams.get('key')||cookies.hj_unlock_intent||cookies.hj_unlock_code||'').trim();
       if (!rawToken) return Response.redirect(new URL('/?unlock_error=missing_session',request.url),303);
 
       const secret=envString('UNLOCK_TOKEN_SECRET');
@@ -367,9 +370,15 @@ export async function handleShortener(request) {
       const order=providerOrder(s);
       if (!order.length) return jsonResponse(request,503,{error:'No shortener provider is configured.'});
 
-      const link=await permanentLink(type,id,request.url);
       const returnPath=safeReturnPath(body?.returnPath || '/');
-      const intent=await createIntent(user,type,id,link.link.provider,link.link.destination_path,returnPath);
+      // Mint a unique, user+episode-bound random password for every attempt.
+      // The provider short link points to this one-time destination, not to a
+      // reusable episode URL shared by every visitor.
+      const rawToken=randomToken();
+      const destinationPath='/unlock/'+type+'/'+id+'?key='+encodeURIComponent(rawToken);
+      const destinationUrl=new URL(destinationPath,request.url).toString();
+      const link=await createShortLinkWithFallback(destinationUrl,order);
+      const intent=await createIntent(user,type,id,link.provider,destinationPath,returnPath,rawToken);
       const headers= new Headers({'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8'});
       headers.append('Set-Cookie',cookieHeader('hj_unlock_intent',intent.rawToken,UNLOCK_INTENT_TTL_MINUTES*60,true));
       const {storyId,episodeNumber}=episodeContext(type,row);
@@ -383,7 +392,7 @@ export async function handleShortener(request) {
         episodeNumbers=await existingNumbers(type,storyId,plan.startEpisode,plan.endEpisode);
       }
       headers.set('Access-Control-Allow-Origin',request.headers.get('origin')||'');
-      const payload={ok:true,contentType:type,contentId:id,storyId,episodeNumber,unlockCount,unlockStartEpisode,unlockEndEpisode,episodeNumbers,durationMinutes:s.unlockDurationMinutes,shortUrl:link.link.short_url,provider:link.link.provider,expiresAt:intent.expiresAt};
+      const payload={ok:true,contentType:type,contentId:id,storyId,episodeNumber,unlockCount,unlockStartEpisode,unlockEndEpisode,episodeNumbers,durationMinutes:s.unlockDurationMinutes,shortUrl:link.shortUrl,provider:link.provider,expiresAt:intent.expiresAt};
       const cors=Object.fromEntries((await import('./runtime.js')).headersForCors(request).entries());
       for(const [k,v] of Object.entries(cors)) headers.set(k,v);
       return new Response(JSON.stringify(payload),{status:200,headers});
