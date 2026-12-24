@@ -164,6 +164,31 @@ async function activeShortenerUnlock(userId,type,id,row) {
   return Array.isArray(ranged) ? ranged[0] || null : null;
 }
 
+async function activeRewardedAdUnlock(userId,type,id,row) {
+  if (!userId || !['audio','video'].includes(type) || !isAdsEnabled(row)) return null;
+  const now = new Date().toISOString();
+  const exact = await supabaseJson('/rest/v1/ad_unlocks', {
+    params: {
+      select:'id,content_id,expires_at,story_id,start_episode_number,end_episode_number',
+      user_id:'eq.'+userId, provider:'eq.rewarded_ad', content_type:'eq.'+type,
+      content_id:'eq.'+id, expires_at:'gt.'+now, order:'expires_at.desc', limit:1,
+    },
+  });
+  if (Array.isArray(exact) && exact[0]) return exact[0];
+  const {storyId,episodeNumber}=episodeContext(type,row);
+  if (!storyId || !episodeNumber) return null;
+  const ranged = await supabaseJson('/rest/v1/ad_unlocks', {
+    params: {
+      select:'id,content_id,expires_at,story_id,start_episode_number,end_episode_number',
+      user_id:'eq.'+userId, provider:'eq.rewarded_ad', content_type:'eq.'+type,
+      story_id:'eq.'+storyId, start_episode_number:'lte.'+episodeNumber,
+      end_episode_number:'gte.'+episodeNumber, expires_at:'gt.'+now,
+      order:'expires_at.desc', limit:1,
+    },
+  });
+  return Array.isArray(ranged) ? ranged[0] || null : null;
+}
+
 async function purchaseAccess(userId,row,type) {
   const ids = type === 'audio' ? [row.story_id,row.id] : type === 'video' ? [row.video_story_id,row.id] : [row.id];
   const values=[...new Set(ids.map(Number).filter((id)=>Number.isInteger(id)&&id>0))];
@@ -182,6 +207,15 @@ async function existingAccess(user,type,id,row,userId) {
     storyId:short.story_id ?? null,
     unlockStartEpisode:short.start_episode_number ?? null,
     unlockEndEpisode:short.end_episode_number ?? null,
+  };
+  // Google Rewarded Ads writes to ad_unlocks, not shortener_unlocks.
+  // Protected-media authorization must recognize that separate ledger.
+  const rewarded = await activeRewardedAdUnlock(userId,type,id,row);
+  if (rewarded?.expires_at) return {
+    source:'rewarded_ad', expiresAt:rewarded.expires_at,
+    storyId:rewarded.story_id ?? null,
+    unlockStartEpisode:rewarded.start_episode_number ?? null,
+    unlockEndEpisode:rewarded.end_episode_number ?? null,
   };
   if (await purchaseAccess(userId,row,type)) return { source:'purchase', expiresAt:null };
   return null;
