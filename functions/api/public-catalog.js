@@ -59,7 +59,7 @@ async function fetchTable(supabaseUrl, supabaseKey, table, columns) {
     });
 
     const response = await fetch(
-      supabaseUrl.replace(/\\/+$/, "") + "/rest/v1/" + table + "?" + params.toString(),
+      supabaseUrl.replace(/\/+$/, "") + "/rest/v1/" + table + "?" + params.toString(),
       {
         method: "GET",
         headers: {
