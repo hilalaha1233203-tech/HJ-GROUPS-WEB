@@ -5,7 +5,7 @@ import ePub from 'epubjs'
 
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
-import { isCurrentMediaSource } from './lib/mediaSourceGuard.js'
+import { isCurrentMediaSource, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
 import { getAuthRedirectUrl } from './lib/authRedirect'
 import { PASSWORD_RESET_PATH, getAuthRecoveryParams, cleanAuthCallbackUrl } from './lib/authRecovery'
 import Auth from './Auth'
@@ -1095,6 +1095,8 @@ export function App() {
   const analyticsActiveMediaKeyRef = useRef(null)
   const mediaResolveRunRef = useRef(0)
   const mediaLoadTimerRef = useRef(null)
+  const mediaPauseStartedAtRef = useRef(0)
+  const mediaRecoveryRef = useRef({ source: '', attempts: 0 })
 
   const [activePlayerKind, setActivePlayerKind] =
     useState(null)
@@ -4548,6 +4550,10 @@ export function App() {
     if (!isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
     emitPlaybackDiagnostic(eventName, media)
 
+    if (eventName === 'playing') {
+      mediaPauseStartedAtRef.current = 0
+      mediaRecoveryRef.current = { source: currentMediaSrc, attempts: 0 }
+    }
     if (eventName === 'playing' || eventName === 'canplay' || eventName === 'timeupdate') {
       clearMediaStallWatch()
       clearMediaLoadingNotice()
@@ -4808,6 +4814,68 @@ export function App() {
         return
       }
 
+      const pausedForMs = mediaPauseStartedAtRef.current > 0
+        ? Math.max(0, Date.now() - mediaPauseStartedAtRef.current)
+        : 0
+      const errorCode = Number(media.error?.code || 0)
+      if (shouldReconnectMediaStream(errorCode, pausedForMs, mediaRecoveryRef.current.source === currentMediaSrc ? mediaRecoveryRef.current.attempts : 0)) {
+        const source = currentMediaSrc
+        if (mediaRecoveryRef.current.source !== source) {
+          mediaRecoveryRef.current = { source, attempts: 0 }
+        }
+        if (mediaRecoveryRef.current.attempts >= 1) {
+          showMediaLoadingNotice('The stream could not reconnect. Reopen this episode and try again.')
+          return
+        }
+        mediaRecoveryRef.current.attempts += 1
+        let resumeAt = Number(media.currentTime) || 0
+        if (!resumeAt && currentEpisode) {
+          try {
+            const saved = Number(localStorage.getItem(getMediaPositionKey({
+              ...currentEpisode,
+              storyId: currentStory?.id,
+            })))
+            if (Number.isFinite(saved) && saved > 0) resumeAt = saved
+          } catch {}
+        }
+        showMediaLoadingNotice('Reconnecting the stream from your last position…')
+        const restorePlayback = () => {
+          if (source !== currentMediaSrc || media !== getMediaElement()) return
+          const mediaDuration = Number(media.duration)
+          if (resumeAt > 0 && (!Number.isFinite(mediaDuration) || resumeAt < mediaDuration)) {
+            try { media.currentTime = resumeAt } catch {}
+          }
+          mediaPauseStartedAtRef.current = 0
+          try {
+            Promise.resolve(media.play()).then(() => {
+              if (source !== currentMediaSrc || media !== getMediaElement()) return
+              setIsPlaying(true)
+              clearMediaLoadingNotice()
+            }).catch((error) => {
+              if (source !== currentMediaSrc) return
+              emitPlaybackDiagnostic('resume_reconnect_failed', media, {
+                errorName: String(error?.name || 'Error').slice(0, 80),
+                errorMessage: String(error?.message || error || 'Stream reconnect failed').slice(0, 200),
+                recovery: 'single_range_reconnect',
+              })
+              setIsPlaying(false)
+              showMediaLoadingNotice('Reconnection failed. Reopen this episode to try again.')
+            })
+          } catch {
+            setIsPlaying(false)
+            showMediaLoadingNotice('Reconnection failed. Reopen this episode to try again.')
+          }
+        }
+        media.addEventListener('loadedmetadata', restorePlayback, { once: true })
+        try {
+          media.load()
+        } catch {
+          media.removeEventListener('loadedmetadata', restorePlayback)
+          showMediaLoadingNotice('Unable to restart the stream. Reopen this episode to try again.')
+        }
+        return
+      }
+
       if (isReading) {
         // Existing TTS lifecycle helper is declared in the reader section below.
         // eslint-disable-next-line react-hooks/immutability
@@ -4969,6 +5037,8 @@ export function App() {
       if (runId !== mediaResolveRunRef.current) return
       if (!mediaSrc) throw new Error('No playable media source was returned.')
       const guardedMediaSrc = withPlaybackTraceIdentity(withMediaListenerIdentity(mediaSrc))
+      mediaRecoveryRef.current = { source: guardedMediaSrc, attempts: 0 }
+      mediaPauseStartedAtRef.current = 0
       setCurrentMediaSrc(guardedMediaSrc)
       loadAndPlay(episode, story, runId)
     } catch (error) {
@@ -5206,6 +5276,7 @@ export function App() {
     // Ignore a delayed pause from a previous element or source.
     const media = event?.currentTarget || getMediaElement()
     if (!media || media !== getMediaElement() || !media.paused || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+    mediaPauseStartedAtRef.current = Date.now()
     emitPlaybackDiagnostic('pause', media)
     // The shared element can dispatch a late pause for its previous source
     // after a newly selected episode has already resumed playback.
