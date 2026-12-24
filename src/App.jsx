@@ -1174,6 +1174,8 @@ export function App() {
 
   const [purchasedStoryIds, setPurchasedStoryIds] = useState(new Set())
   const [hasVipAccess, setHasVipAccess] = useState(false)
+  const [temporaryFreeAccessIds, setTemporaryFreeAccessIds] = useState(new Set())
+  const [hasAllContentFreeAccess, setHasAllContentFreeAccess] = useState(false)
   const [contentAccessSettings, setContentAccessSettings] = useState(() => loadCachedContentAccessSettings())
   const [accountSettings, setAccountSettings] = useState(DEFAULT_ACCOUNT_SETTINGS)
   const [accountSettingsReadyFor, setAccountSettingsReadyFor] = useState('')
@@ -1591,9 +1593,11 @@ export function App() {
       unlockedAds,
       adsKey: adsKeyFor('book', book.id),
       purchasedStoryIds,
+      temporaryFreeAccessIds,
+      hasAllContentFreeAccess,
       storyId: book.id,
     })
-  }, [readerBook, isAdmin, loggedIn, unlockedAds, purchasedStoryIds, contentAccessSettings, readerPreviewOnly])
+  }, [readerBook, isAdmin, loggedIn, unlockedAds, purchasedStoryIds, temporaryFreeAccessIds, hasAllContentFreeAccess, contentAccessSettings, readerPreviewOnly])
 
   const [readerPageTurn, setReaderPageTurn] =
     useState('')
@@ -3340,10 +3344,14 @@ export function App() {
     if (!user) {
       setPurchasedStoryIds(new Set())
       setHasVipAccess(false)
+      setTemporaryFreeAccessIds(new Set())
+      setHasAllContentFreeAccess(false)
       return
     }
 
     setPurchasedStoryIds(new Set())
+    setTemporaryFreeAccessIds(new Set())
+    setHasAllContentFreeAccess(false)
     let mounted = true
     const fetchVipAccess = async () => {
       try {
@@ -3360,11 +3368,8 @@ export function App() {
         const payload = await response.json().catch(() => null)
         if (mounted) {
           setHasVipAccess(response.ok && payload?.active === true)
-          const grantKeys = [
-            ...(Array.isArray(payload?.freeAccessIds) ? payload.freeAccessIds.map(String) : []),
-            ...(payload?.allContentFree === true ? ['*'] : []),
-          ]
-          if (grantKeys.length) setPurchasedStoryIds(current => new Set([...current, ...grantKeys]))
+          setTemporaryFreeAccessIds(new Set(Array.isArray(payload?.freeAccessIds) ? payload.freeAccessIds.map(String) : []))
+          setHasAllContentFreeAccess(response.ok && payload?.allContentFree === true)
         }
       } catch (error) {
         if (mounted) setHasVipAccess(false)
@@ -3995,6 +4000,8 @@ export function App() {
       purchasedStoryIds,
       storyId,
       hasVipAccess,
+      temporaryFreeAccessIds,
+      hasAllContentFreeAccess,
     })
   }
 
