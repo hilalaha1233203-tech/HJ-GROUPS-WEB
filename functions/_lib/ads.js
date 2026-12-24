@@ -120,7 +120,7 @@ export async function handleAds(request) {
       if (!['audio','video'].includes(type) || !id) return jsonResponse(request, 400, { error: 'Invalid unlock target.' });
       const s = await settings();
       if (!s.enabled) return jsonResponse(request, 503, { error: 'Ads unlock is disabled.' });
-      if (s.provider !== 'google' || !s.rewardedAdUnitId) return jsonResponse(request, 503, { error: 'Rewarded Ads provider is not configured for web.' });
+      if (s.provider !== 'google' || !/^\\/\\d+\\/[^\\s]+$/.test(s.rewardedAdUnitId)) return jsonResponse(request, 503, { error: 'Configure a Google Ad Manager web rewarded unit path (/network-code/ad-unit) before enabling Ads.' });
       const row = await content(type, id);
       const { storyId, episodeNumber } = contextFor(type, row);
       const plan = resolveAdUnlockPlan(episodeNumber, s.rules);
@@ -142,7 +142,7 @@ export async function handleAds(request) {
       if (!['audio','video'].includes(type) || !id) return jsonResponse(request, 400, { error: 'Invalid unlock target.' });
       const s = await settings();
       if (!s.enabled) return jsonResponse(request, 503, { error: 'Ads unlock is currently disabled.' });
-      if (s.provider !== 'google' || !s.rewardedAdUnitId) return jsonResponse(request, 503, { error: 'Rewarded Ads provider is not configured for web.' });
+      if (s.provider !== 'google' || !/^\\/\\d+\\/[^\\s]+$/.test(s.rewardedAdUnitId)) return jsonResponse(request, 503, { error: 'Configure a Google Ad Manager web rewarded unit path (/network-code/ad-unit) before enabling Ads.' });
       const row = await content(type, id);
       const { storyId, episodeNumber } = contextFor(type, row);
       const existing = await activeUnlock(user.id, type, id, row);
