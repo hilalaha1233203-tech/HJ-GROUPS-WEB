@@ -664,3 +664,37 @@ test('Google Rewarded Ads configuration is explicitly limited to Google Ad Manag
   assert.equal((ads.split("!/^\\/\\d+\\/[^\\s]+$/").length - 1), 2)
   assert.match(client, /Google Ad Manager web ad unit/)
 })
+
+
+test('shortener completion rejects a return request when the one-time cookie is missing', async () => {
+  const { setRuntimeEnv } = await import('../../functions/_lib/runtime.js')
+  const { handleShortener } = await import('../../functions/_lib/shortener.js')
+  const originalFetch = global.fetch
+  const calls = []
+  setRuntimeEnv({
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+  })
+  global.fetch = async (url) => {
+    calls.push(String(url))
+    return new Response(JSON.stringify({
+      id: 'user-123',
+      app_metadata: {},
+      user_metadata: {},
+    }), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+
+  try {
+    const response = await handleShortener(new Request('https://preview.example/api/shortener/complete', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer test-user-jwt' },
+    }))
+    assert.equal(response.status, 400)
+    assert.match((await response.json()).error, /return cookie is missing/i)
+    assert.equal(calls.length, 1, 'must authenticate but must not query or mutate unlock records')
+    assert.ok(calls[0].includes('/auth/v1/user'))
+  } finally {
+    global.fetch = originalFetch
+    setRuntimeEnv({})
+  }
+})
