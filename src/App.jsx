@@ -3343,6 +3343,7 @@ export function App() {
       return
     }
 
+    setPurchasedStoryIds(new Set())
     let mounted = true
     const fetchVipAccess = async () => {
       try {
@@ -3357,7 +3358,14 @@ export function App() {
           cache: 'no-store',
         })
         const payload = await response.json().catch(() => null)
-        if (mounted) setHasVipAccess(response.ok && payload?.active === true)
+        if (mounted) {
+          setHasVipAccess(response.ok && payload?.active === true)
+          const grantKeys = [
+            ...(Array.isArray(payload?.freeAccessIds) ? payload.freeAccessIds.map(String) : []),
+            ...(payload?.allContentFree === true ? ['*'] : []),
+          ]
+          if (grantKeys.length) setPurchasedStoryIds(current => new Set([...current, ...grantKeys]))
+        }
       } catch (error) {
         if (mounted) setHasVipAccess(false)
         console.warn('Could not verify VIP access:', error)
@@ -3374,7 +3382,6 @@ export function App() {
         if (error) {
           const message = String(error.message || '')
           if (/could not find the table|schema cache|relation .* does not exist/i.test(message)) {
-            setPurchasedStoryIds(new Set())
             return
           }
           console.warn('Could not fetch purchases:', error.message)
@@ -3393,7 +3400,7 @@ export function App() {
               .filter((purchase) => purchase?.story_id !== null && purchase?.story_id !== undefined)
               .map((purchase) => String(purchase.story_id))
           )
-          setPurchasedStoryIds(ids)
+          setPurchasedStoryIds(current => new Set([...current, ...ids]))
         }
       } catch (err) {
         console.warn('Error fetching purchases:', err)
