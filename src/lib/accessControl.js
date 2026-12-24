@@ -171,7 +171,7 @@ export function adsKeyFor(kind, ...ids) {
 
 export function canAccess(
   item,
-  { isAdmin, hasVipAccess = false, loggedIn = false, adsKey, purchasedStoryIds, storyId, temporaryFreeAccessIds, hasAllContentFreeAccess = false } = {}
+  { isAdmin, hasVipAccess = false, loggedIn = false, adsKey, purchasedStoryIds, storyId, contentType = '', temporaryFreeAccessIds, hasAllContentFreeAccess = false } = {}
 ) {
   if (!item) return false
   if (isAdmin) return true
@@ -180,68 +180,39 @@ export function canAccess(
   const types = resolveAccessType(item)
   if (loggedIn && hasAllContentFreeAccess) return true
   if (loggedIn && temporaryFreeAccessIds?.size) {
+    const grantType = contentType || (String(adsKey || '').startsWith('video-episode:') || item.video_story_id != null || item.type === 'video' ? 'video' : 'audio')
     const episodeStoryId = storyId ?? item.story_id ?? item.storyId ?? item.video_story_id
     const episodeNumber = item.number ?? item.episode_number
     const normalizeGrantStoryId = (value) => String(value ?? '').replace(/^tg-(?:story|video)-/i, '')
-    const normalizedEpisodeStoryId = episodeStoryId == null ? null : normalizeGrantStoryId(episodeStoryId)
-    const episodeGrantKey = normalizedEpisodeStoryId && episodeNumber != null
-      ? normalizedEpisodeStoryId + ':episode:' + String(episodeNumber)
+    const normalizedStoryId = episodeStoryId == null ? null : normalizeGrantStoryId(episodeStoryId)
+    const storyGrantKey = normalizedStoryId ? grantType + ':' + normalizedStoryId : null
+    const episodeGrantKey = normalizedStoryId && episodeNumber != null
+      ? grantType + ':' + normalizedStoryId + ':episode:' + String(episodeNumber)
       : null
-    const grantCandidates = [storyId, item.story_id, item.storyId, item.video_story_id, item.id, episodeGrantKey]
-      .filter((value) => value !== undefined && value !== null && value !== '')
-      .map(normalizeGrantStoryId)
-    if (grantCandidates.some((key) => temporaryFreeAccessIds.has(key))) return true
+    if ([storyGrantKey, episodeGrantKey].some((key) => key && temporaryFreeAccessIds.has(key))) return true
   }
-  const requiresPurchase =
-    types.includes('vip') ||
-    types.includes('premium')
-
+  const requiresPurchase = types.includes('vip') || types.includes('premium')
   if (hasVipAccess && requiresPurchase) return true
-
-  // Ads is an explicit alternate access path. For mixed items such as
-  // ["premium", "ads"], a valid ad unlock must grant access even when the
-  // visitor is logged out.
-  if (types.includes('ads') && adsKey && hasActiveAdUnlock(adsKey)) {
-    return true
-  }
+  if (types.includes('ads') && adsKey && hasActiveAdUnlock(adsKey)) return true
 
   if (requiresPurchase) {
     if (!loggedIn) return false
     if (!purchasedStoryIds || purchasedStoryIds.size === 0) return false
-
     const episodeStoryId = storyId ?? item.story_id ?? item.storyId ?? item.video_story_id
     const episodeNumber = item.number ?? item.episode_number
     const episodeGrantKey = episodeStoryId != null && episodeNumber != null
       ? String(episodeStoryId) + ':episode:' + String(episodeNumber)
       : null
-    const candidates = [
-      storyId,
-      item.story_id,
-      item.storyId,
-      item.video_story_id,
-      item.id,
-      episodeGrantKey,
-    ].filter((value) => value !== undefined && value !== null && value !== '')
-
+    const candidates = [storyId, item.story_id, item.storyId, item.video_story_id, item.id, episodeGrantKey]
+      .filter((value) => value !== undefined && value !== null && value !== '')
     for (const candidate of candidates) {
       const text = String(candidate)
       const numeric = Number(candidate)
-      if (
-        purchasedStoryIds.has(text) ||
-        (Number.isFinite(numeric) && purchasedStoryIds.has(String(numeric)))
-      ) {
-        return true
-      }
+      if (purchasedStoryIds.has(text) || (Number.isFinite(numeric) && purchasedStoryIds.has(String(numeric)))) return true
     }
-
     return false
   }
-
-  if (types.includes('ads')) {
-    return Boolean(adsKey && hasActiveAdUnlock(adsKey))
-  }
-
+  if (types.includes('ads')) return Boolean(adsKey && hasActiveAdUnlock(adsKey))
   if (types.includes('free')) return true
-
   return false
 }
