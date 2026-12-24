@@ -228,6 +228,9 @@ const readAccountSettings = (userId, user = null) => {
   }
 }
 
+// Keep wall-clock reads outside the React component render scope.
+const getPlaybackClockNow = () => Date.now()
+
 const getMediaPositionKey = (episode) => {
   if (!episode) return ''
   return 'hj_media_position_v2:' + (episode.type || 'audio') + ':' + (episode.storyId || episode.story_id || 'story') + ':' + (episode.number || episode.id || 0)
@@ -4815,7 +4818,7 @@ export function App() {
       }
 
       const pausedForMs = mediaPauseStartedAtRef.current > 0
-        ? Math.max(0, Date.now() - mediaPauseStartedAtRef.current)
+        ? Math.max(0, getPlaybackClockNow() - mediaPauseStartedAtRef.current)
         : 0
       const errorCode = Number(media.error?.code || 0)
       if (shouldReconnectMediaStream(errorCode, pausedForMs, mediaRecoveryRef.current.source === currentMediaSrc ? mediaRecoveryRef.current.attempts : 0)) {
@@ -5281,7 +5284,7 @@ export function App() {
     // Ignore a delayed pause from a previous element or source.
     const media = event?.currentTarget || getMediaElement()
     if (!media || media !== getMediaElement() || !media.paused || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
-    mediaPauseStartedAtRef.current = Date.now()
+    mediaPauseStartedAtRef.current = getPlaybackClockNow()
     emitPlaybackDiagnostic('pause', media)
     // The shared element can dispatch a late pause for its previous source
     // after a newly selected episode has already resumed playback.
