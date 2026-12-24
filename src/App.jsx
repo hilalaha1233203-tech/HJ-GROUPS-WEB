@@ -9876,7 +9876,7 @@ export function App() {
                   </button>
                 ))}
               </div>
-            ) : (
+            ) : !catalogLoadWarning ? (
               <div className="empty-state library-empty-state media-catalog-empty">
                 <span>📚</span>
                 <h2>No books available</h2>
@@ -9952,7 +9952,7 @@ export function App() {
                   </button>
                 ))}
               </div>
-            ) : (
+            ) : !catalogLoadWarning ? (
               <div className="empty-state library-empty-state media-catalog-empty">
                 <span>🎬</span>
                 <h2>No video stories available</h2>
