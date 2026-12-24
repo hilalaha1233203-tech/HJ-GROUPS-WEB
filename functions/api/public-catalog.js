@@ -55,6 +55,8 @@ async function fetchTable(supabaseUrl, supabaseKey, table, columns) {
     const params = new URLSearchParams({
       select: columns.join(","),
       order: "id.asc",
+      limit: String(PUBLIC_CATALOG_PAGE_SIZE),
+      offset: String(start),
     });
 
     const response = await fetch(
@@ -64,8 +66,6 @@ async function fetchTable(supabaseUrl, supabaseKey, table, columns) {
         headers: {
           apikey: supabaseKey,
           Accept: "application/json",
-          "Range-Unit": "items",
-          Range: start + "-" + end,
         },
       },
     );
@@ -76,7 +76,8 @@ async function fetchTable(supabaseUrl, supabaseKey, table, columns) {
         response.status === 404 &&
         /could not find the table|schema cache|relation .* does not exist/i.test(body)
       ) {
-        return page === 0 ? [] : rows;
+        if (page === 0) return [];
+        throw new Error("Supabase " + table + " disappeared during catalog pagination");
       }
       throw new Error("Supabase " + table + " request failed: HTTP " + response.status);
     }
