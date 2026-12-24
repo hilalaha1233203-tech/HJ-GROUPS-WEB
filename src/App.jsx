@@ -5189,7 +5189,6 @@ export function App() {
       access_type: episode.accessType ?? episode.access_type ?? null,
       metadata: { episode_number: episode.number ?? episode.episode_number ?? null },
     }, `play:${playbackSession}`)
-    const media = getMediaElement()
     const mediaDuration = Number(media?.duration)
     void startMediaListener(Number.isFinite(mediaDuration) && mediaDuration > 0 ? mediaDuration : 0)
   }
