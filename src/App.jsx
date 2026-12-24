@@ -4002,6 +4002,7 @@ export function App() {
       hasVipAccess,
       temporaryFreeAccessIds,
       hasAllContentFreeAccess,
+      contentType: contentType || (String(adsKey || '').startsWith('video-episode:') || item?.video_story_id != null || item?.type === 'video' ? 'video' : 'audio'),
     })
   }
 
