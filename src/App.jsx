@@ -4804,7 +4804,7 @@ export function App() {
       }
     }
 
-  const loadAndPlay = (episode, story = currentStory, mediaSrc = '') => {
+  const loadAndPlay = (episode, story = currentStory, runId = mediaResolveRunRef.current) => {
     if (mediaLoadTimerRef.current) {
       window.clearTimeout(mediaLoadTimerRef.current)
     }
@@ -4812,6 +4812,8 @@ export function App() {
     const timerId = window.setTimeout(() => {
       if (mediaLoadTimerRef.current !== timerId) return
       mediaLoadTimerRef.current = null
+      // A newer episode selection or player close invalidates this delayed start.
+      if (runId !== mediaResolveRunRef.current) return
       const media = episode.type === 'video' ? videoRef.current : audioRef.current
       if (!media) {
         clearMediaLoadingNotice()
@@ -4824,13 +4826,11 @@ export function App() {
         return setIsPlaying(false)
       }
       try {
-        // Fully detach the previous episode before assigning the next source.
-        // Some mobile media stacks retain the old playhead while a new URL is
-        // resolving; explicitly reset it so episode N cannot inherit episode M's time.
+        // Reset the outgoing playhead. React has already committed currentMediaSrc
+        // for this run, so this helper must not compete for src ownership.
         media.pause()
         try { media.currentTime = 0 } catch {}
-        media.removeAttribute('src')
-        media.load()
+        // React owns the src attribute through currentMediaSrc; never reassign it imperatively.
 
         const isVideo = episode.type === 'video'
         const configuredVolume = Number(isVideo ? accountSettings.videoVolume : accountSettings.audioVolume)
@@ -4860,19 +4860,26 @@ export function App() {
 
         // Apply only this episode's own saved position, after its metadata is
         // available. Never reuse the outgoing episode's currentTime.
-        if (mediaSrc) media.src = mediaSrc
-        media.addEventListener('loadedmetadata', () => {
-          if (media !== getMediaElement()) return
+        const applySavedPosition = () => {
+          if (runId !== mediaResolveRunRef.current || media !== getMediaElement()) return
           const target = savedPosition > 0 && (!Number.isFinite(media.duration) || savedPosition < media.duration)
             ? savedPosition
             : 0
           try { media.currentTime = target } catch {}
           setCurrentTime(target)
-        }, { once: true })
-        media.load()
-
-        const playPromise = media.play()
-        playPromise?.then(() => setIsPlaying(true)).catch((error) => {
+        }
+        if (media.readyState >= HTMLMediaElement.HAVE_METADATA) {
+          applySavedPosition()
+        } else {
+          media.addEventListener('loadedmetadata', applySavedPosition, { once: true })
+        }
+        // The src prop has already been committed by React. play() starts that
+        // source; calling load() here would restart an in-flight mobile request.
+        const startPromise = media.play()
+        startPromise?.then(() => {
+          if (runId === mediaResolveRunRef.current) setIsPlaying(true)
+        }).catch((error) => {
+          if (runId !== mediaResolveRunRef.current) return
           console.error('Media play failed:', error)
           emitPlaybackDiagnostic('play_rejected', media, {
             errorName: String(error?.name || 'Error').slice(0, 80),
@@ -4882,6 +4889,7 @@ export function App() {
           setIsPlaying(false)
         })
       } catch (error) {
+        if (runId !== mediaResolveRunRef.current) return
         console.error('Media load failed:', error)
         emitPlaybackDiagnostic('media_load_failed', media, {
           errorName: String(error?.name || 'Error').slice(0, 80),
@@ -4914,7 +4922,7 @@ export function App() {
       if (!mediaSrc) throw new Error('No playable media source was returned.')
       const guardedMediaSrc = withPlaybackTraceIdentity(withMediaListenerIdentity(mediaSrc))
       setCurrentMediaSrc(guardedMediaSrc)
-      loadAndPlay(episode, story, guardedMediaSrc)
+      loadAndPlay(episode, story, runId)
     } catch (error) {
       if (runId !== mediaResolveRunRef.current) return
       console.error('Media access failed:', error)
