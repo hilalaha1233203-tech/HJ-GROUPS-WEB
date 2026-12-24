@@ -8335,3 +8335,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   font-size: 14px;
   line-height: 1.45;
 }
+
+
+/* Admin temporary free-access grant controls. */
+.admin-free-access-panel{margin-top:18px;padding:16px;border:1px solid rgba(124,131,255,.18);border-radius:16px;background:rgba(124,131,255,.035)}
+.admin-free-access-panel>.admin-settings-card-head{margin-bottom:8px}
+.admin-free-access-panel .admin-settings-form-grid{margin-top:14px}
+.admin-free-access-panel .admin-settings-actions{margin-top:12px}
+.admin-free-access-panel .admin-vip-grants-list{margin-top:18px}
+.admin-free-access-panel .admin-vip-grant-row{align-items:flex-start}
+.admin-free-access-panel .admin-vip-grant-row small{line-height:1.5}
+@media(max-width:650px){.admin-free-access-panel{padding:12px}.admin-free-access-panel .admin-settings-form-grid{grid-template-columns:1fr}.admin-free-access-panel .admin-settings-span-2{grid-column:auto}}
