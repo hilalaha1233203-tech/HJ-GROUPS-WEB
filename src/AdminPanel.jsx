@@ -354,6 +354,13 @@ function AdminPanel({
   const [manualSecurityResult, setManualSecurityResult] = useState(null)
   const [securityProgress, setSecurityProgress] = useState({ progress_percent: 0, completed_checks: 0, total_checks: 0, current_check: null, checks: [] })
   const [playwrightState, setPlaywrightState] = useState({ status: 'not_run', run: null, tests: null, jobs: [], error: '' })
+  const [playwrightHistory, setPlaywrightHistory] = useState([])
+  const [selectedPlaywrightRunId, setSelectedPlaywrightRunId] = useState(null)
+  const [playwrightDetail, setPlaywrightDetail] = useState(null)
+  const [playwrightDetailLoading, setPlaywrightDetailLoading] = useState(false)
+  const [securityFilter, setSecurityFilter] = useState('')
+  const [selectedSecurityFindingId, setSelectedSecurityFindingId] = useState(null)
+  const [selectedSecurityScanId, setSelectedSecurityScanId] = useState(null)
   const [playwrightLoading, setPlaywrightLoading] = useState(false)
   const [analyticsData, setAnalyticsData] = useState(null)
   const [analyticsStorySearch, setAnalyticsStorySearch] = useState('')
@@ -523,7 +530,7 @@ function AdminPanel({
     }
   }
 
-  const callAdminPlaywright = useCallback(async (action) => {
+  const callAdminPlaywright = useCallback(async (action, extra = {}) => {
     const { data: { session } = {} } = await supabase.auth.getSession()
     if (!session?.access_token) throw new Error('Admin session is unavailable.')
     const response = await fetch('/api/admin/playwright', {
@@ -533,7 +540,7 @@ function AdminPanel({
         'Content-Type': 'application/json',
         Authorization: 'Bearer ' + session.access_token,
       },
-      body: JSON.stringify({ action }),
+      body: JSON.stringify({ action, ...extra }),
       cache: 'no-store',
     })
     const payload = await response.json().catch(() => null)
@@ -560,6 +567,7 @@ function AdminPanel({
         error: '',
         browserCoverage: data?.browserCoverage || [],
       })
+      setPlaywrightHistory(Array.isArray(data?.history) ? data.history : [])
     } catch (error) {
       const payload = error?.payload
       if (payload?.status === 'not_configured') {
@@ -571,6 +579,20 @@ function AdminPanel({
       setPlaywrightLoading(false)
     }
   }, [callAdminPlaywright])
+
+  const loadPlaywrightRunDetails = async (runId) => {
+    if (!runId || playwrightDetailLoading) return
+    setSelectedPlaywrightRunId(runId)
+    setPlaywrightDetail(null)
+    setPlaywrightDetailLoading(true)
+    try {
+      setPlaywrightDetail(await callAdminPlaywright('details', { runId }))
+    } catch (error) {
+      setPlaywrightDetail({ error: String(error?.message || 'Run details unavailable.') })
+    } finally {
+      setPlaywrightDetailLoading(false)
+    }
+  }
 
   const runPlaywrightCheck = async () => {
     if (playwrightLoading || ['queued', 'running', 'in_progress'].includes(playwrightState.status)) return
@@ -2657,47 +2679,52 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
               <>
                 <div className="admin-stat-grid">
                   {[
-                    ['🧾', 'Recorded Findings', securityFindings.length],
-                    ['🔴', 'Open Critical', securityFindings.filter(f => f.severity === 'critical' && f.status !== 'closed').length],
-                    ['🟠', 'Open High', securityFindings.filter(f => f.severity === 'high' && f.status !== 'closed').length],
-                    ['🟡', 'Open Medium', securityFindings.filter(f => f.severity === 'medium' && f.status !== 'closed').length],
-                    ['🔵', 'Open Low', securityFindings.filter(f => f.severity === 'low' && f.status !== 'closed').length],
-                    ['✓', 'Fixed / Closed', securityFindings.filter(f => ['fixed', 'retested', 'closed'].includes(f.status)).length],
-                  ].map(([i, l, v]) => (
-                    <div className="admin-stat-card" key={l}><span className="admin-stat-icon">{i}</span><small>{l}</small><strong>{v}</strong></div>
+                    ['🧾', 'Recorded Findings', securityFindings.length, ''],
+                    ['🔴', 'Open Critical', securityFindings.filter(f => f.severity === 'critical' && !['closed', 'fixed', 'retested'].includes(f.status)).length, 'critical'],
+                    ['🟠', 'Open High', securityFindings.filter(f => f.severity === 'high' && !['closed', 'fixed', 'retested'].includes(f.status)).length, 'high'],
+                    ['🟡', 'Open Medium', securityFindings.filter(f => f.severity === 'medium' && !['closed', 'fixed', 'retested'].includes(f.status)).length, 'medium'],
+                    ['🔵', 'Open Low', securityFindings.filter(f => f.severity === 'low' && !['closed', 'fixed', 'retested'].includes(f.status)).length, 'low'],
+                    ['✓', 'Fixed / Closed', securityFindings.filter(f => ['fixed', 'retested', 'closed'].includes(f.status)).length, 'closed'],
+                  ].map(([i, l, v, filter]) => (
+                    <button type="button" className={`admin-stat-card admin-security-stat-button${securityFilter === filter ? ' is-active' : ''}`} key={l} aria-pressed={securityFilter === filter} onClick={() => { setSecurityFilter(filter); setSelectedSecurityFindingId(null) }}>
+                      <span className="admin-stat-icon">{i}</span><small>{l}</small><strong>{v}</strong><span className="admin-security-stat-hint">View details ↗</span>
+                    </button>
                   ))}
                 </div>
 
                 <div className="admin-security-filters">
-                  <select aria-label="Severity filter" onChange={e => document.querySelectorAll('[data-security-row]').forEach(el => { el.hidden = !!e.target.value && el.dataset.severity !== e.target.value })}>
-                    <option value="">All severities</option>
-                    <option value="critical">Critical</option>
-                    <option value="high">High</option>
-                    <option value="medium">Medium</option>
-                    <option value="low">Low</option>
-                    <option value="informational">Informational</option>
+                  <select aria-label="Severity filter" value={securityFilter} onChange={e => { setSecurityFilter(e.target.value); setSelectedSecurityFindingId(null) }}>
+                    <option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option>
+                    <option value="medium">Medium</option><option value="low">Low</option><option value="informational">Informational</option>
+                    <option value="closed">Fixed / Closed</option>
                   </select>
                 </div>
 
                 <div className="admin-security-list">
                   <p className="admin-settings-note">Finding history includes earlier detections. Records stay open until independently retested and explicitly closed.</p>
-                  {securityFindings.map(f => (
+                  {securityFindings.filter(f => securityFilter === 'closed'
+                    ? ['fixed', 'retested', 'closed'].includes(f.status)
+                    : securityFilter ? f.severity === securityFilter && !['closed', 'fixed', 'retested'].includes(f.status) : true
+                  ).map(f => (
                     <article key={f.id} data-security-row data-severity={f.severity} className="admin-security-finding">
-                      <header>
-                        <strong>{({ critical: '🔴 Critical', high: '🟠 High', medium: '🟡 Medium', low: '🔵 Low', informational: '🟢 Informational' })[f.severity] || f.severity}</strong>
-                        <span>{String(f.status || 'new').replace('_', ' ')}</span>
-                      </header>
-                      <h3>{f.description}</h3>
-                      <p><b>Component:</b> {f.component} · <b>Location:</b> {f.location || 'Not specified'}</p>
-                      <p><b>Impact:</b> {f.impact || 'Not provided'}</p>
-                      <p><b>Evidence:</b> {f.evidence || 'Not provided'}</p>
-                      <p><b>Root cause:</b> {f.root_cause || 'Not verified'}</p>
-                      <p><b>Recommended fix:</b> {f.recommended_fix || 'Not provided'}</p>
-                      <p><b>Verification:</b> {f.verification || 'Retest after remediation.'}</p>
-                      <small>First: {f.first_detected_at ? new Date(f.first_detected_at).toLocaleString() : '—'} · Last: {f.last_detected_at ? new Date(f.last_detected_at).toLocaleString() : '—'} · Recurrences: {f.recurring_count || 1}</small>
+                      <button type="button" className="admin-security-finding-toggle" aria-expanded={selectedSecurityFindingId === f.id} onClick={() => setSelectedSecurityFindingId(current => current === f.id ? null : f.id)}>
+                        <span className="admin-security-finding-title">
+                          <strong>{({ critical: '🔴 Critical', high: '🟠 High', medium: '🟡 Medium', low: '🔵 Low', informational: '🟢 Informational' })[f.severity] || f.severity}</strong>
+                          <b>{f.description}</b><small>{f.component} · {String(f.status || 'new').replace('_', ' ')} · {f.recurring_count || 1} detection(s)</small>
+                        </span><span className="admin-security-expand-mark">{selectedSecurityFindingId === f.id ? '−' : '+'}</span>
+                      </button>
+                      {selectedSecurityFindingId === f.id && <div className="admin-security-thread">
+                        <div className="admin-security-thread-message"><small>COMPONENT / LOCATION</small><p>{f.component} · {f.location || 'Not specified'}</p></div>
+                        <div className="admin-security-thread-message"><small>IMPACT</small><p>{f.impact || 'Not provided'}</p></div>
+                        <div className="admin-security-thread-message"><small>EVIDENCE</small><p>{f.evidence || 'Not provided'}</p></div>
+                        <div className="admin-security-thread-message"><small>ROOT CAUSE</small><p>{f.root_cause || 'Not verified'}</p></div>
+                        <div className="admin-security-thread-message"><small>RECOMMENDED FIX</small><p>{f.recommended_fix || 'Not provided'}</p></div>
+                        <div className="admin-security-thread-message"><small>VERIFICATION</small><p>{f.verification || 'Retest after remediation.'}</p></div>
+                        <small className="admin-security-thread-meta">First: {f.first_detected_at ? new Date(f.first_detected_at).toLocaleString() : '—'} · Last: {f.last_detected_at ? new Date(f.last_detected_at).toLocaleString() : '—'}</small>
+                      </div>}
                     </article>
                   ))}
-                  {!securityFindings.length && <div className="admin-empty">No recorded findings yet. Run a manual security check to populate the report.</div>}
+                  {!securityFindings.filter(f => securityFilter === 'closed' ? ['fixed', 'retested', 'closed'].includes(f.status) : securityFilter ? f.severity === securityFilter && !['closed', 'fixed', 'retested'].includes(f.status) : true).length && <div className="admin-empty">No findings in this view. Select another category or run a new scan.</div>}
                 </div>
 
                 <section className="admin-section">
