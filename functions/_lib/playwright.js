@@ -116,14 +116,14 @@ async function runDetails(run, token) {
     run: normalizeRun(run),
     tests,
     jobs: jobs.map((item) => ({
-      id: item.id,
-      name: item.name,
-      status: item.status,
-      conclusion: item.conclusion,
-      startedAt: item.started_at || null,
-      completedAt: item.completed_at || null,
+      id: item.id, name: item.name, status: item.status, conclusion: item.conclusion,
+      startedAt: item.started_at || null, completedAt: item.completed_at || null,
+      steps: (item.steps || []).map((step) => ({ name: step.name, status: step.status, conclusion: step.conclusion, number: step.number })),
     })),
     browserCoverage: ['Chromium / Desktop Chrome', 'Admin mobile regression at 320–430px'],
+    failureSummary: logs.split(/\r?\n/)
+      .filter((line) => /(?:Error:|Expected:|Received:|Timeout \d+ms|tests\/(?:e2e|unit)\/|\d+ failed)/i.test(line))
+      .slice(-14).join('\n').slice(0, 1800),
   };
 }
 
@@ -193,11 +193,18 @@ export async function handleAdminPlaywright(request) {
       });
     }
 
+    if (action === 'details') {
+      const runId = String(body?.runId || '');
+      if (!/^\d{5,20}$/.test(runId)) return jsonResponse(request, 400, { error: 'Invalid Playwright run id.' });
+      const runResponse = await github('/repos/' + OWNER + '/' + REPO + '/actions/runs/' + encodeURIComponent(runId), token);
+      if (!runResponse.ok) return jsonResponse(request, 404, { error: 'Playwright run was not found.' });
+      return jsonResponse(request, 200, { ok: true, ...(await runDetails(await runResponse.json(), token)) });
+    }
+    const historyResponse = await github('/repos/' + OWNER + '/' + REPO + '/actions/workflows/' + WORKFLOW + '/runs?branch=' + REF + '&per_page=10', token);
+    const historyPayload = historyResponse.ok ? await historyResponse.json() : { workflow_runs: [] };
     return jsonResponse(request, 200, {
-      ok: true,
-      repository: OWNER + '/' + REPO,
-      workflow: WORKFLOW,
-      ref: REF,
+      ok: true, repository: OWNER + '/' + REPO, workflow: WORKFLOW, ref: REF,
+      history: (historyPayload.workflow_runs || []).map(normalizeRun),
       ...(await runDetails(current, token)),
     });
   } catch (error) {
