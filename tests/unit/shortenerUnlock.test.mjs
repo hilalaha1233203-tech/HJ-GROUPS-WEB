@@ -559,7 +559,7 @@ test('Pages completion probe runs only after the verified shortener return redir
   assert.match(handler, /target\.searchParams\.set\('shortener_return','1'\)/)
   assert.match(app, /returnUrl\.searchParams\.get\('shortener_return'\) !== '1'/)
   assert.match(app, /currentUrl\.searchParams\.delete\('shortener_return'\)/)
-  assert.match(app, /if \(response\.status === 204\) \{\s*clearShortenerReturnMarker\(\)/)
+  assert.match(app, /if \(response\.status === 204\) \{\s*clearShortenerReturnMarker\(\)\s*if \(mounted\) setShortenerReturnError\(''\)/)
   const completionEffect = app.slice(
     app.indexOf("const returnUrl = new URL(window.location.href)"),
     app.indexOf("/* =======================================================\\n     SEARCH", app.indexOf("const returnUrl = new URL(window.location.href)"))
