@@ -21,7 +21,11 @@ test('security dashboard uses the latest completed scan for current status witho
 
 test('Pages Playwright controller distinguishes status polling from workflow dispatch', async () => {
   const controller = await read('functions/_lib/playwright.js')
+  const workflow = await read('.github/workflows/playwright.yml')
   assert.match(controller, /body\?\.action === 'start' \? 'start' : body\?\.action === 'details' \? 'details' : 'status'/)
+  assert.match(controller, /inputs: \{ profile: 'safe' \}/)
+  assert.match(workflow, /default: safe/)
+  assert.match(workflow, /profile.*full/)
   assert.match(controller, /action === 'details'/)
   assert.match(controller, /failureSummary/)
   assert.match(controller, /if \(action === 'start'\)/)
