@@ -176,6 +176,7 @@ test('catalog load failure offers an explicit retry and does not show a false em
   assert.match(source, /const retryPublicCatalog = async \(\) =>/)
   assert.match(source, /className="catalog-retry-button"/)
   assert.match(source, /!catalogLoadWarning && searchedStories\.length === 0/)
+  assert.equal((source.match(/\) : !catalogLoadWarning \?/g) || []).length, 2)
 })
 
 test('audio preload remains disabled and friendly catalog warning is present', async () => {
