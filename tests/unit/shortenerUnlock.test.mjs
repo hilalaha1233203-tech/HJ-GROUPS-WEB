@@ -649,3 +649,15 @@ test('admin entitlement probes bypass user unlock ledger database reads', async 
     setRuntimeEnv({})
   }
 })
+
+test('Google Rewarded Ads configuration is explicitly limited to Google Ad Manager web rewarded units', () => {
+  const panel = readFileSync(resolve(process.cwd(), 'src/AdminPanel.jsx'), 'utf8')
+  const ads = readFileSync(resolve(process.cwd(), 'functions/_lib/ads.js'), 'utf8')
+  const client = readFileSync(resolve(process.cwd(), 'src/lib/rewardedAds.js'), 'utf8')
+  assert.match(panel, /Google Ad Manager \(Web rewarded\)/)
+  assert.match(panel, /Rewarded Ad Unit Path/)
+  assert.match(panel, /\/network-code\/ad-unit/)
+  assert.doesNotMatch(panel, /Google AdMob|Google Ad Manager \/ AdSense/)
+  assert.equal((ads.match(/Configure a Google Ad Manager web rewarded unit path/g) || []).length, 2)
+  assert.match(client, /\^\\\/\\d\+\\\/\[\^\\s\]\+\$/)
+})
