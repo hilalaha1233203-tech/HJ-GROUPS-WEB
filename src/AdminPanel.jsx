@@ -3355,7 +3355,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       <label className="admin-settings-span-2">Choose story
                         <select value={freeAccessStoryId} onChange={event => setFreeAccessStoryId(event.target.value)} disabled={vipSaving}>
                           <option value="">Select a story…</option>
-                          {(freeAccessContentType === 'audio' ? stories : videoStories).map(story => <option key={story.id} value={story.id}>{story.title || 'Untitled story'} · #{story.id}</option>)}
+                          {(freeAccessContentType === 'audio' ? stories : videoStories).filter(story => /^(?:\\d+|tg-(?:story|video)-\\d+)$/i.test(String(story.id))).map(story => <option key={story.id} value={story.id}>{story.title || 'Untitled story'} · #{story.id}</option>)}
                         </select>
                       </label>
                     </>}
