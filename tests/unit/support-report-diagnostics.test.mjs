@@ -78,18 +78,22 @@ test('support report opens the native text share chooser and preserves explicit 
 })
 
 
-test('switching episodes clears the outgoing playhead before loading the next source', () => {
+test('episode source startup is generation-guarded and React remains the single src owner', () => {
   const start = app.indexOf('const loadAndPlay =')
   const end = app.indexOf('const prepareEpisodePlayback =', start)
   assert.ok(start >= 0 && end > start, 'loadAndPlay helper must exist')
   const helper = app.slice(start, end)
-  const detach = helper.indexOf("media.removeAttribute('src')")
-  const reset = helper.indexOf('media.currentTime = 0')
-  const nextSource = helper.indexOf('if (mediaSrc) media.src = mediaSrc')
-  assert.ok(reset >= 0 && detach > reset && nextSource > detach, 'old source and playhead must be reset before the new source is assigned')
-  assert.match(helper, /media\.addEventListener\('loadedmetadata'/)
+  assert.match(helper, /runId = mediaResolveRunRef\.current/)
+  assert.match(helper, /runId !== mediaResolveRunRef\.current/)
+  assert.match(helper, /runId === mediaResolveRunRef\.current/)
+  assert.match(helper, /const applySavedPosition = \(\) =>/)
+  assert.match(helper, /media\.readyState >= HTMLMediaElement\.HAVE_METADATA/)
+  assert.doesNotMatch(helper, /media\.load\(\)/)
   assert.match(helper, /savedPosition > 0/)
   assert.match(helper, /setCurrentTime\(target\)/)
+  assert.doesNotMatch(helper, /media\.removeAttribute\('src'\)/)
+  assert.doesNotMatch(helper, /media\.src\s*=\s*mediaSrc/)
+  assert.match(app, /loadAndPlay\(episode, story, runId\)/)
 })
 
 test('support report UI does not show the verbose internal diagnostics disclaimer', () => {
