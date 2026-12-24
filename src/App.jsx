@@ -10617,7 +10617,8 @@ export function App() {
                       }
                       onEnded={
                         handleEnded
-                      }331981onError={handleMediaError}
+                      }
+                      onError={handleMediaError}
                     />
                   ) : (
                     <CoverImage
