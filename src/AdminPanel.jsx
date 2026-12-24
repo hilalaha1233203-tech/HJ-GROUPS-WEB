@@ -371,6 +371,13 @@ function AdminPanel({
   const [userExportError, setUserExportError] = useState('')
   const [vipUsers, setVipUsers] = useState([])
   const [vipGrants, setVipGrants] = useState([])
+  const [vipContentGrants, setVipContentGrants] = useState([])
+  const [freeAccessScope, setFreeAccessScope] = useState('all')
+  const [freeAccessContentType, setFreeAccessContentType] = useState('audio')
+  const [freeAccessStoryId, setFreeAccessStoryId] = useState('')
+  const [freeAccessEpisodeNumbers, setFreeAccessEpisodeNumbers] = useState('')
+  const [freeAccessExpiry, setFreeAccessExpiry] = useState('')
+  const [freeAccessNote, setFreeAccessNote] = useState('')
   const [vipError, setVipError] = useState('')
   const [vipSelectedUserId, setVipSelectedUserId] = useState('')
   const [vipExpiry, setVipExpiry] = useState('')
@@ -826,6 +833,7 @@ function AdminPanel({
       if (!response.ok) throw new Error(payload?.error || 'VIP users could not be loaded.')
       setVipUsers(Array.isArray(payload?.users) ? payload.users : [])
       setVipGrants(Array.isArray(payload?.grants) ? payload.grants : [])
+      setVipContentGrants(Array.isArray(payload?.contentGrants) ? payload.contentGrants : [])
     } catch (error) {
       const message = String(error?.message || 'VIP users could not be loaded.')
       setVipError(message)
@@ -866,6 +874,71 @@ function AdminPanel({
       showToast(vipExpiry ? 'VIP access granted until the selected date.' : 'Lifetime VIP access granted.')
     } catch (error) {
       showToast(String(error?.message || 'VIP access could not be granted.'), 'error')
+    } finally {
+      setVipSaving(false)
+    }
+  }
+
+  const saveFreeAccessGrant = async () => {
+    if (!vipSelectedUserId || vipSaving) return
+    if (!freeAccessExpiry || !Number.isFinite(Date.parse(freeAccessExpiry)) || Date.parse(freeAccessExpiry) <= Date.now()) {
+      showToast('Choose a future expiry date and time for temporary free access.', 'error')
+      return
+    }
+    const episodeNumbers = freeAccessEpisodeNumbers.split(',').map(value => Number(value.trim())).filter(Number.isInteger)
+    if (freeAccessScope !== 'all' && !freeAccessStoryId) {
+      showToast('Choose the story for this access grant.', 'error')
+      return
+    }
+    if (freeAccessScope === 'episodes' && (!episodeNumbers.length || episodeNumbers.length > 100)) {
+      showToast('Enter 1–100 episode numbers, separated by commas.', 'error')
+      return
+    }
+    setVipSaving(true)
+    try {
+      const { data: { session } = {} } = await supabase.auth.getSession()
+      if (!session?.access_token) throw new Error('Admin session is unavailable.')
+      const response = await fetch('/api/admin/vip-access', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+        body: JSON.stringify({
+          action: 'grant_content', userId: vipSelectedUserId, scopeType: freeAccessScope,
+          contentType: freeAccessScope === 'all' ? null : freeAccessContentType,
+          storyId: freeAccessScope === 'all' ? null : freeAccessStoryId,
+          episodeNumbers: freeAccessScope === 'episodes' ? episodeNumbers : [],
+          expiresAt: new Date(freeAccessExpiry).toISOString(), note: freeAccessNote.trim(),
+        }),
+      })
+      const payload = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(payload?.error || 'Temporary free access could not be granted.')
+      await refreshVipAccess()
+      setFreeAccessNote('')
+      setFreeAccessEpisodeNumbers('')
+      showToast('Temporary free access granted until ' + new Date(payload.expiresAt).toLocaleString())
+    } catch (error) {
+      showToast(String(error?.message || 'Temporary free access could not be granted.'), 'error')
+    } finally {
+      setVipSaving(false)
+    }
+  }
+
+  const revokeFreeAccessGrant = async (grant) => {
+    if (!grant?.id || !grant?.user_id || vipSaving) return
+    setVipSaving(true)
+    try {
+      const { data: { session } = {} } = await supabase.auth.getSession()
+      if (!session?.access_token) throw new Error('Admin session is unavailable.')
+      const response = await fetch('/api/admin/vip-access', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+        body: JSON.stringify({ action: 'revoke_content', userId: grant.user_id, grantId: grant.id }),
+      })
+      const payload = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(payload?.error || 'Temporary free-access grant could not be revoked.')
+      await refreshVipAccess()
+      showToast('Temporary free access revoked.')
+    } catch (error) {
+      showToast(String(error?.message || 'Temporary free access could not be revoked.'), 'error')
     } finally {
       setVipSaving(false)
     }
@@ -3263,6 +3336,58 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       </div>
                     )
                   })}
+                </div>
+                <div className="admin-free-access-panel">
+                  <div className="admin-settings-card-head"><div><small>TIME-LIMITED ENTITLEMENTS</small><h3>🎁 Grant Temporary Free Access</h3></div><span>🔓</span></div>
+                  <p className="admin-settings-note">Give one selected user free access to all content, one complete story, or only selected episodes. The grant expires automatically at the date/time you set and is checked by the protected media server.</p>
+                  <div className="admin-settings-form-grid">
+                    <label>Access scope
+                      <select value={freeAccessScope} onChange={event => setFreeAccessScope(event.target.value)} disabled={vipSaving}>
+                        <option value="all">All website content</option><option value="story">One complete story</option><option value="episodes">Selected episodes only</option>
+                      </select>
+                    </label>
+                    {freeAccessScope !== 'all' && <>
+                      <label>Content type
+                        <select value={freeAccessContentType} onChange={event => { setFreeAccessContentType(event.target.value); setFreeAccessStoryId('') }} disabled={vipSaving}>
+                          <option value="audio">Audio stories</option><option value="video">Video stories</option>
+                        </select>
+                      </label>
+                      <label className="admin-settings-span-2">Choose story
+                        <select value={freeAccessStoryId} onChange={event => setFreeAccessStoryId(event.target.value)} disabled={vipSaving}>
+                          <option value="">Select a story…</option>
+                          {(freeAccessContentType === 'audio' ? stories : videoStories).map(story => <option key={story.id} value={story.id}>{story.title || 'Untitled story'} · #{story.id}</option>)}
+                        </select>
+                      </label>
+                    </>}
+                    {freeAccessScope === 'episodes' && <label className="admin-settings-span-2">Episode numbers
+                      <input aria-label="Free episode numbers" value={freeAccessEpisodeNumbers} onChange={event => setFreeAccessEpisodeNumbers(event.target.value)} disabled={vipSaving} placeholder="Example: 1, 5, 12, 18" />
+                    </label>}
+                    <label>Access expires at
+                      <input aria-label="Temporary free access expiry" type="datetime-local" value={freeAccessExpiry} onChange={event => setFreeAccessExpiry(event.target.value)} disabled={vipSaving} required />
+                    </label>
+                    <label>Admin note (optional)
+                      <input aria-label="Temporary free access note" value={freeAccessNote} onChange={event => setFreeAccessNote(event.target.value)} maxLength={500} disabled={vipSaving} placeholder="Reason / reference" />
+                    </label>
+                  </div>
+                  <div className="admin-settings-actions">
+                    <button type="button" className="admin-submit" onClick={saveFreeAccessGrant} disabled={!vipSelectedUserId || !freeAccessExpiry || vipSaving || vipLoading}>
+                      {vipSaving ? '⏳ Saving…' : '🎁 Grant Free Access'}
+                    </button>
+                  </div>
+                  <div className="admin-vip-grants-list" aria-live="polite">
+                    <strong>Temporary free-access grants</strong>
+                    {!vipContentGrants.length && <p className="admin-settings-note">No temporary free-access grants recorded.</p>}
+                    {vipContentGrants.map(grant => {
+                      const target = vipUsers.find(item => item.id === grant.user_id)
+                      const expired = Date.parse(grant.expires_at) <= Date.now()
+                      const story = grant.content_type === 'audio' ? stories.find(item => String(item.id) === String(grant.story_id)) : videoStories.find(item => String(item.id) === String(grant.story_id))
+                      const scopeLabel = grant.scope_type === 'all' ? 'All content' : grant.scope_type === 'story' ? (story?.title || 'Story') + ' · Full story' : (story?.title || 'Story') + ' · Episodes ' + (grant.episode_numbers || []).join(', ')
+                      return <div className="admin-vip-grant-row" key={grant.id}>
+                        <div><strong>{target?.email || grant.user_id}</strong><small>{scopeLabel} · {expired ? 'Expired' : 'Expires ' + new Date(grant.expires_at).toLocaleString()}{grant.note ? ' · ' + grant.note : ''}</small></div>
+                        <button type="button" className="admin-cancel" onClick={() => void revokeFreeAccessGrant(grant)} disabled={vipSaving}>Revoke</button>
+                      </div>
+                    })}
+                  </div>
                 </div>
               </div>
               <div className="admin-settings-card admin-settings-wide">
