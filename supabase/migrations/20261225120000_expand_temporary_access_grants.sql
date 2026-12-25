@@ -23,7 +23,7 @@ alter table public.user_content_access_grants
     or
     (scope_type = 'episodes' and content_type in ('audio', 'video') and story_id is not null and episode_numbers is not null and cardinality(episode_numbers) between 1 and 200 and episode_start_number is null and episode_end_number is null)
     or
-    (scope_type = 'range' and content_type in ('audio', 'video') and story_id is not null and episode_numbers is null and episode_start_number between 1 and 100000 and episode_end_number between episode_start_number and 100000)
+    (scope_type = 'range' and content_type in ('audio', 'video') and story_id is not null and episode_numbers is null and episode_start_number is not null and episode_end_number is not null and episode_start_number between 1 and 100000 and episode_end_number between episode_start_number and 100000)
   );
 
 create index if not exists user_content_access_grants_type_active_idx
