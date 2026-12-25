@@ -1,3 +1,5 @@
+import { normalizeContentGrantTargetId } from './contentGrantIds.js'
+
 export const ACCESS_TYPES = ['free', 'vip', 'premium', 'ads']
 
 export function resolveAccessType(item) {
@@ -179,7 +181,12 @@ export function canAccess(
 
   const types = resolveAccessType(item)
   const grantType = contentType || (item?.type === 'video' ? 'video' : (item?.type === 'pdf' || item?.type === 'epub' ? 'book' : 'audio'))
-  const grantStoryId = grantType === 'video' ? (item.video_story_id ?? item.story_id ?? storyId) : (item.story_id ?? storyId)
+  const rawGrantStoryId = grantType === 'book'
+    ? (item.id ?? storyId)
+    : grantType === 'video'
+      ? (item.video_story_id ?? item.story_id ?? storyId)
+      : (item.story_id ?? storyId)
+  const grantStoryId = normalizeContentGrantTargetId(grantType, rawGrantStoryId)
   const grantEpisode = Number(item.number ?? item.episode_number)
   const now = Date.now()
   const hasTemporaryGrant = temporaryContentGrants.some((grant) => {
