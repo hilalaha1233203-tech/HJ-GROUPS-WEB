@@ -62,3 +62,23 @@ test('player session restores the selected episode and playhead after refresh wi
   assert.match(app, /if \(!autoplay\)[\s\S]*setIsPlaying\(false\)[\s\S]*return/)
   assert.match(app, /clearPlayerSessionSnapshot\(\)/)
 })
+
+
+test('video playback keeps one media element mounted between full and mini player modes', () => {
+  const app = read('src/App.jsx')
+  const css = read('src/App.css')
+  assert.equal((app.match(/ref=\{\s*videoRef\s*\}/g) || []).length, 1)
+  assert.match(app, /className=\{\`player-overlay\$\{fullPlayer \? '' : ' player-overlay-hidden'\}\`\}/)
+  assert.match(css, /\.player-overlay-hidden\s*\{\s*display:\s*none\s*!important;/)
+})
+
+test('Audio Stories and header account navigation preserve the mini player', () => {
+  const app = read('src/App.jsx')
+  const audioNavStart = app.indexOf('<small>Audio Stories</small>')
+  const audioNav = app.slice(audioNavStart - 700, audioNavStart + 100)
+  assert.match(audioNav, /setFullPlayer\(false\)/)
+  assert.doesNotMatch(audioNav, /closePlayer\(\)/)
+
+  const accountNavStart = app.indexOf("navigateTopLevel('account')")
+  assert.notEqual(accountNavStart, -1)
+})
