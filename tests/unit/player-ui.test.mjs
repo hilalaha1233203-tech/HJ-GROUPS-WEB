@@ -95,5 +95,5 @@ test('refresh restores the last public page and its detail selection from tab se
   assert.match(app, /scrollY: Math\.max\(0, Number\(window\.scrollY\) \|\| 0\)/)
   assert.match(app, /window\.addEventListener\('pagehide', saveRoute\)/)
   assert.match(app, /setRouteRestoreReady\(true\)/)
-  assert.match(app, /window\.scrollTo\(\{ top: y, behavior: 'instant' \}\)/)
+  assert.match(app, /window\.scrollTo\(\{ top: y, behavior: 'auto' \}\)/)
 })
