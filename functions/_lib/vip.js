@@ -268,14 +268,18 @@ export async function handleVipSelf(request) {
   if (isAdminUser(user)) return jsonResponse(request, 200, { ok: true, active: true, expiresAt: null, source: 'admin' });
 
   try {
-    const [rows, contentGrants] = await Promise.all([
-      supabaseJson('/rest/v1/user_vip_grants', {
-        params: { select: 'expires_at', user_id: 'eq.' + user.id, limit: 1 },
-      }),
-      activeContentGrantsForUser(user.id),
-    ]);
+    const rows = await supabaseJson('/rest/v1/user_vip_grants', {
+      params: { select: 'expires_at', user_id: 'eq.' + user.id, limit: 1 },
+    });
     const row = Array.isArray(rows) ? rows[0] : null;
     const active = Boolean(row) && (!row.expires_at || Date.parse(row.expires_at) > Date.now());
+    // A temporary-grant store outage must not disable an independently valid VIP grant.
+    let contentGrants = [];
+    try {
+      contentGrants = await activeContentGrantsForUser(user.id);
+    } catch {
+      contentGrants = [];
+    }
     return jsonResponse(request, 200, { ok: true, active, expiresAt: active ? row.expires_at || null : null, source: active ? 'admin_vip' : null, contentGrants });
   } catch {
     return jsonResponse(request, 500, { error: 'VIP access verification failed.' });
