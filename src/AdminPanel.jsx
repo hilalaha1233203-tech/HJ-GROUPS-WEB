@@ -377,6 +377,7 @@ function AdminPanel({
   const [userExportLoading, setUserExportLoading] = useState(false)
   const [userExportError, setUserExportError] = useState('')
   const [vipUsers, setVipUsers] = useState([])
+  const [vipUserSearch, setVipUserSearch] = useState('')
   const [vipGrants, setVipGrants] = useState([])
   const [contentGrants, setContentGrants] = useState([])
   const [contentGrantScope, setContentGrantScope] = useState('all')
@@ -875,7 +876,7 @@ function AdminPanel({
   }, [])
 
   useEffect(() => {
-    if (tab === 'settings') void refreshVipAccess()
+    if (tab === 'access') void refreshVipAccess()
   }, [tab, refreshVipAccess])
 
   const saveVipGrant = async () => {
@@ -2498,6 +2499,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
         <button className={tab === 'manage' ? 'active' : ''} onClick={() => { setContentStudioEntry((current) => ({ ...current, selectedId: '' })); setAdminTab('manage') }}>🛠️ Manage</button>
         <button className={tab === 'analytics' ? 'active' : ''} onClick={() => setAdminTab('analytics')}>📊 Analytics</button>
         <button className={tab === 'security' ? 'active' : ''} onClick={() => setAdminTab('security')}>🛡 Security</button>
+        <button className={tab === 'access' ? 'active' : ''} onClick={() => setAdminTab('access')}>🔐 Access Grants</button>
         <button className={`admin-settings-tab-button ${tab === 'settings' ? 'active' : ''}`} onClick={() => setAdminTab('settings')}>⚙ Management & Settings</button>
       </div>
 
@@ -3312,50 +3314,8 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
           </section>
         )}
 
-        {tab === 'settings' && (
-          <>
-            <section className="admin-section admin-settings-intro">
-              <div className="admin-settings-intro-copy">
-                <div className="admin-eyebrow">HJ GROUPS CONTROL CENTER</div>
-                <h2>Management & Settings</h2>
-                <p>Manage content shortcuts, advertising configuration, payment plan details, and website access rules from one place.</p>
-              </div>
-              <div className={`admin-settings-save-status ${settingsDirty ? 'dirty' : 'saved'}`}>
-                {settingsDirty ? '● Unsaved changes' : '✓ Saved'}
-              </div>
-            </section>
-
-            <section className="admin-settings-grid">
-              <div className="admin-settings-card admin-settings-wide">
-                <div className="admin-settings-card-head"><div><small>TELEGRAM IMPORT</small><h3>Active Scan Channel</h3></div><span>📡</span></div>
-                <p className="admin-v2-hint">The channel saved here is used for future scans only. Episodes already imported keep their own source-channel mapping.</p>
-                <label>Telegram channel username or link
-                  <input type="text" value={adminSettings.telegram?.sourceChannel || ''} onChange={event => updateAdminSetting('telegram', 'sourceChannel', event.target.value)} placeholder="@yourchannel or https://t.me/yourchannel" autoComplete="off" />
-                </label>
-                <small>Save Management Settings after changing this channel. Changing it will not rewrite existing episode sources.</small>
-              </div>
-              <div className="admin-settings-card admin-settings-wide hj-appearance-card">
-                <div className="admin-settings-card-head"><div><small>APPEARANCE</small><h3>Typography, Color & Motion</h3></div><span>🎨</span></div>
-                <div className="admin-settings-form-grid">
-                  {['primary','heading','body','ui','reader'].map((key) => <label key={key}>{key === 'ui' ? 'UI / Button font' : key[0].toUpperCase()+key.slice(1)+' font'}<select value={adminSettings.appearance?.typography?.[key] || DEFAULT_APPEARANCE.typography[key]} onChange={e => {setAdminSettings(cur => ({...cur,appearance:{...cur.appearance,typography:{...cur.appearance.typography,[key]:e.target.value}}}));setSettingsDirty(true)}}>{FONT_OPTIONS.map(font => <option key={font} value={font}>{font}</option>)}</select></label>)}
-                  {Object.keys(DEFAULT_APPEARANCE.colors).map(key => <label key={key}>{key[0].toUpperCase()+key.slice(1)}<input type="color" value={adminSettings.appearance?.colors?.[key] || DEFAULT_APPEARANCE.colors[key]} onChange={e=>{setAdminSettings(cur=>({...cur,appearance:{...cur.appearance,colors:{...cur.appearance.colors,[key]:e.target.value}}}));setSettingsDirty(true)}}/></label>)}
-                  <label>Border radius<input type="number" min="0" max="28" value={adminSettings.appearance?.ui?.radius ?? 12} onChange={e=>{setAdminSettings(cur=>({...cur,appearance:{...cur.appearance,ui:{...cur.appearance.ui,radius:Number(e.target.value)||0}}}));setSettingsDirty(true)}}/></label>
-                  <label>Animation intensity<select value={adminSettings.appearance?.ui?.animationIntensity || 'normal'} onChange={e=>{setAdminSettings(cur=>({...cur,appearance:{...cur.appearance,ui:{...cur.appearance.ui,animationIntensity:e.target.value}}}));setSettingsDirty(true)}}>{ANIMATION_INTENSITIES.map(x=><option key={x} value={x}>{x[0].toUpperCase()+x.slice(1)}</option>)}</select></label>
-                </div>
-                <div className="admin-settings-toggle-list">{Object.keys(DEFAULT_APPEARANCE.motion).map(key=><label className="admin-settings-toggle" key={key}><input type="checkbox" checked={adminSettings.appearance?.motion?.[key] !== false} onChange={e=>{setAdminSettings(cur=>({...cur,appearance:{...cur.appearance,motion:{...cur.appearance.motion,[key]:e.target.checked}}}));setSettingsDirty(true)}}/><span>{key.replace(/([A-Z])/g,' $1')}</span></label>)}</div>
-                <div className="admin-settings-form-grid">
-                  <label>Animated emoji system<select value={adminSettings.appearance?.emoji?.animationEnabled===false?'off':'on'} onChange={e=>{setAdminSettings(cur=>({...cur,appearance:{...cur.appearance,emoji:{...cur.appearance.emoji,animationEnabled:e.target.value==='on'}}}));setSettingsDirty(true)}}><option value="on">On</option><option value="off">Off</option></select></label>
-                  <label>Emoji style<select value={adminSettings.appearance?.emoji?.style || 'native'} onChange={e=>{setAdminSettings(cur=>({...cur,appearance:{...cur.appearance,emoji:{...cur.appearance.emoji,style:e.target.value}}}));setSettingsDirty(true)}}>{EMOJI_STYLES.map(x=><option key={x} value={x}>{x[0].toUpperCase()+x.slice(1)}</option>)}</select></label>
-                  {Object.entries(adminSettings.appearance?.emoji?.mapping || DEFAULT_APPEARANCE.emoji.mapping).slice(0,24).map(([emoji,animation])=><label key={emoji}>{emoji}<select value={animation} onChange={e=>{setAdminSettings(cur=>({...cur,appearance:{...cur.appearance,emoji:{...cur.appearance.emoji,mapping:{...cur.appearance.emoji.mapping,[emoji]:e.target.value}}}}));setSettingsDirty(true)}}>{EMOJI_ANIMATIONS.map(x=><option key={x} value={x}>{x}</option>)}</select></label>)}
-                </div>
-                <small className="admin-settings-note">Only predefined, validated appearance and animation values are saved. No arbitrary CSS/JavaScript is accepted. Reduced-motion preferences are respected by the client.</small>
-              </div>
-              <AdminNotificationCenter stories={stories} />
-              <div className="admin-settings-card">
-                <div className="admin-settings-card-head"><div><small>SECURITY MONITORING</small><h3>Daily Security & Health</h3></div><span>🛡</span></div>
-                <p className="admin-settings-note">Daily monitoring is detection + analysis + reporting only. It never changes production code, RLS, authentication, payments, unlocks, environment variables or deployment.</p>
-                <button type="button" className="admin-submit" onClick={()=>setAdminTab('security')}>Open Security Dashboard</button>
-              </div>
+        {tab === 'access' && (
+          <section className="admin-settings-grid">
               <div className="admin-settings-card admin-settings-wide admin-vip-access-card">
                 <div className="admin-settings-card-head">
                   <div><small>USER ENTITLEMENTS</small><h3>⭐ Give VIP Access to a User</h3></div>
@@ -3364,15 +3324,23 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                 <p className="admin-settings-note">Select a registered user and grant VIP access without creating a payment purchase. The grant is stored server-side and enforced by the protected media server. Leave expiry empty for lifetime VIP until manually revoked.</p>
                 <div className="admin-settings-form-grid">
                   <label className="admin-settings-span-2">
-                    Select user
+                    Find registered user (name / email)
+                    <input type="search" value={vipUserSearch} onChange={(event) => setVipUserSearch(event.target.value)} placeholder="Search name or email…" disabled={vipLoading || vipSaving} />
                     <select aria-label="VIP user" value={vipSelectedUserId} onChange={(event) => setVipSelectedUserId(event.target.value)} disabled={vipLoading || vipSaving}>
                       <option value="">Choose a user…</option>
-                      {vipUsers.filter((item) => !item.isAdmin).map((item) => (
+                      {vipUsers.filter((item) => !item.isAdmin && (String(item.name || '').toLowerCase().includes(vipUserSearch.trim().toLowerCase()) || String(item.email || '').toLowerCase().includes(vipUserSearch.trim().toLowerCase()))).map((item) => (
                         <option key={item.id} value={item.id}>{item.name ? item.name + ' — ' : ''}{item.email || item.id}</option>
                       ))}
                     </select>
                     {vipError && <small className="auth-error" role="alert">{vipError}</small>}
                   </label>
+                  {vipUsers.filter((item) => item.id === vipSelectedUserId).map((item) => (
+                    <div className="admin-settings-note admin-settings-span-2" key={item.id}>
+                      <strong>{item.name || 'Registered user'}</strong> · {item.email || 'No email'}
+                      <div>Account created: {item.createdAt ? new Date(item.createdAt).toLocaleString() : 'Unknown'} · Email: {item.emailConfirmedAt ? 'Confirmed' : 'Not confirmed'} · Provider: {item.provider || 'Unknown'}</div>
+                      <div>Last sign-in: {item.lastSignInAt ? new Date(item.lastSignInAt).toLocaleString() : 'No sign-in recorded'} · Status: {item.bannedUntil && Date.parse(item.bannedUntil) > Date.now() ? 'Banned until ' + new Date(item.bannedUntil).toLocaleString() : 'Not banned'}</div>
+                    </div>
+                  ))}
                   <label>
                     Expiry (optional)
                     <input aria-label="VIP expiry" type="datetime-local" value={vipExpiry} onChange={(event) => setVipExpiry(event.target.value)} disabled={vipSaving} />
@@ -3459,6 +3427,53 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                     </div>
                   })}
                 </div>
+              </div>
+          </section>
+        )}
+
+        {tab === 'settings' && (
+          <>
+            <section className="admin-section admin-settings-intro">
+              <div className="admin-settings-intro-copy">
+                <div className="admin-eyebrow">HJ GROUPS CONTROL CENTER</div>
+                <h2>Management & Settings</h2>
+                <p>Manage content shortcuts, advertising configuration, payment plan details, and website access rules from one place.</p>
+              </div>
+              <div className={`admin-settings-save-status ${settingsDirty ? 'dirty' : 'saved'}`}>
+                {settingsDirty ? '● Unsaved changes' : '✓ Saved'}
+              </div>
+            </section>
+
+            <section className="admin-settings-grid">
+              <div className="admin-settings-card admin-settings-wide">
+                <div className="admin-settings-card-head"><div><small>TELEGRAM IMPORT</small><h3>Active Scan Channel</h3></div><span>📡</span></div>
+                <p className="admin-v2-hint">The channel saved here is used for future scans only. Episodes already imported keep their own source-channel mapping.</p>
+                <label>Telegram channel username or link
+                  <input type="text" value={adminSettings.telegram?.sourceChannel || ''} onChange={event => updateAdminSetting('telegram', 'sourceChannel', event.target.value)} placeholder="@yourchannel or https://t.me/yourchannel" autoComplete="off" />
+                </label>
+                <small>Save Management Settings after changing this channel. Changing it will not rewrite existing episode sources.</small>
+              </div>
+              <div className="admin-settings-card admin-settings-wide hj-appearance-card">
+                <div className="admin-settings-card-head"><div><small>APPEARANCE</small><h3>Typography, Color & Motion</h3></div><span>🎨</span></div>
+                <div className="admin-settings-form-grid">
+                  {['primary','heading','body','ui','reader'].map((key) => <label key={key}>{key === 'ui' ? 'UI / Button font' : key[0].toUpperCase()+key.slice(1)+' font'}<select value={adminSettings.appearance?.typography?.[key] || DEFAULT_APPEARANCE.typography[key]} onChange={e => {setAdminSettings(cur => ({...cur,appearance:{...cur.appearance,typography:{...cur.appearance.typography,[key]:e.target.value}}}));setSettingsDirty(true)}}>{FONT_OPTIONS.map(font => <option key={font} value={font}>{font}</option>)}</select></label>)}
+                  {Object.keys(DEFAULT_APPEARANCE.colors).map(key => <label key={key}>{key[0].toUpperCase()+key.slice(1)}<input type="color" value={adminSettings.appearance?.colors?.[key] || DEFAULT_APPEARANCE.colors[key]} onChange={e=>{setAdminSettings(cur=>({...cur,appearance:{...cur.appearance,colors:{...cur.appearance.colors,[key]:e.target.value}}}));setSettingsDirty(true)}}/></label>)}
+                  <label>Border radius<input type="number" min="0" max="28" value={adminSettings.appearance?.ui?.radius ?? 12} onChange={e=>{setAdminSettings(cur=>({...cur,appearance:{...cur.appearance,ui:{...cur.appearance.ui,radius:Number(e.target.value)||0}}}));setSettingsDirty(true)}}/></label>
+                  <label>Animation intensity<select value={adminSettings.appearance?.ui?.animationIntensity || 'normal'} onChange={e=>{setAdminSettings(cur=>({...cur,appearance:{...cur.appearance,ui:{...cur.appearance.ui,animationIntensity:e.target.value}}}));setSettingsDirty(true)}}>{ANIMATION_INTENSITIES.map(x=><option key={x} value={x}>{x[0].toUpperCase()+x.slice(1)}</option>)}</select></label>
+                </div>
+                <div className="admin-settings-toggle-list">{Object.keys(DEFAULT_APPEARANCE.motion).map(key=><label className="admin-settings-toggle" key={key}><input type="checkbox" checked={adminSettings.appearance?.motion?.[key] !== false} onChange={e=>{setAdminSettings(cur=>({...cur,appearance:{...cur.appearance,motion:{...cur.appearance.motion,[key]:e.target.checked}}}));setSettingsDirty(true)}}/><span>{key.replace(/([A-Z])/g,' $1')}</span></label>)}</div>
+                <div className="admin-settings-form-grid">
+                  <label>Animated emoji system<select value={adminSettings.appearance?.emoji?.animationEnabled===false?'off':'on'} onChange={e=>{setAdminSettings(cur=>({...cur,appearance:{...cur.appearance,emoji:{...cur.appearance.emoji,animationEnabled:e.target.value==='on'}}}));setSettingsDirty(true)}}><option value="on">On</option><option value="off">Off</option></select></label>
+                  <label>Emoji style<select value={adminSettings.appearance?.emoji?.style || 'native'} onChange={e=>{setAdminSettings(cur=>({...cur,appearance:{...cur.appearance,emoji:{...cur.appearance.emoji,style:e.target.value}}}));setSettingsDirty(true)}}>{EMOJI_STYLES.map(x=><option key={x} value={x}>{x[0].toUpperCase()+x.slice(1)}</option>)}</select></label>
+                  {Object.entries(adminSettings.appearance?.emoji?.mapping || DEFAULT_APPEARANCE.emoji.mapping).slice(0,24).map(([emoji,animation])=><label key={emoji}>{emoji}<select value={animation} onChange={e=>{setAdminSettings(cur=>({...cur,appearance:{...cur.appearance,emoji:{...cur.appearance.emoji,mapping:{...cur.appearance.emoji.mapping,[emoji]:e.target.value}}}}));setSettingsDirty(true)}}>{EMOJI_ANIMATIONS.map(x=><option key={x} value={x}>{x}</option>)}</select></label>)}
+                </div>
+                <small className="admin-settings-note">Only predefined, validated appearance and animation values are saved. No arbitrary CSS/JavaScript is accepted. Reduced-motion preferences are respected by the client.</small>
+              </div>
+              <AdminNotificationCenter stories={stories} />
+              <div className="admin-settings-card">
+                <div className="admin-settings-card-head"><div><small>SECURITY MONITORING</small><h3>Daily Security & Health</h3></div><span>🛡</span></div>
+                <p className="admin-settings-note">Daily monitoring is detection + analysis + reporting only. It never changes production code, RLS, authentication, payments, unlocks, environment variables or deployment.</p>
+                <button type="button" className="admin-submit" onClick={()=>setAdminTab('security')}>Open Security Dashboard</button>
               </div>
               <div className="admin-settings-card admin-settings-wide">
                 <div className="admin-settings-card-head">
