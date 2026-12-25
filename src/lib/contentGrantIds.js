@@ -20,7 +20,7 @@ export function normalizeContentGrantTargetId(contentType, value) {
     : /^tg-/i.test(text)
       ? ''
       : text
-  if (!/^\\d+$/.test(normalized)) return null
+  if (!/^\d+$/.test(normalized)) return null
 
   const id = Number(normalized)
   return Number.isSafeInteger(id) && id > 0 ? id : null
