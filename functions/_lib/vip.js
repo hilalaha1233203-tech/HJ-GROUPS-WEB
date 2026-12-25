@@ -170,7 +170,7 @@ export async function handleVipAdmin(request) {
           content_type: normalizedType,
           story_id: storyId,
           episode_numbers: episodeNumbers,
-          starts_at: new Date().toISOString(),
+          starts_at: new Date(Date.now() - 1000).toISOString(),
           expires_at: expiresAt,
           note,
         },
@@ -186,9 +186,12 @@ export async function handleVipAdmin(request) {
       const response = await supabaseRequest('/rest/v1/user_content_access_grants', {
         method: 'PATCH',
         body: { revoked_at: new Date().toISOString(), revoked_by: user.id },
+        headers: { Prefer: 'return=representation' },
         params: { id: 'eq.' + grantId, user_id: 'eq.' + userId, revoked_at: 'is.null' },
       });
       if (!response.ok) return jsonResponse(request, 500, { error: 'Unable to revoke temporary access.' });
+      const revokedRows = await response.json().catch(() => []);
+      if (!Array.isArray(revokedRows) || !revokedRows.length) return jsonResponse(request, 404, { error: 'Active temporary grant was not found.' });
       return jsonResponse(request, 200, { ok: true, action: 'content_revoked', grantId });
     }
 
