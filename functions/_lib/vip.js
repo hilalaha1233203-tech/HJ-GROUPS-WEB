@@ -70,12 +70,32 @@ async function validateContentGrantTarget(contentType, storyId, episodeNumbers =
   const table = contentType === 'audio' ? 'episodes' : 'video_episodes';
   const storyColumn = contentType === 'audio' ? 'story_id' : 'video_story_id';
   const select = contentType === 'audio' ? 'number,episode_number' : 'number';
-  const rows = await supabaseJson('/rest/v1/' + table, {
-    params: { select, [storyColumn]: 'eq.' + storyId, limit: 1000 },
-  });
-  const available = new Set((Array.isArray(rows) ? rows : [])
-    .map((row) => Number(contentType === 'audio' ? (row.number ?? row.episode_number) : row.number))
-    .filter((number) => Number.isSafeInteger(number) && number > 0));
+  const available = new Set();
+  let offset = 0;
+
+  // Story-wide grants only need one matching episode. Episode-scoped grants
+  // page only as far as needed so valid high episode numbers are not rejected
+  // by PostgREST's 1,000-row response ceiling.
+  while (true) {
+    const rows = await supabaseJson('/rest/v1/' + table, {
+      params: {
+        select,
+        [storyColumn]: 'eq.' + storyId,
+        order: 'number.asc',
+        limit: 1000,
+        offset,
+      },
+    });
+    const batch = Array.isArray(rows) ? rows : [];
+    for (const row of batch) {
+      const number = Number(contentType === 'audio' ? (row.number ?? row.episode_number) : row.number);
+      if (Number.isSafeInteger(number) && number > 0) available.add(number);
+    }
+
+    if (!episodeNumbers || episodeNumbers.every((number) => available.has(number)) || batch.length < 1000) break;
+    offset += batch.length;
+  }
+
   if (!available.size) {
     throw Object.assign(new Error('The selected story has no available episodes.'), { status: 400 });
   }
