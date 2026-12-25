@@ -3420,7 +3420,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   </label>
                   {contentGrantScope !== 'all' && <>
                     <label>Content type
-                      <select value={contentGrantType} onChange={e=>setContentGrantType(e.target.value)} disabled={vipSaving}>
+                      <select value={contentGrantType} onChange={e=>{setContentGrantType(e.target.value);setContentGrantStoryId('');setContentGrantEpisodes('')}} disabled={vipSaving}>
                         <option value="audio">Audio story</option><option value="video">Video story</option>
                       </select>
                     </label>
