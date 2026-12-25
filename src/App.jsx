@@ -3566,7 +3566,7 @@ export function App() {
       try {
         const { data: { session } = {} } = await supabase.auth.getSession()
         if (!session?.access_token) {
-          if (mounted) setHasVipAccess(false)
+          if (mounted) { setHasVipAccess(false); setTemporaryContentGrants([]) }
           return
         }
         const response = await fetch('/api/vip-access', {
@@ -3654,6 +3654,7 @@ export function App() {
     }
 
     fetchVipAccess()
+    window.addEventListener('focus', fetchVipAccess)
     fetchPurchases()
     verifyReturnedPayment()
     window.addEventListener('hj-payment-complete', handlePaymentComplete)
@@ -3661,6 +3662,7 @@ export function App() {
     return () => {
       mounted = false
       window.removeEventListener('hj-payment-complete', handlePaymentComplete)
+      window.removeEventListener('focus', fetchVipAccess)
     }
   }, [user])
 
