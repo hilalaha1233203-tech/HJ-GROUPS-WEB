@@ -38,3 +38,27 @@ test('episode playback ignores queued events from detached or replaced media sou
   assert.match(app, /const handleMediaError = \(event\) =>/)
   assert.match(app, /onError=\{handleMediaError\}/)
 })
+
+
+test('top-level tabs and browser Back minimize the player without closing playback', () => {
+  const app = read('src/App.jsx')
+  const navigationStart = app.indexOf('const navigateTopLevel =')
+  const navigation = app.slice(navigationStart, navigationStart + 1400)
+  assert.match(navigation, /setFullPlayer\(false\)/)
+  assert.doesNotMatch(navigation, /closePlayer\(\)/)
+
+  const historyStart = app.indexOf('const handleAppHistoryBack')
+  const history = app.slice(historyStart, historyStart + 2600)
+  assert.match(history, /setFullPlayer\(false\)/)
+  assert.doesNotMatch(history, /closePlayer\(\)/)
+})
+
+test('player session restores the selected episode and playhead after refresh without autoplay', () => {
+  const app = read('src/App.jsx')
+  assert.match(app, /PLAYER_SESSION_STORAGE_KEY = 'hj_player_session_v1'/)
+  assert.match(app, /savePlayerSessionSnapshot\(\{ story, episode, position: 0 \}\)/)
+  assert.match(app, /savePlayerSessionSnapshot\(\{ story: currentStory, episode, position: 0 \}\)/)
+  assert.match(app, /autoplay: false,[\s\S]*restorePosition: snapshot\.position/)
+  assert.match(app, /if \(!autoplay\)[\s\S]*setIsPlaying\(false\)[\s\S]*return/)
+  assert.match(app, /clearPlayerSessionSnapshot\(\)/)
+})
