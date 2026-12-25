@@ -66,6 +66,24 @@ async function listContentGrants() {
   }
 }
 
+async function validateContentGrantTarget(contentType, storyId, episodeNumbers = null) {
+  const table = contentType === 'audio' ? 'episodes' : 'video_episodes';
+  const storyColumn = contentType === 'audio' ? 'story_id' : 'video_story_id';
+  const select = contentType === 'audio' ? 'number,episode_number' : 'number';
+  const rows = await supabaseJson('/rest/v1/' + table, {
+    params: { select, [storyColumn]: 'eq.' + storyId, limit: 1000 },
+  });
+  const available = new Set((Array.isArray(rows) ? rows : [])
+    .map((row) => Number(contentType === 'audio' ? (row.number ?? row.episode_number) : row.number))
+    .filter((number) => Number.isSafeInteger(number) && number > 0));
+  if (!available.size) {
+    throw Object.assign(new Error('The selected story has no available episodes.'), { status: 400 });
+  }
+  if (episodeNumbers && episodeNumbers.some((number) => !available.has(number))) {
+    throw Object.assign(new Error('One or more selected episode numbers do not exist in this story.'), { status: 400 });
+  }
+}
+
 function normalizeEpisodeNumbers(value) {
   if (!Array.isArray(value) || !value.length || value.length > 200) {
     throw Object.assign(new Error('Select between 1 and 200 episode numbers.'), { status: 400 });
@@ -159,6 +177,7 @@ export async function handleVipAdmin(request) {
         if (!Number.isSafeInteger(storyId) || storyId <= 0) return jsonResponse(request, 400, { error: 'Invalid story selection.' });
         normalizedType = contentType;
         if (scopeType === 'episodes') episodeNumbers = normalizeEpisodeNumbers(body?.episodeNumbers);
+        await validateContentGrantTarget(contentType, storyId, episodeNumbers);
       }
       const note = String(body?.note || '').trim().slice(0, 500);
       const result = await supabaseRequest('/rest/v1/user_content_access_grants', {
