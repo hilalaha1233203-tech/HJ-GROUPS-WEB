@@ -181,7 +181,11 @@ export function canAccess(
   const grantType = contentType || (item?.type === 'video' ? 'video' : (item?.type === 'pdf' || item?.type === 'epub' ? 'book' : 'audio'))
   const grantStoryId = grantType === 'video' ? (item.video_story_id ?? item.story_id ?? storyId) : (item.story_id ?? storyId)
   const grantEpisode = Number(item.number ?? item.episode_number)
+  const now = Date.now()
   const hasTemporaryGrant = temporaryContentGrants.some((grant) => {
+    const startsAt = Date.parse(grant?.starts_at || '')
+    const expiresAt = Date.parse(grant?.expires_at || '')
+    if (grant?.revoked_at || !Number.isFinite(startsAt) || startsAt > now || !Number.isFinite(expiresAt) || expiresAt <= now) return false
     if (grant?.scope_type === 'all') return true
     if (grantType === 'book' || grant?.content_type !== grantType || String(grant?.story_id) !== String(grantStoryId)) return false
     if (grant.scope_type === 'story') return true
