@@ -5112,7 +5112,11 @@ export function App() {
       mediaRecoveryRef.current = { source: guardedMediaSrc, attempts: 0 }
       mediaPauseStartedAtRef.current = 0
       setCurrentMediaSrc(guardedMediaSrc)
-      loadAndPlay(episode, story, runId, { autoplay, restorePosition })
+      if (autoplay && !restorePosition) {
+        loadAndPlay(episode, story, runId)
+      } else {
+        loadAndPlay(episode, story, runId, { autoplay, restorePosition })
+      }
     } catch (error) {
       if (runId !== mediaResolveRunRef.current) return
       console.error('Media access failed:', error)
