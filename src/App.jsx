@@ -232,6 +232,28 @@ const readAccountSettings = (userId, user = null) => {
 // Keep wall-clock reads outside the React component render scope.
 const getPlaybackClockNow = () => Date.now()
 
+const APP_ROUTE_SESSION_KEY = 'hj_app_route_v1'
+
+const readAppRouteSnapshot = () => {
+  if (typeof window === 'undefined') return null
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(APP_ROUTE_SESSION_KEY) || 'null')
+    if (!value || typeof value !== 'object') return null
+    const allowedPages = ['home', 'books', 'videos', 'vip', 'library', 'account', 'account-settings', 'story', 'book-details', 'video-details']
+    if (!allowedPages.includes(value.page)) return null
+    return value
+  } catch {
+    return null
+  }
+}
+
+const writeAppRouteSnapshot = (snapshot) => {
+  if (typeof window === 'undefined') return
+  try {
+    window.sessionStorage.setItem(APP_ROUTE_SESSION_KEY, JSON.stringify(snapshot))
+  } catch {}
+}
+
 const PLAYER_SESSION_STORAGE_KEY = 'hj_player_session_v1'
 
 const savePlayerSessionSnapshot = ({ story, episode, position = 0 }) => {
@@ -1067,7 +1089,9 @@ export function App() {
      GENERAL
   ======================================================= */
 
-  const [page, setPage] = useState('home')
+  const initialRouteSnapshotRef = useRef(readAppRouteSnapshot())
+  const routeRestoreAttemptedRef = useRef(false)
+  const [page, setPage] = useState(() => initialRouteSnapshotRef.current?.page || 'home')
   const screenForPage = (nextPage = page) => {
     if (nextPage === 'home') return 'home'
     if (nextPage === 'books') return 'books'
@@ -1871,6 +1895,7 @@ export function App() {
   const [telegramBooks, setTelegramBooks] = useState([])
   const [telegramVideoStories, setTelegramVideoStories] = useState([])
   const [catalogLoadWarning, setCatalogLoadWarning] = useState(false)
+  const [catalogLoaded, setCatalogLoaded] = useState(false)
   const [catalogRetrying, setCatalogRetrying] = useState(false)
   const [catalogRetryMessage, setCatalogRetryMessage] = useState('')
 
@@ -1916,6 +1941,72 @@ export function App() {
     ...adminVideos,
     ...telegramVideoStories,
   ]
+
+  useEffect(() => {
+    if (!catalogLoaded || routeRestoreAttemptedRef.current) return
+    const snapshot = initialRouteSnapshotRef.current
+    if (!snapshot) {
+      routeRestoreAttemptedRef.current = true
+      return
+    }
+
+    const restoredStory = snapshot.storyId == null
+      ? null
+      : stories.find((item) => String(item?.id) === String(snapshot.storyId))
+    const restoredBook = snapshot.bookId == null
+      ? null
+      : books.find((item) => String(item?.id) === String(snapshot.bookId))
+    const restoredVideo = snapshot.videoId == null
+      ? null
+      : videoStories.find((item) => String(item?.id) === String(snapshot.videoId))
+
+    if (snapshot.page === 'story') {
+      if (restoredStory) {
+        setSelectedStory(restoredStory)
+        setPreDetailsPage(snapshot.preDetailsPage || 'home')
+        setStoryEpisodeRangeStart(0)
+        setStoryEpisodeVisibleEnd(50)
+      } else {
+        setPage(snapshot.preDetailsPage === 'library' ? 'library' : 'home')
+      }
+    } else if (snapshot.page === 'book-details') {
+      if (restoredBook) {
+        setSelectedBook(restoredBook)
+        setPreDetailsPage(snapshot.preDetailsPage || 'books')
+      } else {
+        setPage(snapshot.preDetailsPage === 'library' ? 'library' : 'books')
+      }
+    } else if (snapshot.page === 'video-details') {
+      if (restoredVideo) {
+        setSelectedVideo(restoredVideo)
+        setPreDetailsPage(snapshot.preDetailsPage || 'videos')
+      } else {
+        setPage(snapshot.preDetailsPage === 'library' ? 'library' : 'videos')
+      }
+    }
+
+    routeRestoreAttemptedRef.current = true
+    window.requestAnimationFrame(() => {
+      const y = Number(snapshot.scrollY)
+      if (Number.isFinite(y) && y >= 0) window.scrollTo({ top: y, behavior: 'instant' })
+    })
+  }, [catalogLoaded, stories, books, videoStories])
+
+  useEffect(() => {
+    if (!routeRestoreAttemptedRef.current || typeof window === 'undefined') return
+    const saveRoute = () => writeAppRouteSnapshot({
+      page,
+      storyId: selectedStory?.id ?? null,
+      bookId: selectedBook?.id ?? null,
+      videoId: selectedVideo?.id ?? null,
+      preDetailsPage,
+      scrollY: Math.max(0, Number(window.scrollY) || 0),
+      savedAt: Date.now(),
+    })
+    saveRoute()
+    window.addEventListener('pagehide', saveRoute)
+    return () => window.removeEventListener('pagehide', saveRoute)
+  }, [page, selectedStory, selectedBook, selectedVideo, preDetailsPage])
 
   /* =======================================================
      PERSISTENCE
@@ -3571,10 +3662,12 @@ export function App() {
           setTelegramBooks(data.books)
           setTelegramVideoStories(data.videoStories)
           setCatalogLoadWarning(false)
+          setCatalogLoaded(true)
         })
         .catch((error) => {
           if (!mounted) return
           setCatalogLoadWarning(true)
+          setCatalogLoaded(true)
           if (error?.message !== 'PUBLIC_CATALOG_COOLDOWN') {
             console.warn('Public story catalog temporarily unavailable.')
           }
