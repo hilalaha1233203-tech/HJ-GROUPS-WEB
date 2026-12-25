@@ -914,11 +914,17 @@ const installEdgeTtsSpeechBridge = () => {
 
 function EpisodeUnlockCountdown({ adsKey }) {
   const [now, setNow] = useState(() => Date.now())
+  const storedExpiry = getActiveUnlockExpiry(adsKey)
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    if (!storedExpiry) return undefined
+    const timer = window.setInterval(() => {
+      const nextNow = Date.now()
+      setNow(nextNow)
+      if (nextNow >= storedExpiry) window.clearInterval(timer)
+    }, 1000)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [storedExpiry])
 
   const expiresAt = getActiveUnlockExpiry(adsKey, now)
   const remaining = formatUnlockTimeRemaining(expiresAt, now)
