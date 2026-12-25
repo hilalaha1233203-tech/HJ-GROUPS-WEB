@@ -31,6 +31,7 @@ import {
   saveUnlockedAd,
   saveUnlockedAdUntil,
 } from './lib/accessControl'
+import { getActiveUnlockExpiry, formatUnlockTimeRemaining } from './lib/unlockCountdown.js'
 
 import {
   downloadStorageFile,
@@ -1256,6 +1257,12 @@ export function App() {
 
   const [unlockedAds, setUnlockedAds] =
     useState(() => loadUnlockedAds())
+  const [unlockClockNow, setUnlockClockNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setUnlockClockNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const [shortenerReturnError, setShortenerReturnError] = useState('')
 
@@ -9563,6 +9570,9 @@ export function App() {
                                   adsKey,
                                   selectedStory.id
                                 )
+                              const unlockRemaining = accessible
+                                ? formatUnlockTimeRemaining(getActiveUnlockExpiry(adsKey, unlockClockNow), unlockClockNow)
+                                : ''
 
                               return (
                                 <button
@@ -9599,6 +9609,11 @@ export function App() {
                                         )
                                       }
                                     </small>
+                                    {unlockRemaining && (
+                                      <small className="episode-unlock-countdown" aria-live="off">
+                                        🔓 UNLOCKED · {unlockRemaining} remaining
+                                      </small>
+                                    )}
                                   </div>
 
                                   <b>
@@ -9881,6 +9896,9 @@ export function App() {
                           adsKey,
                           selectedVideo.id
                           )
+                      const unlockRemaining = accessible
+                        ? formatUnlockTimeRemaining(getActiveUnlockExpiry(adsKey, unlockClockNow), unlockClockNow)
+                        : ''
 
                       return (
                         <button
@@ -9917,6 +9935,11 @@ export function App() {
                                 )
                               }
                             </small>
+                            {unlockRemaining && (
+                              <small className="episode-unlock-countdown" aria-live="off">
+                                🔓 UNLOCKED · {unlockRemaining} remaining
+                              </small>
+                            )}
                           </div>
 
                           <b>
@@ -10954,6 +10977,9 @@ export function App() {
                               adsKey,
                               currentStory.id
                               )
+                          const unlockRemaining = accessible
+                            ? formatUnlockTimeRemaining(getActiveUnlockExpiry(adsKey, unlockClockNow), unlockClockNow)
+                            : ''
 
                           return (
                             <button
@@ -10995,6 +11021,11 @@ export function App() {
                                     )
                                   }
                                 </small>
+                                {unlockRemaining && (
+                                  <small className="episode-unlock-countdown" aria-live="off">
+                                    🔓 UNLOCKED · {unlockRemaining} remaining
+                                  </small>
+                                )}
                               </div>
 
                               <b>
