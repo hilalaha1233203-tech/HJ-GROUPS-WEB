@@ -16,7 +16,10 @@ function futureExpiry(value) {
 }
 
 async function adminUserById(id) {
-  return supabaseJson('/auth/v1/admin/users/' + encodeURIComponent(id));
+  const response = await supabaseJson('/auth/v1/admin/users/' + encodeURIComponent(id));
+  // The raw GoTrue REST endpoint returns the User object directly. The
+  // supabase-js admin helper wraps it as { user }, so normalize both shapes.
+  return response?.user ? response : { user: response };
 }
 
 async function listUsers() {
@@ -34,6 +37,11 @@ async function listUsers() {
       email: String(user.email || ''),
       name: String(user.user_metadata?.full_name || user.user_metadata?.name || ''),
       createdAt: user.created_at || null,
+      emailConfirmedAt: user.email_confirmed_at || user.confirmed_at || null,
+      lastSignInAt: user.last_sign_in_at || null,
+      provider: String(user.app_metadata?.provider || ''),
+      bannedUntil: user.banned_until || null,
+      isAnonymous: user.is_anonymous === true,
       isAdmin: isAdminUser(user),
     }))
     .sort((a, b) => a.email.localeCompare(b.email));
