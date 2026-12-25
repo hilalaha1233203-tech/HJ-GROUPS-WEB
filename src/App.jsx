@@ -6790,7 +6790,10 @@ export function App() {
 
     const handleAppHistoryBack = (event) => {
       const target = event.state?.hjGroupsNav ? String(event.state.hjGroupsScreen || 'home') : ''
-      if (!target) return
+      if (!target) {
+        setFullPlayer(false)
+        return
+      }
 
       if (target === 'story-details') {
         setFullPlayer(false)
