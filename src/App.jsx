@@ -912,6 +912,25 @@ const installEdgeTtsSpeechBridge = () => {
   }
 }
 
+function EpisodeUnlockCountdown({ adsKey }) {
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const expiresAt = getActiveUnlockExpiry(adsKey, now)
+  const remaining = formatUnlockTimeRemaining(expiresAt, now)
+  if (!remaining) return null
+
+  return (
+    <small className="episode-unlock-countdown" aria-live="off">
+      🔓 UNLOCKED · {remaining} remaining
+    </small>
+  )
+}
+
 export function App() {
   /* =======================================================
      MEDIA
@@ -1257,12 +1276,6 @@ export function App() {
 
   const [unlockedAds, setUnlockedAds] =
     useState(() => loadUnlockedAds())
-  const [unlockClockNow, setUnlockClockNow] = useState(() => Date.now())
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setUnlockClockNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
 
   const [shortenerReturnError, setShortenerReturnError] = useState('')
 
@@ -9570,9 +9583,6 @@ export function App() {
                                   adsKey,
                                   selectedStory.id
                                 )
-                              const unlockRemaining = accessible
-                                ? formatUnlockTimeRemaining(getActiveUnlockExpiry(adsKey, unlockClockNow), unlockClockNow)
-                                : ''
 
                               return (
                                 <button
@@ -9609,11 +9619,7 @@ export function App() {
                                         )
                                       }
                                     </small>
-                                    {unlockRemaining && (
-                                      <small className="episode-unlock-countdown" aria-live="off">
-                                        🔓 UNLOCKED · {unlockRemaining} remaining
-                                      </small>
-                                    )}
+                                    <EpisodeUnlockCountdown adsKey={adsKey} />
                                   </div>
 
                                   <b>
@@ -9896,9 +9902,6 @@ export function App() {
                           adsKey,
                           selectedVideo.id
                           )
-                      const unlockRemaining = accessible
-                        ? formatUnlockTimeRemaining(getActiveUnlockExpiry(adsKey, unlockClockNow), unlockClockNow)
-                        : ''
 
                       return (
                         <button
@@ -9935,11 +9938,7 @@ export function App() {
                                 )
                               }
                             </small>
-                            {unlockRemaining && (
-                              <small className="episode-unlock-countdown" aria-live="off">
-                                🔓 UNLOCKED · {unlockRemaining} remaining
-                              </small>
-                            )}
+                            <EpisodeUnlockCountdown adsKey={adsKey} />
                           </div>
 
                           <b>
@@ -10977,9 +10976,6 @@ export function App() {
                               adsKey,
                               currentStory.id
                               )
-                          const unlockRemaining = accessible
-                            ? formatUnlockTimeRemaining(getActiveUnlockExpiry(adsKey, unlockClockNow), unlockClockNow)
-                            : ''
 
                           return (
                             <button
@@ -11021,11 +11017,7 @@ export function App() {
                                     )
                                   }
                                 </small>
-                                {unlockRemaining && (
-                                  <small className="episode-unlock-countdown" aria-live="off">
-                                    🔓 UNLOCKED · {unlockRemaining} remaining
-                                  </small>
-                                )}
+                                <EpisodeUnlockCountdown adsKey={adsKey} />
                               </div>
 
                               <b>
