@@ -5298,7 +5298,9 @@ export function App() {
     }, currentStory.id, episode.type === 'video' ? 'video' : 'audio')
   }
   useEffect(() => {
-    if (playerSessionRestoreAttemptedRef.current || !stories.length) return
+    // Wait for the first catalog request to settle before deciding that a
+    // cached story/episode is missing; cached admin stories may load first.
+    if (playerSessionRestoreAttemptedRef.current || !catalogLoaded || !stories.length) return
     const snapshot = readPlayerSessionSnapshot()
     if (!snapshot) {
       playerSessionRestoreAttemptedRef.current = true
@@ -5340,7 +5342,7 @@ export function App() {
     })
     // Restore once after the matching catalog story becomes available.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stories.length])
+  }, [catalogLoaded, adminStories, telegramStories])
 
   const nextEpisode =
     () => {
