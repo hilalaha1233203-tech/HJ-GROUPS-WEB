@@ -974,7 +974,7 @@ function AdminPanel({
     } finally { setVipSaving(false) }
   }
 
-  const revokeTemporaryContentGrant = async (grantId) => {
+  const revokeTemporaryContentGrant = async (grantId, userId) => {
     if (!grantId || vipSaving) return
     setVipSaving(true)
     try {
@@ -983,7 +983,7 @@ function AdminPanel({
       const response = await fetch('/api/admin/vip-access', {
         method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-        body: JSON.stringify({ action: 'revoke_content', grantId }),
+        body: JSON.stringify({ action: 'revoke_content', grantId, userId }),
       })
       const payload = await response.json().catch(() => null)
       if (!response.ok) throw new Error(payload?.error || 'Temporary access could not be revoked.')
@@ -3454,7 +3454,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                     const scope = grant.scope_type === 'all' ? 'All content' : (grant.content_type + ' story #' + grant.story_id + (grant.scope_type === 'episodes' ? ' · Episodes ' + (grant.episode_numbers || []).join(', ') : ' · Full story'))
                     return <div className="admin-vip-grant-row" key={grant.id}>
                       <div><strong>{target?.email || grant.user_id}</strong><small>{scope} · {expired ? 'Expired' : 'Until ' + new Date(grant.expires_at).toLocaleString()}{grant.revoked_at ? ' · Revoked' : ''}{grant.note ? ' · ' + grant.note : ''}</small></div>
-                      {!expired && !grant.revoked_at && <button type="button" className="admin-cancel" onClick={()=>void revokeTemporaryContentGrant(grant.id)} disabled={vipSaving}>Revoke</button>}
+                      {!expired && !grant.revoked_at && <button type="button" className="admin-cancel" onClick={()=>void revokeTemporaryContentGrant(grant.id, grant.user_id)} disabled={vipSaving}>Revoke</button>}
                     </div>
                   })}
                 </div>
