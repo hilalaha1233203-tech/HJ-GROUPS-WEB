@@ -943,8 +943,9 @@ function AdminPanel({
       showToast('Choose a future expiry date and time.', 'error')
       return
     }
-    const episodeNumbers = contentGrantEpisodes.split(',').map((value) => Number(value.trim())).filter((value) => Number.isInteger(value) && value > 0)
-    if (contentGrantScope === 'episodes' && (!episodeNumbers.length || episodeNumbers.length > 200)) {
+    const episodeTokens = contentGrantEpisodes.split(',').map((value) => value.trim()).filter(Boolean)
+    const episodeNumbers = episodeTokens.map(Number)
+    if (contentGrantScope === 'episodes' && (!episodeNumbers.length || episodeNumbers.length > 200 || episodeNumbers.some((value) => !Number.isSafeInteger(value) || value < 1))) {
       showToast('Enter 1–200 valid episode numbers, separated by commas.', 'error')
       return
     }
