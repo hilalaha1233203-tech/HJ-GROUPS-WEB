@@ -1089,11 +1089,11 @@ export function App() {
      GENERAL
   ======================================================= */
 
-  const initialRouteSnapshotRef = useRef(readAppRouteSnapshot())
+  const [initialRouteSnapshot] = useState(() => readAppRouteSnapshot())
   const routeRestoreAttemptedRef = useRef(false)
   const pendingRouteScrollRef = useRef(null)
   const [routeRestoreReady, setRouteRestoreReady] = useState(false)
-  const [page, setPage] = useState(() => initialRouteSnapshotRef.current?.page || 'home')
+  const [page, setPage] = useState(() => initialRouteSnapshot?.page || 'home')
   const screenForPage = (nextPage = page) => {
     if (nextPage === 'home') return 'home'
     if (nextPage === 'books') return 'books'
@@ -1946,7 +1946,7 @@ export function App() {
 
   useEffect(() => {
     if (!catalogLoaded || routeRestoreAttemptedRef.current) return
-    const snapshot = initialRouteSnapshotRef.current
+    const snapshot = initialRouteSnapshot
     if (!snapshot) {
       routeRestoreAttemptedRef.current = true
       setRouteRestoreReady(true)
