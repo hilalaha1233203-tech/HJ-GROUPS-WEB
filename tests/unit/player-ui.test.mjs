@@ -82,3 +82,18 @@ test('Audio Stories and header account navigation preserve the mini player', () 
   const accountNavStart = app.indexOf("navigateTopLevel('account')")
   assert.notEqual(accountNavStart, -1)
 })
+
+
+test('refresh restores the last public page and its detail selection from tab session', () => {
+  const app = read('src/App.jsx')
+  assert.match(app, /APP_ROUTE_SESSION_KEY = 'hj_app_route_v1'/)
+  assert.match(app, /const \[page, setPage\] = useState\(\(\) => initialRouteSnapshotRef\.current\?\.page \|\| 'home'\)/)
+  assert.match(app, /const \[catalogLoaded, setCatalogLoaded\] = useState\(false\)/)
+  assert.match(app, /stories\.find\(\(item\) => String\(item\?\.id\) === String\(snapshot\.storyId\)\)/)
+  assert.match(app, /books\.find\(\(item\) => String\(item\?\.id\) === String\(snapshot\.bookId\)\)/)
+  assert.match(app, /videoStories\.find\(\(item\) => String\(item\?\.id\) === String\(snapshot\.videoId\)\)/)
+  assert.match(app, /scrollY: Math\.max\(0, Number\(window\.scrollY\) \|\| 0\)/)
+  assert.match(app, /window\.addEventListener\('pagehide', saveRoute\)/)
+  assert.match(app, /setRouteRestoreReady\(true\)/)
+  assert.match(app, /window\.scrollTo\(\{ top: y, behavior: 'instant' \}\)/)
+})
