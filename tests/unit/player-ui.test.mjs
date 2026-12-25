@@ -68,7 +68,7 @@ test('video playback keeps one media element mounted between full and mini playe
   const app = read('src/App.jsx')
   const css = read('src/App.css')
   assert.equal((app.match(/ref=\{\s*videoRef\s*\}/g) || []).length, 1)
-  assert.match(app, /className=\{\`player-overlay\$\{fullPlayer \? '' : ' player-overlay-hidden'\}\`\}/)
+  assert.ok(app.includes("className={`player-overlay${fullPlayer ? '' : ' player-overlay-hidden'}`}"))
   assert.match(css, /\.player-overlay-hidden\s*\{\s*display:\s*none\s*!important;/)
 })
 
