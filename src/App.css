@@ -1220,6 +1220,10 @@ main {
   backdrop-filter: blur(15px);
 }
 
+.player-overlay-hidden {
+  display: none !important;
+}
+
 .full-player {
   position: absolute;
 
