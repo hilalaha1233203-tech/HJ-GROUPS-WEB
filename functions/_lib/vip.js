@@ -45,6 +45,67 @@ async function listGrants() {
   });
 }
 
+
+async function listContentGrants() {
+  return supabaseJson('/rest/v1/user_content_access_grants', {
+    params: {
+      select: 'id,user_id,granted_by,scope_type,content_type,story_id,episode_numbers,starts_at,expires_at,revoked_at,revoked_by,note,created_at',
+      order: 'created_at.desc',
+      limit: 500,
+    },
+  });
+}
+
+function normalizeEpisodeNumbers(value) {
+  if (!Array.isArray(value) || !value.length || value.length > 200) {
+    throw Object.assign(new Error('Select between 1 and 200 episode numbers.'), { status: 400 });
+  }
+  const numbers = [...new Set(value.map(Number))];
+  if (numbers.some((number) => !Number.isSafeInteger(number) || number < 1 || number > 100000)) {
+    throw Object.assign(new Error('Episode numbers must be positive whole numbers.'), { status: 400 });
+  }
+  return numbers.sort((a, b) => a - b);
+}
+
+async function activeContentGrantsForUser(userId) {
+  const now = new Date().toISOString();
+  return supabaseJson('/rest/v1/user_content_access_grants', {
+    params: {
+      select: 'id,scope_type,content_type,story_id,episode_numbers,starts_at,expires_at',
+      user_id: 'eq.' + userId,
+      revoked_at: 'is.null',
+      starts_at: 'lte.' + now,
+      expires_at: 'gt.' + now,
+      order: 'expires_at.desc',
+      limit: 100,
+    },
+  });
+}
+
+export async function hasActiveTemporaryContentGrant(userId, type, row) {
+  if (!validUuid(userId) || !row) return null;
+  try {
+    const grants = await activeContentGrantsForUser(userId);
+    const storyId = type === 'audio' ? row.story_id : type === 'video' ? row.video_story_id : null;
+    const episodeNumber = type === 'audio'
+      ? Number(row.number ?? row.episode_number)
+      : type === 'video' ? Number(row.number) : null;
+    for (const grant of Array.isArray(grants) ? grants : []) {
+      if (grant.scope_type === 'all') return { source: 'admin_temporary', expiresAt: grant.expires_at, grantId: grant.id };
+      if (type === 'book' || grant.content_type !== type || String(grant.story_id) !== String(storyId)) continue;
+      if (grant.scope_type === 'story') return { source: 'admin_temporary', expiresAt: grant.expires_at, grantId: grant.id };
+      if (grant.scope_type === 'episodes' && Number.isInteger(episodeNumber) &&
+          Array.isArray(grant.episode_numbers) && grant.episode_numbers.includes(episodeNumber)) {
+        return { source: 'admin_temporary', expiresAt: grant.expires_at, grantId: grant.id };
+      }
+    }
+    return null;
+  } catch {
+    // Fail closed: temporary grants never bypass an unavailable entitlement store.
+    return null;
+  }
+}
+
 export async function handleVipAdmin(request) {
   const user = await authenticateUser(request);
   if (!user?.id) return jsonResponse(request, 401, { error: 'Unauthorized' });
@@ -52,8 +113,8 @@ export async function handleVipAdmin(request) {
 
   try {
     if (request.method === 'GET') {
-      const [users, grants] = await Promise.all([listUsers(), listGrants()]);
-      return jsonResponse(request, 200, { ok: true, users, grants });
+      const [users, grants, contentGrants] = await Promise.all([listUsers(), listGrants(), listContentGrants()]);
+      return jsonResponse(request, 200, { ok: true, users, grants, contentGrants });
     }
     if (request.method !== 'POST') return jsonResponse(request, 405, { error: 'Method not allowed' }, { Allow: 'GET, POST' });
 
@@ -66,6 +127,55 @@ export async function handleVipAdmin(request) {
     const targetResponse = await adminUserById(userId);
     const target = targetResponse?.user || null;
     if (!target || target.deleted_at || target.is_anonymous) return jsonResponse(request, 404, { error: 'User was not found.' });
+
+
+    if (action === 'grant_content') {
+      const scopeType = String(body?.scopeType || '').trim().toLowerCase();
+      const contentType = String(body?.contentType || '').trim().toLowerCase();
+      const expiresAt = futureExpiry(body?.expiresAt);
+      if (!expiresAt) return jsonResponse(request, 400, { error: 'Temporary access requires an expiry date and time.' });
+      if (!['all', 'story', 'episodes'].includes(scopeType)) return jsonResponse(request, 400, { error: 'Invalid temporary access scope.' });
+      let storyId = null;
+      let episodeNumbers = null;
+      let normalizedType = null;
+      if (scopeType !== 'all') {
+        if (!['audio', 'video'].includes(contentType)) return jsonResponse(request, 400, { error: 'Choose Audio or Video for story-level access.' });
+        storyId = Number(body?.storyId);
+        if (!Number.isSafeInteger(storyId) || storyId <= 0) return jsonResponse(request, 400, { error: 'Invalid story selection.' });
+        normalizedType = contentType;
+        if (scopeType === 'episodes') episodeNumbers = normalizeEpisodeNumbers(body?.episodeNumbers);
+      }
+      const note = String(body?.note || '').trim().slice(0, 500);
+      const result = await supabaseRequest('/rest/v1/user_content_access_grants', {
+        method: 'POST',
+        body: {
+          user_id: userId,
+          granted_by: user.id,
+          scope_type: scopeType,
+          content_type: normalizedType,
+          story_id: storyId,
+          episode_numbers: episodeNumbers,
+          starts_at: new Date().toISOString(),
+          expires_at: expiresAt,
+          note,
+        },
+        headers: { Prefer: 'return=representation' },
+      });
+      if (!result.ok) return jsonResponse(request, 500, { error: 'Unable to save temporary content access.' });
+      return jsonResponse(request, 200, { ok: true, action: 'content_granted', userId, expiresAt });
+    }
+
+    if (action === 'revoke_content') {
+      const grantId = String(body?.grantId || '').trim();
+      if (!validUuid(grantId)) return jsonResponse(request, 400, { error: 'Invalid grant id.' });
+      const response = await supabaseRequest('/rest/v1/user_content_access_grants', {
+        method: 'PATCH',
+        body: { revoked_at: new Date().toISOString(), revoked_by: user.id },
+        params: { id: 'eq.' + grantId, revoked_at: 'is.null' },
+      });
+      if (!response.ok) return jsonResponse(request, 500, { error: 'Unable to revoke temporary access.' });
+      return jsonResponse(request, 200, { ok: true, action: 'content_revoked', grantId });
+    }
 
     if (action === 'grant') {
       const expiresAt = futureExpiry(body?.expiresAt);
@@ -121,12 +231,15 @@ export async function handleVipSelf(request) {
   if (isAdminUser(user)) return jsonResponse(request, 200, { ok: true, active: true, expiresAt: null, source: 'admin' });
 
   try {
-    const rows = await supabaseJson('/rest/v1/user_vip_grants', {
-      params: { select: 'expires_at', user_id: 'eq.' + user.id, limit: 1 },
-    });
+    const [rows, contentGrants] = await Promise.all([
+      supabaseJson('/rest/v1/user_vip_grants', {
+        params: { select: 'expires_at', user_id: 'eq.' + user.id, limit: 1 },
+      }),
+      activeContentGrantsForUser(user.id),
+    ]);
     const row = Array.isArray(rows) ? rows[0] : null;
     const active = Boolean(row) && (!row.expires_at || Date.parse(row.expires_at) > Date.now());
-    return jsonResponse(request, 200, { ok: true, active, expiresAt: active ? row.expires_at || null : null, source: active ? 'admin_vip' : null });
+    return jsonResponse(request, 200, { ok: true, active, expiresAt: active ? row.expires_at || null : null, source: active ? 'admin_vip' : null, contentGrants });
   } catch {
     return jsonResponse(request, 500, { error: 'VIP access verification failed.' });
   }
