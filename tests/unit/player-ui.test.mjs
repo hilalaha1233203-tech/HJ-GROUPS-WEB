@@ -53,6 +53,14 @@ test('top-level tabs and browser Back minimize the player without closing playba
   assert.doesNotMatch(history, /closePlayer\(\)/)
 })
 
+test('player session restore waits for the initial catalog and tracks catalog data updates', () => {
+  const app = read('src/App.jsx')
+  const start = app.indexOf('const restorePlayerSession')
+  const effect = app.slice(start, start + 2400)
+  assert.match(effect, /!catalogLoaded \|\| !stories\.length/)
+  assert.match(effect, /\}, \[catalogLoaded, adminStories, telegramStories\]\)/)
+})
+
 test('player session restores the selected episode and playhead after refresh without autoplay', () => {
   const app = read('src/App.jsx')
   assert.match(app, /PLAYER_SESSION_STORAGE_KEY = 'hj_player_session_v1'/)
