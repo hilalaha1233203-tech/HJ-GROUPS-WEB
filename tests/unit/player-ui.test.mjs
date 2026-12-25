@@ -87,7 +87,7 @@ test('Audio Stories and header account navigation preserve the mini player', () 
 test('refresh restores the last public page and its detail selection from tab session', () => {
   const app = read('src/App.jsx')
   assert.match(app, /APP_ROUTE_SESSION_KEY = 'hj_app_route_v1'/)
-  assert.match(app, /const \\[initialRouteSnapshot\\] = useState\\(\\(\\) => readAppRouteSnapshot\\(\\)\\)/)
+  assert.match(app, /initialRouteSnapshot\] = useState\(\(\) => readAppRouteSnapshot\(\)\)/)
   assert.match(app, /const \[catalogLoaded, setCatalogLoaded\] = useState\(false\)/)
   assert.match(app, /stories\.find\(\(item\) => String\(item\?\.id\) === String\(snapshot\.storyId\)\)/)
   assert.match(app, /books\.find\(\(item\) => String\(item\?\.id\) === String\(snapshot\.bookId\)\)/)
