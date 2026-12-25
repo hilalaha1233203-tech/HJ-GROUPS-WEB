@@ -76,8 +76,8 @@ async function listContentGrants() {
 
 async function validateContentGrantTarget(contentType, storyId, episodeNumbers = null, episodeRange = null) {
   if (contentType === 'book') {
-    const rows = await supabaseJson('/rest/v1/books', { params: { select: 'id,available', id: 'eq.' + storyId, limit: 1 } });
-    if (!Array.isArray(rows) || !rows.length || rows[0].available === false) throw Object.assign(new Error('The selected book was not found or is unavailable.'), { status: 400 });
+    const rows = await supabaseJson('/rest/v1/books', { params: { select: 'id', id: 'eq.' + storyId, limit: 1 } });
+    if (!Array.isArray(rows) || !rows.length) throw Object.assign(new Error('The selected book was not found.'), { status: 400 });
     return;
   }
   const table = contentType === 'audio' ? 'episodes' : 'video_episodes';
