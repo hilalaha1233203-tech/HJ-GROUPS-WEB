@@ -3432,14 +3432,16 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       <input type="number" min="1" max="100000" value={contentGrantEpisodeEnd} onChange={e=>setContentGrantEpisodeEnd(e.target.value)} placeholder="To" disabled={vipSaving}/>
                     </label>
                   </>}
-                  <label>Expiry date & time (required)
-                    <input type="datetime-local" value={contentGrantExpiry} onChange={e=>setContentGrantExpiry(e.target.value)} disabled={vipSaving}/>
-                    <span className="admin-settings-actions" style={{ marginTop: 8 }}>
+                  <div className="admin-settings-span-2">
+                    <label>Expiry date & time (required)
+                      <input type="datetime-local" value={contentGrantExpiry} onChange={e=>setContentGrantExpiry(e.target.value)} disabled={vipSaving}/>
+                    </label>
+                    <div className="admin-settings-actions" style={{ marginTop: 8 }}>
                       <button type="button" className="secondary-btn" onClick={() => setContentGrantExpiryMinutes(2)} disabled={vipSaving}>2-minute test</button>
                       <button type="button" className="secondary-btn" onClick={() => setContentGrantExpiryMinutes(10)} disabled={vipSaving}>10 minutes</button>
                       <button type="button" className="secondary-btn" onClick={() => setContentGrantExpiryMinutes(60)} disabled={vipSaving}>1 hour</button>
-                    </span>
-                  </label>
+                    </div>
+                  </div>
                   <label>Admin note (optional)
                     <input value={contentGrantNote} onChange={e=>setContentGrantNote(e.target.value)} maxLength={500} placeholder="Reason / reference" disabled={vipSaving}/>
                   </label>
