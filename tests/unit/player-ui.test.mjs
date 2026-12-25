@@ -58,8 +58,8 @@ test('player session restore waits for the initial catalog and tracks catalog da
   const start = app.indexOf('// Wait for the first catalog request to settle')
   const effect = app.slice(start, start + 2600)
   assert.notEqual(start, -1)
-  assert.match(effect, /!catalogLoaded \\|\\| !stories\\.length/)
-  assert.match(effect, /\\}, \\[catalogLoaded, adminStories, telegramStories\\]\\)/)
+  assert.ok(effect.includes('!catalogLoaded || !stories.length'))
+  assert.ok(effect.includes('}, [catalogLoaded, adminStories, telegramStories]'))
 })
 test('player session restores the selected episode and playhead after refresh without autoplay', () => {
   const app = read('src/App.jsx')
