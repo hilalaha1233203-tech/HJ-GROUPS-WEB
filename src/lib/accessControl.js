@@ -187,9 +187,11 @@ export function canAccess(
     const expiresAt = Date.parse(grant?.expires_at || '')
     if (grant?.revoked_at || !Number.isFinite(startsAt) || startsAt > now || !Number.isFinite(expiresAt) || expiresAt <= now) return false
     if (grant?.scope_type === 'all') return true
-    if (grantType === 'book' || grant?.content_type !== grantType || String(grant?.story_id) !== String(grantStoryId)) return false
+    if (grant?.scope_type === 'type') return grant.content_type === grantType
+    if (grant?.content_type !== grantType || String(grant?.story_id) !== String(grantStoryId)) return false
     if (grant.scope_type === 'story') return true
-    return grant.scope_type === 'episodes' && Number.isInteger(grantEpisode) && Array.isArray(grant.episode_numbers) && grant.episode_numbers.includes(grantEpisode)
+    if (grant.scope_type === 'episodes') return Number.isInteger(grantEpisode) && Array.isArray(grant.episode_numbers) && grant.episode_numbers.includes(grantEpisode)
+    return grant.scope_type === 'range' && Number.isInteger(grantEpisode) && grantEpisode >= Number(grant.episode_start_number) && grantEpisode <= Number(grant.episode_end_number)
   })
   if (hasTemporaryGrant) return true
 

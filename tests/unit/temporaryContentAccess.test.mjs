@@ -68,3 +68,50 @@ test('expired and revoked grants never unlock content', () => {
   assert.equal(canAccess(item, options([expired], 'audio')), false)
   assert.equal(canAccess(item, options([revoked], 'audio')), false)
 })
+
+
+test('episode range grant unlocks only matching episodes in its story', () => {
+  const range = {
+    scope_type: 'range',
+    content_type: 'audio',
+    story_id: 42,
+    episode_start_number: 4,
+    episode_end_number: 8,
+    starts_at: '2026-01-01T00:00:00.000Z',
+    expires_at: '2027-01-01T00:00:00.000Z',
+  }
+  const inside = { accessType: 'premium', available: true, story_id: 42, number: 6 }
+  const below = { ...inside, number: 3 }
+  const above = { ...inside, number: 9 }
+  const otherStory = { ...inside, story_id: 43 }
+  assert.equal(canAccess(inside, options([range], 'audio')), true)
+  assert.equal(canAccess(below, options([range], 'audio')), false)
+  assert.equal(canAccess(above, options([range], 'audio')), false)
+  assert.equal(canAccess(otherStory, options([range], 'audio')), false)
+})
+
+test('category-wide grants unlock only the selected content category', () => {
+  const grant = {
+    scope_type: 'type',
+    content_type: 'video',
+    starts_at: '2026-01-01T00:00:00.000Z',
+    expires_at: '2027-01-01T00:00:00.000Z',
+  }
+  assert.equal(canAccess({ accessType: 'premium', available: true }, options([grant], 'video')), true)
+  assert.equal(canAccess({ accessType: 'premium', available: true }, options([grant], 'audio')), false)
+  assert.equal(canAccess({ accessType: 'premium', available: true }, options([grant], 'book')), false)
+})
+
+test('single-book grant is restricted to the selected book', () => {
+  const grant = {
+    scope_type: 'story',
+    content_type: 'book',
+    story_id: 55,
+    starts_at: '2026-01-01T00:00:00.000Z',
+    expires_at: '2027-01-01T00:00:00.000Z',
+  }
+  const selectedBook = { id: 55, type: 'pdf', accessType: 'premium', available: true }
+  const otherBook = { ...selectedBook, id: 56 }
+  assert.equal(canAccess(selectedBook, options([grant], 'book', 55)), true)
+  assert.equal(canAccess(otherBook, options([grant], 'book', 56)), false)
+})

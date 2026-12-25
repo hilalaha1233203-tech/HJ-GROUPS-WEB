@@ -377,10 +377,13 @@ function AdminPanel({
   const [userExportLoading, setUserExportLoading] = useState(false)
   const [userExportError, setUserExportError] = useState('')
   const [vipUsers, setVipUsers] = useState([])
+  const [vipUserSearch, setVipUserSearch] = useState('')
   const [vipGrants, setVipGrants] = useState([])
   const [contentGrants, setContentGrants] = useState([])
   const [contentGrantScope, setContentGrantScope] = useState('all')
-  const [contentGrantType, setContentGrantType] = useState('audio')
+  const [contentGrantType, setContentGrantType] = useState('all')
+  const [contentGrantEpisodeStart, setContentGrantEpisodeStart] = useState('')
+  const [contentGrantEpisodeEnd, setContentGrantEpisodeEnd] = useState('')
   const [contentGrantStoryId, setContentGrantStoryId] = useState('')
   const [contentGrantEpisodes, setContentGrantEpisodes] = useState('')
   const [contentGrantExpiry, setContentGrantExpiry] = useState('')
@@ -875,7 +878,7 @@ function AdminPanel({
   }, [])
 
   useEffect(() => {
-    if (tab === 'settings') void refreshVipAccess()
+    if (tab === 'access') void refreshVipAccess()
   }, [tab, refreshVipAccess])
 
   const saveVipGrant = async () => {
@@ -937,6 +940,12 @@ function AdminPanel({
   }
 
 
+  const setContentGrantExpiryMinutes = (minutes) => {
+    const expiry = new Date(Date.now() + minutes * 60_000)
+    const localValue = new Date(expiry.getTime() - expiry.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+    setContentGrantExpiry(localValue)
+  }
+
   const saveTemporaryContentGrant = async () => {
     if (!vipSelectedUserId || vipSaving) return
     if (!contentGrantExpiry || !Number.isFinite(Date.parse(contentGrantExpiry)) || Date.parse(contentGrantExpiry) <= Date.now()) {
@@ -949,6 +958,12 @@ function AdminPanel({
       showToast('Enter 1–200 valid episode numbers, separated by commas.', 'error')
       return
     }
+    const episodeStartNumber = Number(contentGrantEpisodeStart)
+    const episodeEndNumber = Number(contentGrantEpisodeEnd)
+    if (contentGrantScope === 'range' && (!Number.isSafeInteger(episodeStartNumber) || !Number.isSafeInteger(episodeEndNumber) || episodeStartNumber < 1 || episodeEndNumber < episodeStartNumber)) {
+      showToast('Enter a valid episode range.', 'error')
+      return
+    }
     setVipSaving(true)
     try {
       const { data: { session } = {} } = await supabase.auth.getSession()
@@ -958,9 +973,11 @@ function AdminPanel({
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
         body: JSON.stringify({
           action: 'grant_content', userId: vipSelectedUserId, scopeType: contentGrantScope,
-          contentType: contentGrantScope === 'all' ? null : contentGrantType,
-          storyId: contentGrantScope === 'all' ? null : contentGrantStoryId,
+          contentType: contentGrantType === 'all' ? null : contentGrantType,
+          storyId: ['story', 'episodes', 'range'].includes(contentGrantScope) ? contentGrantStoryId : null,
           episodeNumbers: contentGrantScope === 'episodes' ? episodeNumbers : null,
+          episodeStartNumber: contentGrantScope === 'range' ? episodeStartNumber : null,
+          episodeEndNumber: contentGrantScope === 'range' ? episodeEndNumber : null,
           expiresAt: new Date(contentGrantExpiry).toISOString(), note: contentGrantNote.trim(),
         }),
       })
@@ -969,6 +986,8 @@ function AdminPanel({
       await refreshVipAccess()
       setContentGrantNote('')
       setContentGrantEpisodes('')
+      setContentGrantEpisodeStart('')
+      setContentGrantEpisodeEnd('')
       showToast('Temporary content access granted.')
     } catch (error) {
       showToast(String(error?.message || 'Temporary access could not be granted.'), 'error')
@@ -2498,6 +2517,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
         <button className={tab === 'manage' ? 'active' : ''} onClick={() => { setContentStudioEntry((current) => ({ ...current, selectedId: '' })); setAdminTab('manage') }}>🛠️ Manage</button>
         <button className={tab === 'analytics' ? 'active' : ''} onClick={() => setAdminTab('analytics')}>📊 Analytics</button>
         <button className={tab === 'security' ? 'active' : ''} onClick={() => setAdminTab('security')}>🛡 Security</button>
+        <button className={tab === 'access' ? 'active' : ''} onClick={() => setAdminTab('access')}>🔐 Access Grants</button>
         <button className={`admin-settings-tab-button ${tab === 'settings' ? 'active' : ''}`} onClick={() => setAdminTab('settings')}>⚙ Management & Settings</button>
       </div>
 
@@ -3312,6 +3332,142 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
           </section>
         )}
 
+        {tab === 'access' && (
+          <section className="admin-settings-grid">
+              <div className="admin-settings-card admin-settings-wide admin-vip-access-card">
+                <div className="admin-settings-card-head">
+                  <div><small>USER ENTITLEMENTS</small><h3>⭐ Give VIP Access to a User</h3></div>
+                  <span>👑</span>
+                </div>
+                <p className="admin-settings-note">Select a registered user and grant VIP access without creating a payment purchase. The grant is stored server-side and enforced by the protected media server. Leave expiry empty for lifetime VIP until manually revoked.</p>
+                <div className="admin-settings-form-grid">
+                  <label className="admin-settings-span-2">
+                    Find registered user (name / email)
+                    <input type="search" value={vipUserSearch} onChange={(event) => setVipUserSearch(event.target.value)} placeholder="Search name or email…" disabled={vipLoading || vipSaving} />
+                    <select aria-label="VIP user" value={vipSelectedUserId} onChange={(event) => setVipSelectedUserId(event.target.value)} disabled={vipLoading || vipSaving}>
+                      <option value="">Choose a user…</option>
+                      {vipUsers.filter((item) => !item.isAdmin && (String(item.name || '').toLowerCase().includes(vipUserSearch.trim().toLowerCase()) || String(item.email || '').toLowerCase().includes(vipUserSearch.trim().toLowerCase()))).map((item) => (
+                        <option key={item.id} value={item.id}>{item.name ? item.name + ' — ' : ''}{item.email || item.id}</option>
+                      ))}
+                    </select>
+                    {vipError && <small className="auth-error" role="alert">{vipError}</small>}
+                  </label>
+                  {vipUsers.filter((item) => item.id === vipSelectedUserId).map((item) => (
+                    <div className="admin-settings-note admin-settings-span-2" key={item.id}>
+                      <strong>{item.name || 'Registered user'}</strong> · {item.email || 'No email'}
+                      <div>Account created: {item.createdAt ? new Date(item.createdAt).toLocaleString() : 'Unknown'} · Email: {item.emailConfirmedAt ? 'Confirmed' : 'Not confirmed'} · Provider: {item.provider || 'Unknown'}</div>
+                      <div>Last sign-in: {item.lastSignInAt ? new Date(item.lastSignInAt).toLocaleString() : 'No sign-in recorded'} · Status: {item.bannedUntil && Date.parse(item.bannedUntil) > Date.now() ? 'Banned until ' + new Date(item.bannedUntil).toLocaleString() : 'Not banned'}</div>
+                    </div>
+                  ))}
+                  <label>
+                    Expiry (optional)
+                    <input aria-label="VIP expiry" type="datetime-local" value={vipExpiry} onChange={(event) => setVipExpiry(event.target.value)} disabled={vipSaving} />
+                  </label>
+                  <label>
+                    Admin note (optional)
+                    <input aria-label="VIP note" value={vipNote} maxLength={500} onChange={(event) => setVipNote(event.target.value)} disabled={vipSaving} placeholder="Reason / reference" />
+                  </label>
+                </div>
+                <div className="admin-settings-actions">
+                  <button type="button" className="admin-submit" onClick={saveVipGrant} disabled={!vipSelectedUserId || vipSaving || vipLoading}>
+                    {vipSaving ? '⏳ Saving…' : '👑 Grant VIP Access'}
+                  </button>
+                  <button type="button" className="secondary-btn" onClick={() => void refreshVipAccess()} disabled={vipLoading || vipSaving}>
+                    🔄 Refresh Users
+                  </button>
+                </div>
+                <div className="admin-vip-grants-list" aria-live="polite">
+                  <strong>Active VIP grants</strong>
+                  {!vipGrants.length && <p className="admin-settings-note">No separate user VIP grants are currently active.</p>}
+                  {vipGrants.map((grant) => {
+                    const target = vipUsers.find((item) => item.id === grant.user_id)
+                    const expired = grant.expires_at && Date.parse(grant.expires_at) <= Date.now()
+                    return (
+                      <div className="admin-vip-grant-row" key={grant.user_id}>
+                        <div>
+                          <strong>{target?.email || grant.user_id}</strong>
+                          <small>{grant.expires_at ? (expired ? 'Expired' : 'Until ' + new Date(grant.expires_at).toLocaleString()) : 'Lifetime'}{grant.note ? ' · ' + grant.note : ''}</small>
+                        </div>
+                        <button type="button" className="admin-cancel" onClick={() => void revokeVipGrant(grant.user_id)} disabled={vipSaving}>Revoke</button>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="admin-settings-card admin-settings-wide">
+                <div className="admin-settings-card-head"><div><small>USER ENTITLEMENTS</small><h3>⏱ Temporary Content Access</h3></div><span>🔓</span></div>
+                <p className="admin-settings-note">Choose a content category first, then grant the whole category, one story/book, individual episodes, or an inclusive episode range. All grants expire automatically and can be revoked with an audit record.</p>
+                <div className="admin-settings-form-grid">
+                  <label>Content category
+                    <select value={contentGrantType} onChange={e=>{const next=e.target.value;setContentGrantType(next);setContentGrantScope(next==='all'?'all':'type');setContentGrantStoryId('');setContentGrantEpisodes('');setContentGrantEpisodeStart('');setContentGrantEpisodeEnd('')}} disabled={vipSaving}>
+                      <option value="all">All content (Audio, Video & Books)</option>
+                      <option value="audio">Audio</option>
+                      <option value="video">Video</option>
+                      <option value="book">Books</option>
+                    </select>
+                  </label>
+                  {contentGrantType !== 'all' && <label>Access scope
+                    <select value={contentGrantScope} onChange={e=>{setContentGrantScope(e.target.value);setContentGrantStoryId('');setContentGrantEpisodes('');setContentGrantEpisodeStart('');setContentGrantEpisodeEnd('')}} disabled={vipSaving}>
+                      <option value="type">All {contentGrantType === 'book' ? 'Books' : contentGrantType === 'audio' ? 'Audio stories' : 'Video stories'}</option>
+                      <option value="story">{contentGrantType === 'book' ? 'One selected book' : 'One complete story (all episodes)'}</option>
+                      {contentGrantType !== 'book' && <option value="episodes">One or multiple episodes</option>}
+                      {contentGrantType !== 'book' && <option value="range">Episode range</option>}
+                    </select>
+                  </label>}
+                  {['story', 'episodes', 'range'].includes(contentGrantScope) && <label className="admin-settings-span-2">{contentGrantType === 'book' ? 'Book' : 'Story'}
+                    <select value={contentGrantStoryId} onChange={e=>setContentGrantStoryId(e.target.value)} disabled={vipSaving}>
+                      <option value="">Choose a {contentGrantType} {contentGrantType === 'book' ? 'book' : 'story'}…</option>
+                      {(contentGrantType === 'audio' ? stories : contentGrantType === 'video' ? videoStories : books).map(item=><option key={item.id} value={item.id}>{item.title || 'Untitled'} · #{item.id}</option>)}
+                    </select>
+                  </label>}
+                  {contentGrantScope === 'episodes' && <label className="admin-settings-span-2">Episode numbers (comma-separated)
+                    <input value={contentGrantEpisodes} onChange={e=>setContentGrantEpisodes(e.target.value)} placeholder="e.g. 1, 2, 5, 10" disabled={vipSaving}/>
+                  </label>}
+                  {contentGrantScope === 'range' && <>
+                    <label>Start episode
+                      <input type="number" min="1" max="100000" value={contentGrantEpisodeStart} onChange={e=>setContentGrantEpisodeStart(e.target.value)} placeholder="From" disabled={vipSaving}/>
+                    </label>
+                    <label>End episode
+                      <input type="number" min="1" max="100000" value={contentGrantEpisodeEnd} onChange={e=>setContentGrantEpisodeEnd(e.target.value)} placeholder="To" disabled={vipSaving}/>
+                    </label>
+                  </>}
+                  <div className="admin-settings-span-2">
+                    <label>Expiry date & time (required)
+                      <input type="datetime-local" value={contentGrantExpiry} onChange={e=>setContentGrantExpiry(e.target.value)} disabled={vipSaving}/>
+                    </label>
+                    <div className="admin-settings-actions" style={{ marginTop: 8 }}>
+                      <button type="button" className="secondary-btn" onClick={() => setContentGrantExpiryMinutes(2)} disabled={vipSaving}>2-minute test</button>
+                      <button type="button" className="secondary-btn" onClick={() => setContentGrantExpiryMinutes(10)} disabled={vipSaving}>10 minutes</button>
+                      <button type="button" className="secondary-btn" onClick={() => setContentGrantExpiryMinutes(60)} disabled={vipSaving}>1 hour</button>
+                    </div>
+                  </div>
+                  <label>Admin note (optional)
+                    <input value={contentGrantNote} onChange={e=>setContentGrantNote(e.target.value)} maxLength={500} placeholder="Reason / reference" disabled={vipSaving}/>
+                  </label>
+                </div>
+                <div className="admin-settings-actions">
+                  <button type="button" className="admin-submit" onClick={saveTemporaryContentGrant} disabled={vipSaving || !vipSelectedUserId || !contentGrantExpiry || (['story', 'episodes', 'range'].includes(contentGrantScope) && !contentGrantStoryId)}>
+                    {vipSaving ? '⏳ Saving…' : '🔓 Grant Temporary Access'}
+                  </button>
+                </div>
+                <div className="admin-vip-grants-list" aria-live="polite">
+                  <strong>Temporary content grants</strong>
+                  {!contentGrants.length && <p className="admin-settings-note">No temporary grants have been created.</p>}
+                  {contentGrants.map(grant => {
+                    const target = vipUsers.find(item=>item.id===grant.user_id)
+                    const expired = Date.parse(grant.expires_at) <= Date.now()
+                    const scope = grant.scope_type === 'all' ? 'All content' : grant.scope_type === 'type' ? 'All ' + grant.content_type : grant.scope_type === 'story' ? (grant.content_type === 'book' ? 'Book' : grant.content_type + ' story') + ' #' + grant.story_id : grant.scope_type === 'episodes' ? grant.content_type + ' #' + grant.story_id + ' · Episodes ' + (grant.episode_numbers || []).join(', ') : grant.content_type + ' #' + grant.story_id + ' · Episodes ' + grant.episode_start_number + '–' + grant.episode_end_number
+                    return <div className="admin-vip-grant-row" key={grant.id}>
+                      <div><strong>{target?.email || grant.user_id}</strong><small>{scope} · {expired ? 'Expired' : 'Until ' + new Date(grant.expires_at).toLocaleString()}{grant.revoked_at ? ' · Revoked' : ''}{grant.note ? ' · ' + grant.note : ''}</small></div>
+                      {!expired && !grant.revoked_at && <button type="button" className="admin-cancel" onClick={()=>void revokeTemporaryContentGrant(grant.id, grant.user_id)} disabled={vipSaving}>Revoke</button>}
+                    </div>
+                  })}
+                </div>
+              </div>
+          </section>
+        )}
+
         {tab === 'settings' && (
           <>
             <section className="admin-section admin-settings-intro">
@@ -3355,110 +3511,6 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                 <div className="admin-settings-card-head"><div><small>SECURITY MONITORING</small><h3>Daily Security & Health</h3></div><span>🛡</span></div>
                 <p className="admin-settings-note">Daily monitoring is detection + analysis + reporting only. It never changes production code, RLS, authentication, payments, unlocks, environment variables or deployment.</p>
                 <button type="button" className="admin-submit" onClick={()=>setAdminTab('security')}>Open Security Dashboard</button>
-              </div>
-              <div className="admin-settings-card admin-settings-wide admin-vip-access-card">
-                <div className="admin-settings-card-head">
-                  <div><small>USER ENTITLEMENTS</small><h3>⭐ Give VIP Access to a User</h3></div>
-                  <span>👑</span>
-                </div>
-                <p className="admin-settings-note">Select a registered user and grant VIP access without creating a payment purchase. The grant is stored server-side and enforced by the protected media server. Leave expiry empty for lifetime VIP until manually revoked.</p>
-                <div className="admin-settings-form-grid">
-                  <label className="admin-settings-span-2">
-                    Select user
-                    <select aria-label="VIP user" value={vipSelectedUserId} onChange={(event) => setVipSelectedUserId(event.target.value)} disabled={vipLoading || vipSaving}>
-                      <option value="">Choose a user…</option>
-                      {vipUsers.filter((item) => !item.isAdmin).map((item) => (
-                        <option key={item.id} value={item.id}>{item.name ? item.name + ' — ' : ''}{item.email || item.id}</option>
-                      ))}
-                    </select>
-                    {vipError && <small className="auth-error" role="alert">{vipError}</small>}
-                  </label>
-                  <label>
-                    Expiry (optional)
-                    <input aria-label="VIP expiry" type="datetime-local" value={vipExpiry} onChange={(event) => setVipExpiry(event.target.value)} disabled={vipSaving} />
-                  </label>
-                  <label>
-                    Admin note (optional)
-                    <input aria-label="VIP note" value={vipNote} maxLength={500} onChange={(event) => setVipNote(event.target.value)} disabled={vipSaving} placeholder="Reason / reference" />
-                  </label>
-                </div>
-                <div className="admin-settings-actions">
-                  <button type="button" className="admin-submit" onClick={saveVipGrant} disabled={!vipSelectedUserId || vipSaving || vipLoading}>
-                    {vipSaving ? '⏳ Saving…' : '👑 Grant VIP Access'}
-                  </button>
-                  <button type="button" className="secondary-btn" onClick={() => void refreshVipAccess()} disabled={vipLoading || vipSaving}>
-                    🔄 Refresh Users
-                  </button>
-                </div>
-                <div className="admin-vip-grants-list" aria-live="polite">
-                  <strong>Active VIP grants</strong>
-                  {!vipGrants.length && <p className="admin-settings-note">No separate user VIP grants are currently active.</p>}
-                  {vipGrants.map((grant) => {
-                    const target = vipUsers.find((item) => item.id === grant.user_id)
-                    const expired = grant.expires_at && Date.parse(grant.expires_at) <= Date.now()
-                    return (
-                      <div className="admin-vip-grant-row" key={grant.user_id}>
-                        <div>
-                          <strong>{target?.email || grant.user_id}</strong>
-                          <small>{grant.expires_at ? (expired ? 'Expired' : 'Until ' + new Date(grant.expires_at).toLocaleString()) : 'Lifetime'}{grant.note ? ' · ' + grant.note : ''}</small>
-                        </div>
-                        <button type="button" className="admin-cancel" onClick={() => void revokeVipGrant(grant.user_id)} disabled={vipSaving}>Revoke</button>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-
-              <div className="admin-settings-card admin-settings-wide">
-                <div className="admin-settings-card-head"><div><small>USER ENTITLEMENTS</small><h3>⏱ Temporary Content Access</h3></div><span>🔓</span></div>
-                <p className="admin-settings-note">Grant a registered user temporary access to all content, one complete Audio/Video story, or selected episodes. Expiry is mandatory; revocation is audited. All-content grants also include Books.</p>
-                <div className="admin-settings-form-grid">
-                  <label>Grant scope
-                    <select value={contentGrantScope} onChange={e=>setContentGrantScope(e.target.value)} disabled={vipSaving}>
-                      <option value="all">All content (Audio, Video & Books)</option><option value="story">One complete story</option><option value="episodes">Selected episodes</option>
-                    </select>
-                  </label>
-                  {contentGrantScope !== 'all' && <>
-                    <label>Content type
-                      <select value={contentGrantType} onChange={e=>{setContentGrantType(e.target.value);setContentGrantStoryId('');setContentGrantEpisodes('')}} disabled={vipSaving}>
-                        <option value="audio">Audio story</option><option value="video">Video story</option>
-                      </select>
-                    </label>
-                    <label className="admin-settings-span-2">Story
-                      <select value={contentGrantStoryId} onChange={e=>setContentGrantStoryId(e.target.value)} disabled={vipSaving}>
-                        <option value="">Choose a {contentGrantType} story…</option>
-                        {(contentGrantType === 'audio' ? stories : videoStories).map(story=><option key={story.id} value={story.id}>{story.title || 'Untitled'} · #{story.id}</option>)}
-                      </select>
-                    </label>
-                  </>}
-                  {contentGrantScope === 'episodes' && <label className="admin-settings-span-2">Episode numbers (comma-separated)
-                    <input value={contentGrantEpisodes} onChange={e=>setContentGrantEpisodes(e.target.value)} placeholder="e.g. 1, 2, 5, 10" disabled={vipSaving}/>
-                  </label>}
-                  <label>Expiry date & time (required)
-                    <input type="datetime-local" value={contentGrantExpiry} onChange={e=>setContentGrantExpiry(e.target.value)} disabled={vipSaving}/>
-                  </label>
-                  <label>Admin note (optional)
-                    <input value={contentGrantNote} onChange={e=>setContentGrantNote(e.target.value)} maxLength={500} placeholder="Reason / reference" disabled={vipSaving}/>
-                  </label>
-                </div>
-                <div className="admin-settings-actions">
-                  <button type="button" className="admin-submit" onClick={saveTemporaryContentGrant} disabled={vipSaving || !vipSelectedUserId || !contentGrantExpiry || (contentGrantScope !== 'all' && !contentGrantStoryId)}>
-                    {vipSaving ? '⏳ Saving…' : '🔓 Grant Temporary Access'}
-                  </button>
-                </div>
-                <div className="admin-vip-grants-list" aria-live="polite">
-                  <strong>Temporary content grants</strong>
-                  {!contentGrants.length && <p className="admin-settings-note">No temporary grants have been created.</p>}
-                  {contentGrants.map(grant => {
-                    const target = vipUsers.find(item=>item.id===grant.user_id)
-                    const expired = Date.parse(grant.expires_at) <= Date.now()
-                    const scope = grant.scope_type === 'all' ? 'All content' : (grant.content_type + ' story #' + grant.story_id + (grant.scope_type === 'episodes' ? ' · Episodes ' + (grant.episode_numbers || []).join(', ') : ' · Full story'))
-                    return <div className="admin-vip-grant-row" key={grant.id}>
-                      <div><strong>{target?.email || grant.user_id}</strong><small>{scope} · {expired ? 'Expired' : 'Until ' + new Date(grant.expires_at).toLocaleString()}{grant.revoked_at ? ' · Revoked' : ''}{grant.note ? ' · ' + grant.note : ''}</small></div>
-                      {!expired && !grant.revoked_at && <button type="button" className="admin-cancel" onClick={()=>void revokeTemporaryContentGrant(grant.id, grant.user_id)} disabled={vipSaving}>Revoke</button>}
-                    </div>
-                  })}
-                </div>
               </div>
               <div className="admin-settings-card admin-settings-wide">
                 <div className="admin-settings-card-head">

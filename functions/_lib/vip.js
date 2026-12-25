@@ -16,7 +16,10 @@ function futureExpiry(value) {
 }
 
 async function adminUserById(id) {
-  return supabaseJson('/auth/v1/admin/users/' + encodeURIComponent(id));
+  const response = await supabaseJson('/auth/v1/admin/users/' + encodeURIComponent(id));
+  // The raw GoTrue REST endpoint returns the User object directly. The
+  // supabase-js admin helper wraps it as { user }, so normalize both shapes.
+  return response?.user ? response : { user: response };
 }
 
 async function listUsers() {
@@ -34,6 +37,11 @@ async function listUsers() {
       email: String(user.email || ''),
       name: String(user.user_metadata?.full_name || user.user_metadata?.name || ''),
       createdAt: user.created_at || null,
+      emailConfirmedAt: user.email_confirmed_at || user.confirmed_at || null,
+      lastSignInAt: user.last_sign_in_at || null,
+      provider: String(user.app_metadata?.provider || ''),
+      bannedUntil: user.banned_until || null,
+      isAnonymous: user.is_anonymous === true,
       isAdmin: isAdminUser(user),
     }))
     .sort((a, b) => a.email.localeCompare(b.email));
@@ -55,7 +63,7 @@ async function listContentGrants() {
   try {
     return await supabaseJson('/rest/v1/user_content_access_grants', {
     params: {
-      select: 'id,user_id,granted_by,scope_type,content_type,story_id,episode_numbers,starts_at,expires_at,revoked_at,revoked_by,note,created_at',
+      select: 'id,user_id,granted_by,scope_type,content_type,story_id,episode_numbers,episode_start_number,episode_end_number,starts_at,expires_at,revoked_at,revoked_by,note,created_at',
       order: 'created_at.desc',
       limit: 500,
     },
@@ -66,7 +74,12 @@ async function listContentGrants() {
   }
 }
 
-async function validateContentGrantTarget(contentType, storyId, episodeNumbers = null) {
+async function validateContentGrantTarget(contentType, storyId, episodeNumbers = null, episodeRange = null) {
+  if (contentType === 'book') {
+    const rows = await supabaseJson('/rest/v1/books', { params: { select: 'id', id: 'eq.' + storyId, limit: 1 } });
+    if (!Array.isArray(rows) || !rows.length) throw Object.assign(new Error('The selected book was not found.'), { status: 400 });
+    return;
+  }
   const table = contentType === 'audio' ? 'episodes' : 'video_episodes';
   const storyColumn = contentType === 'audio' ? 'story_id' : 'video_story_id';
   const select = contentType === 'audio' ? 'number,episode_number' : 'number';
@@ -92,7 +105,7 @@ async function validateContentGrantTarget(contentType, storyId, episodeNumbers =
       if (Number.isSafeInteger(number) && number > 0) available.add(number);
     }
 
-    if (!episodeNumbers || episodeNumbers.every((number) => available.has(number)) || batch.length < 1000) break;
+    if ((!episodeNumbers && !episodeRange) || (episodeNumbers && episodeNumbers.every((number) => available.has(number)) ) || (episodeRange && [...available].some((number) => number >= episodeRange.start && number <= episodeRange.end)) || batch.length < 1000) break;
     offset += batch.length;
   }
 
@@ -101,6 +114,9 @@ async function validateContentGrantTarget(contentType, storyId, episodeNumbers =
   }
   if (episodeNumbers && episodeNumbers.some((number) => !available.has(number))) {
     throw Object.assign(new Error('One or more selected episode numbers do not exist in this story.'), { status: 400 });
+  }
+  if (episodeRange && ![...available].some((number) => number >= episodeRange.start && number <= episodeRange.end)) {
+    throw Object.assign(new Error('The selected episode range has no episodes in this story.'), { status: 400 });
   }
 }
 
@@ -120,7 +136,7 @@ async function activeContentGrantsForUser(userId) {
   try {
     return await supabaseJson('/rest/v1/user_content_access_grants', {
     params: {
-      select: 'id,scope_type,content_type,story_id,episode_numbers,starts_at,expires_at',
+      select: 'id,scope_type,content_type,story_id,episode_numbers,episode_start_number,episode_end_number,starts_at,expires_at',
       user_id: 'eq.' + userId,
       revoked_at: 'is.null',
       starts_at: 'lte.' + now,
@@ -139,16 +155,19 @@ export async function hasActiveTemporaryContentGrant(userId, type, row) {
   if (!validUuid(userId) || !row) return null;
   try {
     const grants = await activeContentGrantsForUser(userId);
-    const storyId = type === 'audio' ? row.story_id : type === 'video' ? row.video_story_id : null;
+    const storyId = type === 'audio' ? row.story_id : type === 'video' ? row.video_story_id : type === 'book' ? row.id : null;
     const episodeNumber = type === 'audio'
       ? Number(row.number ?? row.episode_number)
       : type === 'video' ? Number(row.number) : null;
     for (const grant of Array.isArray(grants) ? grants : []) {
-      if (grant.scope_type === 'all') return { source: 'admin_temporary', expiresAt: grant.expires_at, grantId: grant.id };
-      if (type === 'book' || grant.content_type !== type || String(grant.story_id) !== String(storyId)) continue;
+      if (grant.scope_type === 'all' || (grant.scope_type === 'type' && grant.content_type === type)) return { source: 'admin_temporary', expiresAt: grant.expires_at, grantId: grant.id };
+      if (grant.content_type !== type || String(grant.story_id) !== String(storyId)) continue;
       if (grant.scope_type === 'story') return { source: 'admin_temporary', expiresAt: grant.expires_at, grantId: grant.id };
       if (grant.scope_type === 'episodes' && Number.isInteger(episodeNumber) &&
           Array.isArray(grant.episode_numbers) && grant.episode_numbers.includes(episodeNumber)) {
+        return { source: 'admin_temporary', expiresAt: grant.expires_at, grantId: grant.id };
+      }
+      if (grant.scope_type === 'range' && Number.isInteger(episodeNumber) && episodeNumber >= Number(grant.episode_start_number) && episodeNumber <= Number(grant.episode_end_number)) {
         return { source: 'admin_temporary', expiresAt: grant.expires_at, grantId: grant.id };
       }
     }
@@ -187,17 +206,31 @@ export async function handleVipAdmin(request) {
       const contentType = String(body?.contentType || '').trim().toLowerCase();
       const expiresAt = futureExpiry(body?.expiresAt);
       if (!expiresAt) return jsonResponse(request, 400, { error: 'Temporary access requires an expiry date and time.' });
-      if (!['all', 'story', 'episodes'].includes(scopeType)) return jsonResponse(request, 400, { error: 'Invalid temporary access scope.' });
+      if (!['all', 'type', 'story', 'episodes', 'range'].includes(scopeType)) return jsonResponse(request, 400, { error: 'Invalid temporary access scope.' });
       let storyId = null;
       let episodeNumbers = null;
+      let episodeStartNumber = null;
+      let episodeEndNumber = null;
       let normalizedType = null;
-      if (scopeType !== 'all') {
-        if (!['audio', 'video'].includes(contentType)) return jsonResponse(request, 400, { error: 'Choose Audio or Video for story-level access.' });
-        storyId = Number(body?.storyId);
-        if (!Number.isSafeInteger(storyId) || storyId <= 0) return jsonResponse(request, 400, { error: 'Invalid story selection.' });
+      if (scopeType === 'type' || scopeType === 'story' || scopeType === 'episodes' || scopeType === 'range') {
+        if (!['audio', 'video', 'book'].includes(contentType)) return jsonResponse(request, 400, { error: 'Choose Audio, Video or Books for category access.' });
         normalizedType = contentType;
-        if (scopeType === 'episodes') episodeNumbers = normalizeEpisodeNumbers(body?.episodeNumbers);
-        await validateContentGrantTarget(contentType, storyId, episodeNumbers);
+      }
+      if (scopeType === 'story' || scopeType === 'episodes' || scopeType === 'range') {
+        storyId = Number(body?.storyId);
+        if (!Number.isSafeInteger(storyId) || storyId <= 0) return jsonResponse(request, 400, { error: 'Invalid story or book selection.' });
+        if (scopeType === 'episodes' || scopeType === 'range') {
+          if (!['audio', 'video'].includes(contentType)) return jsonResponse(request, 400, { error: 'Episode access is available for Audio and Video only.' });
+          if (scopeType === 'episodes') episodeNumbers = normalizeEpisodeNumbers(body?.episodeNumbers);
+          if (scopeType === 'range') {
+            episodeStartNumber = Number(body?.episodeStartNumber);
+            episodeEndNumber = Number(body?.episodeEndNumber);
+            if (!Number.isSafeInteger(episodeStartNumber) || !Number.isSafeInteger(episodeEndNumber) || episodeStartNumber < 1 || episodeEndNumber < episodeStartNumber || episodeEndNumber > 100000) {
+              return jsonResponse(request, 400, { error: 'Enter a valid episode range.' });
+            }
+          }
+        }
+        await validateContentGrantTarget(contentType, storyId, episodeNumbers, scopeType === 'range' ? { start: episodeStartNumber, end: episodeEndNumber } : null);
       }
       const note = String(body?.note || '').trim().slice(0, 500);
       const result = await supabaseRequest('/rest/v1/user_content_access_grants', {
@@ -209,6 +242,8 @@ export async function handleVipAdmin(request) {
           content_type: normalizedType,
           story_id: storyId,
           episode_numbers: episodeNumbers,
+          episode_start_number: episodeStartNumber,
+          episode_end_number: episodeEndNumber,
           starts_at: new Date(Date.now() - 1000).toISOString(),
           expires_at: expiresAt,
           note,
