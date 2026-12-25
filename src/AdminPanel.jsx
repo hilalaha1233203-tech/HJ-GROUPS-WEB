@@ -905,12 +905,19 @@ function AdminPanel({
       if (!response.ok) throw new Error(payload?.error || 'VIP access could not be granted.')
       await refreshVipAccess()
       setVipNote('')
-      showToast(vipExpiry ? 'VIP access granted until the selected date.' : 'Lifetime VIP access granted.')
+      setVipExpiry('')
+      showToast(vipExpiry ? 'Timed VIP access granted.' : 'Lifetime VIP access granted.')
     } catch (error) {
       showToast(String(error?.message || 'VIP access could not be granted.'), 'error')
     } finally {
       setVipSaving(false)
     }
+  }
+
+  const setVipExpiryMinutes = (minutes) => {
+    const expiry = new Date(Date.now() + minutes * 60_000)
+    const localValue = new Date(expiry.getTime() - expiry.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+    setVipExpiry(localValue)
   }
 
   const revokeVipGrant = async (userId) => {
@@ -3359,10 +3366,19 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       <div>Last sign-in: {item.lastSignInAt ? new Date(item.lastSignInAt).toLocaleString() : 'No sign-in recorded'} · Status: {item.bannedUntil && Date.parse(item.bannedUntil) > Date.now() ? 'Banned until ' + new Date(item.bannedUntil).toLocaleString() : 'Not banned'}</div>
                     </div>
                   ))}
-                  <label>
-                    Expiry (optional)
-                    <input aria-label="VIP expiry" type="datetime-local" value={vipExpiry} onChange={(event) => setVipExpiry(event.target.value)} disabled={vipSaving} />
-                  </label>
+                  <div className="admin-settings-span-2">
+                    <label>
+                      VIP expiry
+                      <input aria-label="VIP expiry" type="datetime-local" value={vipExpiry} onChange={(event) => setVipExpiry(event.target.value)} disabled={vipSaving} />
+                    </label>
+                    <p className="admin-settings-note">Selected duration: <strong>{vipExpiry ? 'Timed VIP access · ' + new Date(vipExpiry).toLocaleString() : 'Lifetime (no expiry)'}</strong></p>
+                    <div className="admin-settings-actions" style={{ marginTop: 8 }}>
+                      <button type="button" className="secondary-btn" onClick={() => setVipExpiry('')} disabled={vipSaving}>♾ Lifetime</button>
+                      <button type="button" className="secondary-btn" onClick={() => setVipExpiryMinutes(2)} disabled={vipSaving}>2-minute test</button>
+                      <button type="button" className="secondary-btn" onClick={() => setVipExpiryMinutes(10)} disabled={vipSaving}>10 minutes</button>
+                      <button type="button" className="secondary-btn" onClick={() => setVipExpiryMinutes(60)} disabled={vipSaving}>1 hour</button>
+                    </div>
+                  </div>
                   <label>
                     Admin note (optional)
                     <input aria-label="VIP note" value={vipNote} maxLength={500} onChange={(event) => setVipNote(event.target.value)} disabled={vipSaving} placeholder="Reason / reference" />

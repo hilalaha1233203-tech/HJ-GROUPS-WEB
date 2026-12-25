@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { canAccess } from '../../src/lib/accessControl.js'
+import { normalizeContentGrantTargetId } from '../../src/lib/contentGrantIds.js'
 
 const audioStoryGrant = {
   scope_type: 'story',
@@ -114,4 +115,35 @@ test('single-book grant is restricted to the selected book', () => {
   const otherBook = { ...selectedBook, id: 56 }
   assert.equal(canAccess(selectedBook, options([grant], 'book', 55)), true)
   assert.equal(canAccess(otherBook, options([grant], 'book', 56)), false)
+})
+
+
+test('scoped grants match namespaced public catalog IDs for Audio, Video and Books', () => {
+  const videoGrant = {
+    scope_type: 'story',
+    content_type: 'video',
+    story_id: 42,
+    starts_at: '2026-01-01T00:00:00.000Z',
+    expires_at: '2027-01-01T00:00:00.000Z',
+  }
+  const bookGrant = {
+    scope_type: 'story',
+    content_type: 'book',
+    story_id: 55,
+    starts_at: '2026-01-01T00:00:00.000Z',
+    expires_at: '2027-01-01T00:00:00.000Z',
+  }
+
+  assert.equal(canAccess({ accessType: 'premium', available: true, number: 3 }, options([audioStoryGrant], 'audio', 'tg-story-42')), true)
+  assert.equal(canAccess({ accessType: 'premium', available: true, type: 'video', number: 3 }, options([videoGrant], 'video', 'tg-video-42')), true)
+  assert.equal(canAccess({ id: 'tg-book-55', type: 'pdf', accessType: 'premium', available: true }, options([bookGrant], 'book', 'tg-book-55')), true)
+})
+
+test('grant target ID normalization accepts only the matching catalog namespace', () => {
+  assert.equal(normalizeContentGrantTargetId('audio', 'tg-story-42'), 42)
+  assert.equal(normalizeContentGrantTargetId('video', 'tg-video-42'), 42)
+  assert.equal(normalizeContentGrantTargetId('book', 'tg-book-55'), 55)
+  assert.equal(normalizeContentGrantTargetId('audio', '42'), 42)
+  assert.equal(normalizeContentGrantTargetId('video', 'tg-story-42'), null)
+  assert.equal(normalizeContentGrantTargetId('book', ''), null)
 })

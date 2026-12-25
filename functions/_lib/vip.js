@@ -1,3 +1,4 @@
+import { normalizeContentGrantTargetId } from '../../src/lib/contentGrantIds.js'
 import {
   authenticateUser,
   isAdminUser,
@@ -217,8 +218,10 @@ export async function handleVipAdmin(request) {
         normalizedType = contentType;
       }
       if (scopeType === 'story' || scopeType === 'episodes' || scopeType === 'range') {
-        storyId = Number(body?.storyId);
-        if (!Number.isSafeInteger(storyId) || storyId <= 0) return jsonResponse(request, 400, { error: 'Invalid story or book selection.' });
+        storyId = normalizeContentGrantTargetId(contentType, body?.storyId);
+        if (!Number.isSafeInteger(storyId) || storyId <= 0) {
+          return jsonResponse(request, 400, { error: 'Invalid story or book selection. Refresh the catalog and select the item again.' });
+        }
         if (scopeType === 'episodes' || scopeType === 'range') {
           if (!['audio', 'video'].includes(contentType)) return jsonResponse(request, 400, { error: 'Episode access is available for Audio and Video only.' });
           if (scopeType === 'episodes') episodeNumbers = normalizeEpisodeNumbers(body?.episodeNumbers);
