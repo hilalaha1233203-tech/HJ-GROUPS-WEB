@@ -1266,6 +1266,7 @@ export function App() {
 
   const [purchasedStoryIds, setPurchasedStoryIds] = useState(new Set())
   const [hasVipAccess, setHasVipAccess] = useState(false)
+  const [temporaryContentGrants, setTemporaryContentGrants] = useState([])
   const [contentAccessSettings, setContentAccessSettings] = useState(() => loadCachedContentAccessSettings())
   const [accountSettings, setAccountSettings] = useState(DEFAULT_ACCOUNT_SETTINGS)
   const [accountSettingsReadyFor, setAccountSettingsReadyFor] = useState('')
@@ -3556,6 +3557,7 @@ export function App() {
     if (!user) {
       setPurchasedStoryIds(new Set())
       setHasVipAccess(false)
+      setTemporaryContentGrants([])
       return
     }
 
@@ -3573,9 +3575,12 @@ export function App() {
           cache: 'no-store',
         })
         const payload = await response.json().catch(() => null)
-        if (mounted) setHasVipAccess(response.ok && payload?.active === true)
+        if (mounted) {
+          setHasVipAccess(response.ok && payload?.active === true)
+          setTemporaryContentGrants(response.ok && Array.isArray(payload?.contentGrants) ? payload.contentGrants : [])
+        }
       } catch (error) {
-        if (mounted) setHasVipAccess(false)
+        if (mounted) { setHasVipAccess(false); setTemporaryContentGrants([]) }
         console.warn('Could not verify VIP access:', error)
       }
     }
@@ -4206,6 +4211,8 @@ export function App() {
       purchasedStoryIds,
       storyId,
       hasVipAccess,
+      temporaryContentGrants,
+      contentType,
     })
   }
 
