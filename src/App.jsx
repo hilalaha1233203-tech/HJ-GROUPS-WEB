@@ -2001,7 +2001,7 @@ export function App() {
     const y = pendingRouteScrollRef.current
     if (!Number.isFinite(y) || y < 0) return
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-      window.scrollTo({ top: y, behavior: 'instant' })
+      window.scrollTo({ top: y, behavior: 'auto' })
       pendingRouteScrollRef.current = null
     }))
   }, [routeRestoreReady, page, selectedStory, selectedBook, selectedVideo])
@@ -2020,7 +2020,7 @@ export function App() {
     saveRoute()
     window.addEventListener('pagehide', saveRoute)
     return () => window.removeEventListener('pagehide', saveRoute)
-  }, [routeRestoreReady, page, selectedStory, selectedBook, selectedVideo, preDetailsPage]
+  }, [routeRestoreReady, page, selectedStory, selectedBook, selectedVideo, preDetailsPage])
 
   /* =======================================================
      PERSISTENCE
