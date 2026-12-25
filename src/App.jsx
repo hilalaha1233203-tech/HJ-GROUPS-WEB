@@ -10782,6 +10782,7 @@ export function App() {
                       }
                       className="main-video"
                       src={currentMediaSrc || undefined}
+                      preload={accountSettings.dataSaver ? 'metadata' : 'auto'}
                       controls
                       controlsList="nodownload noplaybackrate"
                       disablePictureInPicture
