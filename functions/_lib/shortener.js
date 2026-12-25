@@ -14,7 +14,7 @@ import {
   validPositiveId,
 } from './runtime.js';
 import { resolveAdUnlockPlan, validateAdUnlockRules } from '../../src/lib/adUnlockRules.js';
-import { hasActiveVipGrant } from './vip.js';
+import { hasActiveVipGrant, hasActiveTemporaryContentGrant } from './vip.js';
 
 const UNLOCK_INTENT_TTL_MINUTES = 20;
 const UNLOCK_CODE_TTL_MINUTES = 10;
@@ -201,6 +201,8 @@ async function existingAccess(user,type,id,row,userId) {
   if (!user) return null;
   if (isAdminUser(user)) return { source:'admin', expiresAt:null };
   if (await hasActiveVipGrant(userId)) return { source:'admin_vip', expiresAt:null };
+  const temporaryGrant = await hasActiveTemporaryContentGrant(userId, type, row);
+  if (temporaryGrant) return temporaryGrant;
   const short = await activeShortenerUnlock(userId,type,id,row);
   if (short?.expires_at) return {
     source:'shortener_unlock', expiresAt:short.expires_at,
