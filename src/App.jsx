@@ -3562,6 +3562,8 @@ export function App() {
     }
 
     let mounted = true
+    setHasVipAccess(false)
+    setTemporaryContentGrants([])
     const fetchVipAccess = async () => {
       try {
         const { data: { session } = {} } = await supabase.auth.getSession()
