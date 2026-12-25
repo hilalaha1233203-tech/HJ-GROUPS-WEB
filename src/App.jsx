@@ -8889,39 +8889,6 @@ export function App() {
           />
         )}
 
-      {currentEpisode?.available &&
-        currentEpisode.type ===
-        'video' &&
-        !fullPlayer && (
-          <video
-            ref={videoRef}
-            src={currentMediaSrc || undefined}
-            preload={accountSettings.dataSaver ? 'metadata' : 'auto'}
-            onLoadedMetadata={
-              handleLoadedMetadata
-            }
-            onLoadStart={handleMediaDiagnostic}
-            onCanPlay={handleMediaDiagnostic}
-            onPlaying={handleMediaDiagnostic}
-            onWaiting={handleMediaDiagnostic}
-            onStalled={handleMediaDiagnostic}
-            onSuspend={handleMediaDiagnostic}
-            onAbort={handleMediaDiagnostic}
-            onEmptied={handleMediaDiagnostic}
-            onSeeking={handleMediaDiagnostic}
-            onSeeked={handleMediaDiagnostic}
-            onPlay={handleMediaPlay}
-            onPause={handleMediaPause}
-            onTimeUpdate={
-              handleTimeUpdate
-            }
-            onEnded={
-              handleEnded
-            }
-             onError={handleMediaError}
-          />
-        )}
-
       {/* =====================================================
          HEADER
       ===================================================== */}
@@ -8933,6 +8900,7 @@ export function App() {
             teardownReader()
             setFullPlayer(false)
 
+            replaceAppHistory('home')
             setPage('home')
             setSelectedStory(
               null
@@ -8964,7 +8932,7 @@ export function App() {
 
           <button className={page === 'home' ? 'active' : ''} onClick={() => {
             teardownReader()
-            closePlayer()
+            setFullPlayer(false)
             setSelectedStory(null)
             setSelectedBook(null)
             setSelectedVideo(null)
@@ -9016,11 +8984,12 @@ export function App() {
             }
 
             if (isAdmin) {
+              setFullPlayer(false)
               setAdminOpen(true)
               return
             }
 
-            setPage('account')
+            navigateTopLevel('account')
           }}
         >
           {loggedIn
@@ -10745,8 +10714,8 @@ export function App() {
       {playerOpen &&
         currentStory &&
         currentEpisode &&
-        fullPlayer && (
-          <div className="player-overlay">
+        (
+          <div className={`player-overlay${fullPlayer ? '' : ' player-overlay-hidden'}`}>
             <div className="full-player">
               <div className="player-top">
                 <button
