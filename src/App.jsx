@@ -1705,8 +1705,11 @@ export function App() {
       adsKey: adsKeyFor('book', book.id),
       purchasedStoryIds,
       storyId: book.id,
+      hasVipAccess,
+      temporaryContentGrants,
+      contentType: 'book',
     })
-  }, [readerBook, isAdmin, loggedIn, unlockedAds, purchasedStoryIds, contentAccessSettings, readerPreviewOnly])
+  }, [readerBook, isAdmin, loggedIn, unlockedAds, purchasedStoryIds, hasVipAccess, temporaryContentGrants, contentAccessSettings, readerPreviewOnly])
 
   const [readerPageTurn, setReaderPageTurn] =
     useState('')
