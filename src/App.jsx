@@ -1091,6 +1091,8 @@ export function App() {
 
   const initialRouteSnapshotRef = useRef(readAppRouteSnapshot())
   const routeRestoreAttemptedRef = useRef(false)
+  const pendingRouteScrollRef = useRef(null)
+  const [routeRestoreReady, setRouteRestoreReady] = useState(false)
   const [page, setPage] = useState(() => initialRouteSnapshotRef.current?.page || 'home')
   const screenForPage = (nextPage = page) => {
     if (nextPage === 'home') return 'home'
@@ -1947,6 +1949,7 @@ export function App() {
     const snapshot = initialRouteSnapshotRef.current
     if (!snapshot) {
       routeRestoreAttemptedRef.current = true
+      setRouteRestoreReady(true)
       return
     }
 
@@ -1985,15 +1988,26 @@ export function App() {
       }
     }
 
+    pendingRouteScrollRef.current = Number(snapshot.scrollY)
     routeRestoreAttemptedRef.current = true
-    window.requestAnimationFrame(() => {
-      const y = Number(snapshot.scrollY)
-      if (Number.isFinite(y) && y >= 0) window.scrollTo({ top: y, behavior: 'instant' })
-    })
+    setRouteRestoreReady(true)
   }, [catalogLoaded, stories, books, videoStories])
 
   useEffect(() => {
-    if (!routeRestoreAttemptedRef.current || typeof window === 'undefined') return
+    if (!routeRestoreReady || typeof window === 'undefined') return
+    if (page === 'story' && !selectedStory) return
+    if (page === 'book-details' && !selectedBook) return
+    if (page === 'video-details' && !selectedVideo) return
+    const y = pendingRouteScrollRef.current
+    if (!Number.isFinite(y) || y < 0) return
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      window.scrollTo({ top: y, behavior: 'instant' })
+      pendingRouteScrollRef.current = null
+    }))
+  }, [routeRestoreReady, page, selectedStory, selectedBook, selectedVideo])
+
+  useEffect(() => {
+    if (!routeRestoreReady || typeof window === 'undefined') return
     const saveRoute = () => writeAppRouteSnapshot({
       page,
       storyId: selectedStory?.id ?? null,
@@ -2006,7 +2020,7 @@ export function App() {
     saveRoute()
     window.addEventListener('pagehide', saveRoute)
     return () => window.removeEventListener('pagehide', saveRoute)
-  }, [page, selectedStory, selectedBook, selectedVideo, preDetailsPage])
+  }, [routeRestoreReady, page, selectedStory, selectedBook, selectedVideo, preDetailsPage]
 
   /* =======================================================
      PERSISTENCE
