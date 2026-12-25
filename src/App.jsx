@@ -1266,6 +1266,7 @@ export function App() {
 
   const [purchasedStoryIds, setPurchasedStoryIds] = useState(new Set())
   const [hasVipAccess, setHasVipAccess] = useState(false)
+  const [temporaryContentGrants, setTemporaryContentGrants] = useState([])
   const [contentAccessSettings, setContentAccessSettings] = useState(() => loadCachedContentAccessSettings())
   const [accountSettings, setAccountSettings] = useState(DEFAULT_ACCOUNT_SETTINGS)
   const [accountSettingsReadyFor, setAccountSettingsReadyFor] = useState('')
@@ -1704,8 +1705,11 @@ export function App() {
       adsKey: adsKeyFor('book', book.id),
       purchasedStoryIds,
       storyId: book.id,
+      hasVipAccess,
+      temporaryContentGrants,
+      contentType: 'book',
     })
-  }, [readerBook, isAdmin, loggedIn, unlockedAds, purchasedStoryIds, contentAccessSettings, readerPreviewOnly])
+  }, [readerBook, isAdmin, loggedIn, unlockedAds, purchasedStoryIds, hasVipAccess, temporaryContentGrants, contentAccessSettings, readerPreviewOnly])
 
   const [readerPageTurn, setReaderPageTurn] =
     useState('')
@@ -3556,15 +3560,18 @@ export function App() {
     if (!user) {
       setPurchasedStoryIds(new Set())
       setHasVipAccess(false)
+      setTemporaryContentGrants([])
       return
     }
 
     let mounted = true
+    setHasVipAccess(false)
+    setTemporaryContentGrants([])
     const fetchVipAccess = async () => {
       try {
         const { data: { session } = {} } = await supabase.auth.getSession()
         if (!session?.access_token) {
-          if (mounted) setHasVipAccess(false)
+          if (mounted) { setHasVipAccess(false); setTemporaryContentGrants([]) }
           return
         }
         const response = await fetch('/api/vip-access', {
@@ -3573,9 +3580,12 @@ export function App() {
           cache: 'no-store',
         })
         const payload = await response.json().catch(() => null)
-        if (mounted) setHasVipAccess(response.ok && payload?.active === true)
+        if (mounted) {
+          setHasVipAccess(response.ok && payload?.active === true)
+          setTemporaryContentGrants(response.ok && Array.isArray(payload?.contentGrants) ? payload.contentGrants : [])
+        }
       } catch (error) {
-        if (mounted) setHasVipAccess(false)
+        if (mounted) { setHasVipAccess(false); setTemporaryContentGrants([]) }
         console.warn('Could not verify VIP access:', error)
       }
     }
@@ -3649,6 +3659,7 @@ export function App() {
     }
 
     fetchVipAccess()
+    window.addEventListener('focus', fetchVipAccess)
     fetchPurchases()
     verifyReturnedPayment()
     window.addEventListener('hj-payment-complete', handlePaymentComplete)
@@ -3656,6 +3667,7 @@ export function App() {
     return () => {
       mounted = false
       window.removeEventListener('hj-payment-complete', handlePaymentComplete)
+      window.removeEventListener('focus', fetchVipAccess)
     }
   }, [user])
 
@@ -4206,6 +4218,8 @@ export function App() {
       purchasedStoryIds,
       storyId,
       hasVipAccess,
+      temporaryContentGrants,
+      contentType,
     })
   }
 
