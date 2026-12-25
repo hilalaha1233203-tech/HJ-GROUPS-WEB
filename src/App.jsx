@@ -232,6 +232,38 @@ const readAccountSettings = (userId, user = null) => {
 // Keep wall-clock reads outside the React component render scope.
 const getPlaybackClockNow = () => Date.now()
 
+const PLAYER_SESSION_STORAGE_KEY = 'hj_player_session_v1'
+
+const savePlayerSessionSnapshot = ({ story, episode, position = 0 }) => {
+  if (!story || !episode || typeof window === 'undefined') return
+  try {
+    window.sessionStorage.setItem(PLAYER_SESSION_STORAGE_KEY, JSON.stringify({
+      storyId: String(story.id),
+      episodeId: episode.id == null ? null : String(episode.id),
+      episodeNumber: Number(episode.number),
+      type: episode.type === 'video' ? 'video' : 'audio',
+      position: Math.max(0, Number(position) || 0),
+      savedAt: Date.now(),
+    }))
+  } catch {}
+}
+
+const readPlayerSessionSnapshot = () => {
+  if (typeof window === 'undefined') return null
+  try {
+    const snapshot = JSON.parse(window.sessionStorage.getItem(PLAYER_SESSION_STORAGE_KEY) || 'null')
+    if (!snapshot || !snapshot.storyId || !['audio', 'video'].includes(snapshot.type)) return null
+    if (!Number.isFinite(Number(snapshot.savedAt)) || Date.now() - Number(snapshot.savedAt) > 24 * 60 * 60 * 1000) return null
+    return snapshot
+  } catch {
+    return null
+  }
+}
+
+const clearPlayerSessionSnapshot = () => {
+  try { window.sessionStorage.removeItem(PLAYER_SESSION_STORAGE_KEY) } catch {}
+}
+
 const getMediaPositionKey = (episode) => {
   if (!episode) return ''
   return 'hj_media_position_v2:' + (episode.type || 'audio') + ':' + (episode.storyId || episode.story_id || 'story') + ':' + (episode.number || episode.id || 0)
@@ -1124,6 +1156,8 @@ export function App() {
   const analyticsActiveMediaKeyRef = useRef(null)
   const mediaResolveRunRef = useRef(0)
   const mediaLoadTimerRef = useRef(null)
+  const playerSessionRestoreAttemptedRef = useRef(false)
+  const lastPlayerSessionPersistSecondRef = useRef(-1)
   const mediaPauseStartedAtRef = useRef(0)
   const mediaRecoveryRef = useRef({ source: '', attempts: 0 })
 
@@ -4949,7 +4983,7 @@ export function App() {
       }
     }
 
-  const loadAndPlay = (episode, story = currentStory, runId = mediaResolveRunRef.current) => {
+  const loadAndPlay = (episode, story = currentStory, runId = mediaResolveRunRef.current, { autoplay = true, restorePosition = 0 } = {}) => {
     if (mediaLoadTimerRef.current) {
       window.clearTimeout(mediaLoadTimerRef.current)
     }
@@ -5002,6 +5036,10 @@ export function App() {
             if (Number.isFinite(saved) && saved > 0) savedPosition = saved
           } catch {}
         }
+        const sessionPosition = Number(restorePosition)
+        if (Number.isFinite(sessionPosition) && sessionPosition > savedPosition) {
+          savedPosition = sessionPosition
+        }
 
         // Apply only this episode's own saved position, after its metadata is
         // available. Never reuse the outgoing episode's currentTime.
@@ -5017,6 +5055,10 @@ export function App() {
           applySavedPosition()
         } else {
           media.addEventListener('loadedmetadata', applySavedPosition, { once: true })
+        }
+        if (!autoplay) {
+          setIsPlaying(false)
+          return
         }
         // The src prop has already been committed by React. play() starts that
         // source; calling load() here would restart an in-flight mobile request.
@@ -5048,7 +5090,7 @@ export function App() {
     mediaLoadTimerRef.current = timerId
   }
 
-  const prepareEpisodePlayback = async (episode, story) => {
+  const prepareEpisodePlayback = async (episode, story, { autoplay = true, restorePosition = 0 } = {}) => {
     const runId = ++mediaResolveRunRef.current
     if (mediaLoadTimerRef.current) {
       window.clearTimeout(mediaLoadTimerRef.current)
@@ -5069,7 +5111,7 @@ export function App() {
       mediaRecoveryRef.current = { source: guardedMediaSrc, attempts: 0 }
       mediaPauseStartedAtRef.current = 0
       setCurrentMediaSrc(guardedMediaSrc)
-      loadAndPlay(episode, story, runId)
+      loadAndPlay(episode, story, runId, { autoplay, restorePosition })
     } catch (error) {
       if (runId !== mediaResolveRunRef.current) return
       console.error('Media access failed:', error)
@@ -5113,6 +5155,7 @@ export function App() {
       setPlayerOpen(true)
       setFullPlayer(true)
       setCurrentTime(0)
+      savePlayerSessionSnapshot({ story, episode, position: 0 })
       setDuration(0)
       void prepareEpisodePlayback(episode, story)
     }, story.id, episode.type === 'video' ? 'video' : 'audio')
@@ -5138,9 +5181,55 @@ export function App() {
       setCurrentEpisode(episode)
       setCurrentTime(0)
       setDuration(0)
+      savePlayerSessionSnapshot({ story: currentStory, episode, position: 0 })
       void prepareEpisodePlayback(episode, currentStory)
     }, currentStory.id, episode.type === 'video' ? 'video' : 'audio')
   }
+  useEffect(() => {
+    if (playerSessionRestoreAttemptedRef.current || !stories.length) return
+    const snapshot = readPlayerSessionSnapshot()
+    if (!snapshot) {
+      playerSessionRestoreAttemptedRef.current = true
+      return
+    }
+
+    const story = stories.find((item) => String(item?.id) === String(snapshot.storyId))
+    if (!story) return
+    const episode = (story.episodes || []).find((item) => (
+      item?.type === snapshot.type &&
+      (
+        (snapshot.episodeId != null && String(item?.id) === String(snapshot.episodeId)) ||
+        Number(item?.number) === Number(snapshot.episodeNumber)
+      )
+    ))
+    if (!episode || episode.available === false) {
+      clearPlayerSessionSnapshot()
+      playerSessionRestoreAttemptedRef.current = true
+      return
+    }
+
+    const adsKey = adsKeyFor(snapshot.type === 'video' ? 'video-episode' : 'episode', story.id, episode.number)
+    if (!canAccessContent(episode, adsKey, story.id)) {
+      clearPlayerSessionSnapshot()
+      playerSessionRestoreAttemptedRef.current = true
+      return
+    }
+
+    playerSessionRestoreAttemptedRef.current = true
+    setActivePlayerKind('episode')
+    setCurrentStory(story)
+    setCurrentEpisode(episode)
+    setPlayerOpen(true)
+    setFullPlayer(false)
+    setCurrentTime(Math.max(0, Number(snapshot.position) || 0))
+    void prepareEpisodePlayback(episode, story, {
+      autoplay: false,
+      restorePosition: snapshot.position,
+    })
+    // Restore once after the matching catalog story becomes available.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stories.length])
+
   const nextEpisode =
     () => {
       if (
@@ -5247,6 +5336,10 @@ export function App() {
 
       const nextTime = media.currentTime || 0
       setCurrentTime(nextTime)
+      if (currentStory && currentEpisode && Math.floor(nextTime) !== lastPlayerSessionPersistSecondRef.current) {
+        lastPlayerSessionPersistSecondRef.current = Math.floor(nextTime)
+        savePlayerSessionSnapshot({ story: currentStory, episode: currentEpisode, position: nextTime })
+      }
 
       if (currentEpisode && nextTime > 0) {
         const rememberPosition = currentEpisode.type === 'video'
@@ -5547,6 +5640,8 @@ export function App() {
         media.pause()
       }
 
+      clearPlayerSessionSnapshot()
+      playerSessionRestoreAttemptedRef.current = true
       setPlayerOpen(false)
       setFullPlayer(false)
       setPlayerLocked(false)
@@ -6659,7 +6754,7 @@ export function App() {
       : null
 
     if (currentScreen === 'book-reader') teardownReader()
-    if (currentScreen === 'audio-player' || currentScreen === 'video-player') closePlayer()
+    if (currentScreen === 'audio-player' || currentScreen === 'video-player') setFullPlayer(false)
 
     setSelectedStory(null)
     setSelectedBook(null)
@@ -6774,7 +6869,7 @@ export function App() {
       }
 
       if (playerOpen) {
-        closePlayer()
+        setFullPlayer(false)
       }
 
       const bookAccessKey = adsKeyFor('book', book.id)
@@ -8836,7 +8931,7 @@ export function App() {
           className="brand-button"
           onClick={() => {
             teardownReader()
-            closePlayer()
+            setFullPlayer(false)
 
             setPage('home')
             setSelectedStory(
