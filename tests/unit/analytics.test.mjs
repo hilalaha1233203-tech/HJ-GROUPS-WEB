@@ -22,8 +22,8 @@ test('episode analytics uses the synchronously selected media context before pla
     assert.ok(start >= 0 && analyticsRef > start && prepare > analyticsRef)
   }
   const playHandler = app.slice(
-    app.indexOf('const handleMediaPlay = () =>'),
-    app.indexOf('const handleLoadedMetadata =', app.indexOf('const handleMediaPlay = () =>'))
+    app.indexOf('const handleMediaPlay = (event) =>'),
+    app.indexOf('const handleLoadedMetadata =', app.indexOf('const handleMediaPlay = (event) =>'))
   )
   assert.match(playHandler, /analyticsCurrentMediaRef\.current/)
   assert.match(playHandler, /episode_id:/)

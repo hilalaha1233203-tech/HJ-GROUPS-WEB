@@ -1220,6 +1220,10 @@ main {
   backdrop-filter: blur(15px);
 }
 
+.player-overlay-hidden {
+  display: none !important;
+}
+
 .full-player {
   position: absolute;
 
@@ -1504,6 +1508,14 @@ main {
 
 .episode-list small {
   color: #656a80;
+}
+
+.details-episodes .episode-unlock-countdown,
+.episode-list .episode-unlock-countdown {
+  color: #7c83ff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 /* =========================================================

@@ -5,6 +5,7 @@ import ePub from 'epubjs'
 
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
+import { isCurrentMediaSource, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
 import { getAuthRedirectUrl } from './lib/authRedirect'
 import { PASSWORD_RESET_PATH, getAuthRecoveryParams, cleanAuthCallbackUrl } from './lib/authRecovery'
 import Auth from './Auth'
@@ -30,6 +31,7 @@ import {
   saveUnlockedAd,
   saveUnlockedAdUntil,
 } from './lib/accessControl'
+import { getActiveUnlockExpiry, formatUnlockTimeRemaining } from './lib/unlockCountdown.js'
 
 import {
   downloadStorageFile,
@@ -225,6 +227,63 @@ const readAccountSettings = (userId, user = null) => {
   } catch {
     return fallback
   }
+}
+
+// Keep wall-clock reads outside the React component render scope.
+const getPlaybackClockNow = () => Date.now()
+
+const APP_ROUTE_SESSION_KEY = 'hj_app_route_v1'
+
+const readAppRouteSnapshot = () => {
+  if (typeof window === 'undefined') return null
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(APP_ROUTE_SESSION_KEY) || 'null')
+    if (!value || typeof value !== 'object') return null
+    const allowedPages = ['home', 'books', 'videos', 'vip', 'library', 'account', 'account-settings', 'story', 'book-details', 'video-details']
+    if (!allowedPages.includes(value.page)) return null
+    return value
+  } catch {
+    return null
+  }
+}
+
+const writeAppRouteSnapshot = (snapshot) => {
+  if (typeof window === 'undefined') return
+  try {
+    window.sessionStorage.setItem(APP_ROUTE_SESSION_KEY, JSON.stringify(snapshot))
+  } catch {}
+}
+
+const PLAYER_SESSION_STORAGE_KEY = 'hj_player_session_v1'
+
+const savePlayerSessionSnapshot = ({ story, episode, position = 0 }) => {
+  if (!story || !episode || typeof window === 'undefined') return
+  try {
+    window.sessionStorage.setItem(PLAYER_SESSION_STORAGE_KEY, JSON.stringify({
+      storyId: String(story.id),
+      episodeId: episode.id == null ? null : String(episode.id),
+      episodeNumber: Number(episode.number),
+      type: episode.type === 'video' ? 'video' : 'audio',
+      position: Math.max(0, Number(position) || 0),
+      savedAt: Date.now(),
+    }))
+  } catch {}
+}
+
+const readPlayerSessionSnapshot = () => {
+  if (typeof window === 'undefined') return null
+  try {
+    const snapshot = JSON.parse(window.sessionStorage.getItem(PLAYER_SESSION_STORAGE_KEY) || 'null')
+    if (!snapshot || !snapshot.storyId || !['audio', 'video'].includes(snapshot.type)) return null
+    if (!Number.isFinite(Number(snapshot.savedAt)) || Date.now() - Number(snapshot.savedAt) > 24 * 60 * 60 * 1000) return null
+    return snapshot
+  } catch {
+    return null
+  }
+}
+
+const clearPlayerSessionSnapshot = () => {
+  try { window.sessionStorage.removeItem(PLAYER_SESSION_STORAGE_KEY) } catch {}
 }
 
 const getMediaPositionKey = (episode) => {
@@ -907,6 +966,31 @@ const installEdgeTtsSpeechBridge = () => {
   }
 }
 
+function EpisodeUnlockCountdown({ adsKey }) {
+  const [now, setNow] = useState(() => Date.now())
+  const storedExpiry = getActiveUnlockExpiry(adsKey)
+
+  useEffect(() => {
+    if (!storedExpiry) return undefined
+    const timer = window.setInterval(() => {
+      const nextNow = Date.now()
+      setNow(nextNow)
+      if (nextNow >= storedExpiry) window.clearInterval(timer)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [storedExpiry])
+
+  const expiresAt = getActiveUnlockExpiry(adsKey, now)
+  const remaining = formatUnlockTimeRemaining(expiresAt, now)
+  if (!remaining) return null
+
+  return (
+    <small className="episode-unlock-countdown" aria-live="off">
+      🔓 UNLOCKED · {remaining} remaining
+    </small>
+  )
+}
+
 export function App() {
   /* =======================================================
      MEDIA
@@ -1005,7 +1089,11 @@ export function App() {
      GENERAL
   ======================================================= */
 
-  const [page, setPage] = useState('home')
+  const [initialRouteSnapshot] = useState(() => readAppRouteSnapshot())
+  const routeRestoreAttemptedRef = useRef(false)
+  const pendingRouteScrollRef = useRef(null)
+  const [routeRestoreReady, setRouteRestoreReady] = useState(false)
+  const [page, setPage] = useState(() => initialRouteSnapshot?.page || 'home')
   const screenForPage = (nextPage = page) => {
     if (nextPage === 'home') return 'home'
     if (nextPage === 'books') return 'books'
@@ -1094,6 +1182,10 @@ export function App() {
   const analyticsActiveMediaKeyRef = useRef(null)
   const mediaResolveRunRef = useRef(0)
   const mediaLoadTimerRef = useRef(null)
+  const playerSessionRestoreAttemptedRef = useRef(false)
+  const lastPlayerSessionPersistSecondRef = useRef(-1)
+  const mediaPauseStartedAtRef = useRef(0)
+  const mediaRecoveryRef = useRef({ source: '', attempts: 0 })
 
   const [activePlayerKind, setActivePlayerKind] =
     useState(null)
@@ -1805,6 +1897,7 @@ export function App() {
   const [telegramBooks, setTelegramBooks] = useState([])
   const [telegramVideoStories, setTelegramVideoStories] = useState([])
   const [catalogLoadWarning, setCatalogLoadWarning] = useState(false)
+  const [catalogLoaded, setCatalogLoaded] = useState(false)
   const [catalogRetrying, setCatalogRetrying] = useState(false)
   const [catalogRetryMessage, setCatalogRetryMessage] = useState('')
 
@@ -1850,6 +1943,84 @@ export function App() {
     ...adminVideos,
     ...telegramVideoStories,
   ]
+
+  useEffect(() => {
+    if (!catalogLoaded || routeRestoreAttemptedRef.current) return
+    const snapshot = initialRouteSnapshot
+    if (!snapshot) {
+      routeRestoreAttemptedRef.current = true
+      setRouteRestoreReady(true)
+      return
+    }
+
+    const restoredStory = snapshot.storyId == null
+      ? null
+      : stories.find((item) => String(item?.id) === String(snapshot.storyId))
+    const restoredBook = snapshot.bookId == null
+      ? null
+      : books.find((item) => String(item?.id) === String(snapshot.bookId))
+    const restoredVideo = snapshot.videoId == null
+      ? null
+      : videoStories.find((item) => String(item?.id) === String(snapshot.videoId))
+
+    if (snapshot.page === 'story') {
+      if (restoredStory) {
+        setSelectedStory(restoredStory)
+        setPreDetailsPage(snapshot.preDetailsPage || 'home')
+        setStoryEpisodeRangeStart(0)
+        setStoryEpisodeVisibleEnd(50)
+      } else {
+        setPage(snapshot.preDetailsPage === 'library' ? 'library' : 'home')
+      }
+    } else if (snapshot.page === 'book-details') {
+      if (restoredBook) {
+        setSelectedBook(restoredBook)
+        setPreDetailsPage(snapshot.preDetailsPage || 'books')
+      } else {
+        setPage(snapshot.preDetailsPage === 'library' ? 'library' : 'books')
+      }
+    } else if (snapshot.page === 'video-details') {
+      if (restoredVideo) {
+        setSelectedVideo(restoredVideo)
+        setPreDetailsPage(snapshot.preDetailsPage || 'videos')
+      } else {
+        setPage(snapshot.preDetailsPage === 'library' ? 'library' : 'videos')
+      }
+    }
+
+    pendingRouteScrollRef.current = Number(snapshot.scrollY)
+    routeRestoreAttemptedRef.current = true
+    setRouteRestoreReady(true)
+  }, [catalogLoaded, stories, books, videoStories])
+
+  useEffect(() => {
+    if (!routeRestoreReady || typeof window === 'undefined') return
+    if (page === 'story' && !selectedStory) return
+    if (page === 'book-details' && !selectedBook) return
+    if (page === 'video-details' && !selectedVideo) return
+    const y = pendingRouteScrollRef.current
+    if (!Number.isFinite(y) || y < 0) return
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      window.scrollTo({ top: y, behavior: 'auto' })
+      pendingRouteScrollRef.current = null
+    }))
+  }, [routeRestoreReady, page, selectedStory, selectedBook, selectedVideo])
+
+  useEffect(() => {
+    if (!routeRestoreReady || typeof window === 'undefined') return
+    const saveRoute = () => writeAppRouteSnapshot({
+      page,
+      storyId: selectedStory?.id ?? null,
+      bookId: selectedBook?.id ?? null,
+      videoId: selectedVideo?.id ?? null,
+      preDetailsPage,
+      scrollY: Math.max(0, Number(window.scrollY) || 0),
+      savedAt: Date.now(),
+    })
+    saveRoute()
+    window.addEventListener('pagehide', saveRoute)
+    return () => window.removeEventListener('pagehide', saveRoute)
+  }, [routeRestoreReady, page, selectedStory, selectedBook, selectedVideo, preDetailsPage])
 
   /* =======================================================
      PERSISTENCE
@@ -3505,10 +3676,12 @@ export function App() {
           setTelegramBooks(data.books)
           setTelegramVideoStories(data.videoStories)
           setCatalogLoadWarning(false)
+          setCatalogLoaded(true)
         })
         .catch((error) => {
           if (!mounted) return
           setCatalogLoadWarning(true)
+          setCatalogLoaded(true)
           if (error?.message !== 'PUBLIC_CATALOG_COOLDOWN') {
             console.warn('Public story catalog temporarily unavailable.')
           }
@@ -4543,8 +4716,14 @@ export function App() {
     const media = event?.currentTarget || getMediaElement()
     if (!media || media !== getMediaElement()) return
     const eventName = event?.type || 'media_event'
+    // Ignore queued events from a source that has already been detached or replaced.
+    if (!isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
     emitPlaybackDiagnostic(eventName, media)
 
+    if (eventName === 'playing') {
+      mediaPauseStartedAtRef.current = 0
+      mediaRecoveryRef.current = { source: currentMediaSrc, attempts: 0 }
+    }
     if (eventName === 'playing' || eventName === 'canplay' || eventName === 'timeupdate') {
       clearMediaStallWatch()
       clearMediaLoadingNotice()
@@ -4805,6 +4984,68 @@ export function App() {
         return
       }
 
+      const pausedForMs = mediaPauseStartedAtRef.current > 0
+        ? Math.max(0, getPlaybackClockNow() - mediaPauseStartedAtRef.current)
+        : 0
+      const errorCode = Number(media.error?.code || 0)
+      if (shouldReconnectMediaStream(errorCode, pausedForMs, mediaRecoveryRef.current.source === currentMediaSrc ? mediaRecoveryRef.current.attempts : 0)) {
+        const source = currentMediaSrc
+        if (mediaRecoveryRef.current.source !== source) {
+          mediaRecoveryRef.current = { source, attempts: 0 }
+        }
+        if (mediaRecoveryRef.current.attempts >= 1) {
+          showMediaLoadingNotice('The stream could not reconnect. Reopen this episode and try again.')
+          return
+        }
+        mediaRecoveryRef.current.attempts += 1
+        let resumeAt = Number(media.currentTime) || 0
+        if (!resumeAt && currentEpisode) {
+          try {
+            const saved = Number(localStorage.getItem(getMediaPositionKey({
+              ...currentEpisode,
+              storyId: currentStory?.id,
+            })))
+            if (Number.isFinite(saved) && saved > 0) resumeAt = saved
+          } catch {}
+        }
+        showMediaLoadingNotice('Reconnecting the stream from your last position…')
+        const restorePlayback = () => {
+          if (source !== currentMediaSrc || media !== getMediaElement()) return
+          const mediaDuration = Number(media.duration)
+          if (resumeAt > 0 && (!Number.isFinite(mediaDuration) || resumeAt < mediaDuration)) {
+            try { media.currentTime = resumeAt } catch {}
+          }
+          mediaPauseStartedAtRef.current = 0
+          try {
+            Promise.resolve(media.play()).then(() => {
+              if (source !== currentMediaSrc || media !== getMediaElement()) return
+              setIsPlaying(true)
+              clearMediaLoadingNotice()
+            }).catch((error) => {
+              if (source !== currentMediaSrc) return
+              emitPlaybackDiagnostic('resume_reconnect_failed', media, {
+                errorName: String(error?.name || 'Error').slice(0, 80),
+                errorMessage: String(error?.message || error || 'Stream reconnect failed').slice(0, 200),
+                recovery: 'single_range_reconnect',
+              })
+              setIsPlaying(false)
+              showMediaLoadingNotice('Reconnection failed. Reopen this episode to try again.')
+            })
+          } catch {
+            setIsPlaying(false)
+            showMediaLoadingNotice('Reconnection failed. Reopen this episode to try again.')
+          }
+        }
+        media.addEventListener('loadedmetadata', restorePlayback, { once: true })
+        try {
+          media.load()
+        } catch {
+          media.removeEventListener('loadedmetadata', restorePlayback)
+          showMediaLoadingNotice('Unable to restart the stream. Reopen this episode to try again.')
+        }
+        return
+      }
+
       if (isReading) {
         // Existing TTS lifecycle helper is declared in the reader section below.
         // eslint-disable-next-line react-hooks/immutability
@@ -4849,7 +5090,7 @@ export function App() {
       }
     }
 
-  const loadAndPlay = (episode, story = currentStory, runId = mediaResolveRunRef.current) => {
+  const loadAndPlay = (episode, story = currentStory, runId = mediaResolveRunRef.current, { autoplay = true, restorePosition = 0 } = {}) => {
     if (mediaLoadTimerRef.current) {
       window.clearTimeout(mediaLoadTimerRef.current)
     }
@@ -4902,11 +5143,16 @@ export function App() {
             if (Number.isFinite(saved) && saved > 0) savedPosition = saved
           } catch {}
         }
+        const sessionPosition = Number(restorePosition)
+        if (Number.isFinite(sessionPosition) && sessionPosition > savedPosition) {
+          savedPosition = sessionPosition
+        }
 
         // Apply only this episode's own saved position, after its metadata is
         // available. Never reuse the outgoing episode's currentTime.
         const applySavedPosition = () => {
-          if (runId !== mediaResolveRunRef.current || media !== getMediaElement()) return
+          const activeElement = episode.type === 'video' ? videoRef.current : audioRef.current
+          if (runId !== mediaResolveRunRef.current || media !== activeElement) return
           const target = savedPosition > 0 && (!Number.isFinite(media.duration) || savedPosition < media.duration)
             ? savedPosition
             : 0
@@ -4917,6 +5163,10 @@ export function App() {
           applySavedPosition()
         } else {
           media.addEventListener('loadedmetadata', applySavedPosition, { once: true })
+        }
+        if (!autoplay) {
+          setIsPlaying(false)
+          return
         }
         // The src prop has already been committed by React. play() starts that
         // source; calling load() here would restart an in-flight mobile request.
@@ -4948,7 +5198,7 @@ export function App() {
     mediaLoadTimerRef.current = timerId
   }
 
-  const prepareEpisodePlayback = async (episode, story) => {
+  const prepareEpisodePlayback = async (episode, story, { autoplay = true, restorePosition = 0 } = {}) => {
     const runId = ++mediaResolveRunRef.current
     if (mediaLoadTimerRef.current) {
       window.clearTimeout(mediaLoadTimerRef.current)
@@ -4966,8 +5216,14 @@ export function App() {
       if (runId !== mediaResolveRunRef.current) return
       if (!mediaSrc) throw new Error('No playable media source was returned.')
       const guardedMediaSrc = withPlaybackTraceIdentity(withMediaListenerIdentity(mediaSrc))
+      mediaRecoveryRef.current = { source: guardedMediaSrc, attempts: 0 }
+      mediaPauseStartedAtRef.current = 0
       setCurrentMediaSrc(guardedMediaSrc)
-      loadAndPlay(episode, story, runId)
+      if (autoplay && !restorePosition) {
+        loadAndPlay(episode, story, runId)
+      } else {
+        loadAndPlay(episode, story, runId, { autoplay, restorePosition })
+      }
     } catch (error) {
       if (runId !== mediaResolveRunRef.current) return
       console.error('Media access failed:', error)
@@ -5011,6 +5267,7 @@ export function App() {
       setPlayerOpen(true)
       setFullPlayer(true)
       setCurrentTime(0)
+      savePlayerSessionSnapshot({ story, episode, position: 0 })
       setDuration(0)
       void prepareEpisodePlayback(episode, story)
     }, story.id, episode.type === 'video' ? 'video' : 'audio')
@@ -5036,9 +5293,57 @@ export function App() {
       setCurrentEpisode(episode)
       setCurrentTime(0)
       setDuration(0)
+      savePlayerSessionSnapshot({ story: currentStory, episode, position: 0 })
       void prepareEpisodePlayback(episode, currentStory)
     }, currentStory.id, episode.type === 'video' ? 'video' : 'audio')
   }
+  useEffect(() => {
+    // Wait for the first catalog request to settle before deciding that a
+    // cached story/episode is missing; cached admin stories may load first.
+    if (playerSessionRestoreAttemptedRef.current || !catalogLoaded || !stories.length) return
+    const snapshot = readPlayerSessionSnapshot()
+    if (!snapshot) {
+      playerSessionRestoreAttemptedRef.current = true
+      return
+    }
+
+    const story = stories.find((item) => String(item?.id) === String(snapshot.storyId))
+    if (!story) return
+    const episode = (story.episodes || []).find((item) => (
+      item?.type === snapshot.type &&
+      (
+        (snapshot.episodeId != null && String(item?.id) === String(snapshot.episodeId)) ||
+        Number(item?.number) === Number(snapshot.episodeNumber)
+      )
+    ))
+    if (!episode || episode.available === false) {
+      clearPlayerSessionSnapshot()
+      playerSessionRestoreAttemptedRef.current = true
+      return
+    }
+
+    const adsKey = adsKeyFor(snapshot.type === 'video' ? 'video-episode' : 'episode', story.id, episode.number)
+    if (!canAccessContent(episode, adsKey, story.id)) {
+      clearPlayerSessionSnapshot()
+      playerSessionRestoreAttemptedRef.current = true
+      return
+    }
+
+    playerSessionRestoreAttemptedRef.current = true
+    setActivePlayerKind('episode')
+    setCurrentStory(story)
+    setCurrentEpisode(episode)
+    setPlayerOpen(true)
+    setFullPlayer(false)
+    setCurrentTime(Math.max(0, Number(snapshot.position) || 0))
+    void prepareEpisodePlayback(episode, story, {
+      autoplay: false,
+      restorePosition: snapshot.position,
+    })
+    // Restore once after the matching catalog story becomes available.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalogLoaded, adminStories, telegramStories])
+
   const nextEpisode =
     () => {
       if (
@@ -5138,14 +5443,17 @@ export function App() {
   }
 
   const handleTimeUpdate =
-    () => {
-      const media =
-        getMediaElement()
+    (event) => {
+      const media = event?.currentTarget || getMediaElement()
 
-      if (!media) return
+      if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
 
       const nextTime = media.currentTime || 0
       setCurrentTime(nextTime)
+      if (currentStory && currentEpisode && Math.floor(nextTime) !== lastPlayerSessionPersistSecondRef.current) {
+        lastPlayerSessionPersistSecondRef.current = Math.floor(nextTime)
+        savePlayerSessionSnapshot({ story: currentStory, episode: currentEpisode, position: nextTime })
+      }
 
       if (currentEpisode && nextTime > 0) {
         const rememberPosition = currentEpisode.type === 'video'
@@ -5165,8 +5473,10 @@ export function App() {
       }
     }
 
-  const handleMediaPlay = () => {
-    emitPlaybackDiagnostic('play', getMediaElement())
+  const handleMediaPlay = (event) => {
+    const media = event?.currentTarget || getMediaElement()
+    if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+    emitPlaybackDiagnostic('play', media)
     const analyticsMedia = analyticsCurrentMediaRef.current
     const episode = analyticsMedia?.episode || currentEpisode
     const story = analyticsMedia?.story || currentStory
@@ -5185,16 +5495,32 @@ export function App() {
       access_type: episode.accessType ?? episode.access_type ?? null,
       metadata: { episode_number: episode.number ?? episode.episode_number ?? null },
     }, `play:${playbackSession}`)
-    const media = getMediaElement()
     const mediaDuration = Number(media?.duration)
     void startMediaListener(Number.isFinite(mediaDuration) && mediaDuration > 0 ? mediaDuration : 0)
   }
 
-  const handleMediaPause = (event) => {
-    // Ignore a delayed pause from a previous audio/video element after the
-    // player has switched to the other media kind.
+  const handleMediaError = (event) => {
     const media = event?.currentTarget || getMediaElement()
-    if (!media || media !== getMediaElement() || !media.paused) return
+    if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+    handleMediaDiagnostic(event)
+    console.error('Media playback failed:', currentEpisode?.src)
+    clearMediaLoadingNotice()
+    if (media.error?.code === 2) {
+      showMediaLoadingNotice('Connection interrupted. Tap Play to reconnect from your last position.')
+    } else if (media.error?.code === 4) {
+      showMediaLoadingNotice('This media source could not be decoded. Please send a playback report.')
+    }
+    setIsPlaying(false)
+  }
+
+  const handleMediaPause = (event) => {
+    // Ignore a delayed pause from a previous element or source.
+    const media = event?.currentTarget || getMediaElement()
+    if (!media || media !== getMediaElement() || !media.paused || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+    mediaPauseStartedAtRef.current = getPlaybackClockNow()
+    if (currentStory && currentEpisode) {
+      savePlayerSessionSnapshot({ story: currentStory, episode: currentEpisode, position: media.currentTime || 0 })
+    }
     emitPlaybackDiagnostic('pause', media)
     // The shared element can dispatch a late pause for its previous source
     // after a newly selected episode has already resumed playback.
@@ -5202,12 +5528,11 @@ export function App() {
   }
 
   const handleLoadedMetadata =
-    () => {
-      const media =
-        getMediaElement()
+    (event) => {
+      const media = event?.currentTarget || getMediaElement()
 
+      if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
       clearMediaLoadingNotice()
-      if (!media) return
       emitPlaybackDiagnostic('loadedmetadata', media)
 
       setDuration(
@@ -5220,8 +5545,10 @@ export function App() {
     }
 
   const handleEnded =
-    () => {
-      emitPlaybackDiagnostic('ended', getMediaElement())
+    (event) => {
+      const media = event?.currentTarget || getMediaElement()
+      if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+      emitPlaybackDiagnostic('ended', media)
       void stopMediaListener()
       const analyticsMedia = analyticsCurrentMediaRef.current
       const episode = analyticsMedia?.episode || currentEpisode
@@ -5430,6 +5757,8 @@ export function App() {
         media.pause()
       }
 
+      clearPlayerSessionSnapshot()
+      playerSessionRestoreAttemptedRef.current = true
       setPlayerOpen(false)
       setFullPlayer(false)
       setPlayerLocked(false)
@@ -6542,7 +6871,7 @@ export function App() {
       : null
 
     if (currentScreen === 'book-reader') teardownReader()
-    if (currentScreen === 'audio-player' || currentScreen === 'video-player') closePlayer()
+    if (currentScreen === 'audio-player' || currentScreen === 'video-player') setFullPlayer(false)
 
     setSelectedStory(null)
     setSelectedBook(null)
@@ -6570,7 +6899,10 @@ export function App() {
 
     const handleAppHistoryBack = (event) => {
       const target = event.state?.hjGroupsNav ? String(event.state.hjGroupsScreen || 'home') : ''
-      if (!target) return
+      if (!target) {
+        setFullPlayer(false)
+        return
+      }
 
       if (target === 'story-details') {
         setFullPlayer(false)
@@ -6657,7 +6989,7 @@ export function App() {
       }
 
       if (playerOpen) {
-        closePlayer()
+        setFullPlayer(false)
       }
 
       const bookAccessKey = adsKeyFor('book', book.id)
@@ -8673,50 +9005,7 @@ export function App() {
             onEnded={
               handleEnded
             }
-            onError={(event) => {
-              handleMediaDiagnostic(event)
-              console.error('Media playback failed:', currentEpisode?.src)
-              clearMediaLoadingNotice()
-              setIsPlaying(false)
-            }}
-          />
-        )}
-
-      {currentEpisode?.available &&
-        currentEpisode.type ===
-        'video' &&
-        !fullPlayer && (
-          <video
-            ref={videoRef}
-            src={currentMediaSrc || undefined}
-            preload={accountSettings.dataSaver ? 'metadata' : 'auto'}
-            onLoadedMetadata={
-              handleLoadedMetadata
-            }
-            onLoadStart={handleMediaDiagnostic}
-            onCanPlay={handleMediaDiagnostic}
-            onPlaying={handleMediaDiagnostic}
-            onWaiting={handleMediaDiagnostic}
-            onStalled={handleMediaDiagnostic}
-            onSuspend={handleMediaDiagnostic}
-            onAbort={handleMediaDiagnostic}
-            onEmptied={handleMediaDiagnostic}
-            onSeeking={handleMediaDiagnostic}
-            onSeeked={handleMediaDiagnostic}
-            onPlay={handleMediaPlay}
-            onPause={handleMediaPause}
-            onTimeUpdate={
-              handleTimeUpdate
-            }
-            onEnded={
-              handleEnded
-            }
-             onError={(event) => {
-               handleMediaDiagnostic(event)
-               console.error('Media playback failed:', currentEpisode?.src)
-               clearMediaLoadingNotice()
-               setIsPlaying(false)
-             }}
+            onError={handleMediaError}
           />
         )}
 
@@ -8729,8 +9018,9 @@ export function App() {
           className="brand-button"
           onClick={() => {
             teardownReader()
-            closePlayer()
+            setFullPlayer(false)
 
+            replaceAppHistory('home')
             setPage('home')
             setSelectedStory(
               null
@@ -8762,7 +9052,7 @@ export function App() {
 
           <button className={page === 'home' ? 'active' : ''} onClick={() => {
             teardownReader()
-            closePlayer()
+            setFullPlayer(false)
             setSelectedStory(null)
             setSelectedBook(null)
             setSelectedVideo(null)
@@ -8814,11 +9104,12 @@ export function App() {
             }
 
             if (isAdmin) {
+              setFullPlayer(false)
               setAdminOpen(true)
               return
             }
 
-            setPage('account')
+            navigateTopLevel('account')
           }}
         >
           {loggedIn
@@ -9518,6 +9809,7 @@ export function App() {
                                         )
                                       }
                                     </small>
+                                    <EpisodeUnlockCountdown adsKey={adsKey} />
                                   </div>
 
                                   <b>
@@ -9836,6 +10128,7 @@ export function App() {
                                 )
                               }
                             </small>
+                            <EpisodeUnlockCountdown adsKey={adsKey} />
                           </div>
 
                           <b>
@@ -10541,8 +10834,8 @@ export function App() {
       {playerOpen &&
         currentStory &&
         currentEpisode &&
-        fullPlayer && (
-          <div className="player-overlay">
+        (
+          <div className={`player-overlay${fullPlayer ? '' : ' player-overlay-hidden'}`}>
             <div className="full-player">
               <div className="player-top">
                 <button
@@ -10601,6 +10894,7 @@ export function App() {
                       }
                       className="main-video"
                       src={currentMediaSrc || undefined}
+                      preload={accountSettings.dataSaver ? 'metadata' : 'auto'}
                       controls
                       controlsList="nodownload noplaybackrate"
                       disablePictureInPicture
@@ -10615,11 +10909,7 @@ export function App() {
                       onEnded={
                         handleEnded
                       }
-                      onError={() => {
-                        console.error('Media playback failed:', currentEpisode?.src)
-                        clearMediaLoadingNotice()
-                         setIsPlaying(false)
-                      }}
+                      onError={handleMediaError}
                     />
                   ) : (
                     <CoverImage
@@ -10918,6 +11208,7 @@ export function App() {
                                     )
                                   }
                                 </small>
+                                <EpisodeUnlockCountdown adsKey={adsKey} />
                               </div>
 
                               <b>
