@@ -46,14 +46,24 @@ async function listGrants() {
 }
 
 
+function isMissingContentGrantTable(error) {
+  return Number(error?.status) === 404 || error?.code === 'PGRST205' ||
+    /user_content_access_grants.*(does not exist|schema cache)|relation .*user_content_access_grants/i.test(String(error?.message || ''));
+}
+
 async function listContentGrants() {
-  return supabaseJson('/rest/v1/user_content_access_grants', {
+  try {
+    return await supabaseJson('/rest/v1/user_content_access_grants', {
     params: {
       select: 'id,user_id,granted_by,scope_type,content_type,story_id,episode_numbers,starts_at,expires_at,revoked_at,revoked_by,note,created_at',
       order: 'created_at.desc',
       limit: 500,
     },
   });
+  } catch (error) {
+    if (isMissingContentGrantTable(error)) return [];
+    throw error;
+  }
 }
 
 function normalizeEpisodeNumbers(value) {
@@ -69,7 +79,8 @@ function normalizeEpisodeNumbers(value) {
 
 async function activeContentGrantsForUser(userId) {
   const now = new Date().toISOString();
-  return supabaseJson('/rest/v1/user_content_access_grants', {
+  try {
+    return await supabaseJson('/rest/v1/user_content_access_grants', {
     params: {
       select: 'id,scope_type,content_type,story_id,episode_numbers,starts_at,expires_at',
       user_id: 'eq.' + userId,
@@ -80,6 +91,10 @@ async function activeContentGrantsForUser(userId) {
       limit: 100,
     },
   });
+  } catch (error) {
+    if (isMissingContentGrantTable(error)) return [];
+    throw error;
+  }
 }
 
 export async function hasActiveTemporaryContentGrant(userId, type, row) {
@@ -171,7 +186,7 @@ export async function handleVipAdmin(request) {
       const response = await supabaseRequest('/rest/v1/user_content_access_grants', {
         method: 'PATCH',
         body: { revoked_at: new Date().toISOString(), revoked_by: user.id },
-        params: { id: 'eq.' + grantId, revoked_at: 'is.null' },
+        params: { id: 'eq.' + grantId, user_id: 'eq.' + userId, revoked_at: 'is.null' },
       });
       if (!response.ok) return jsonResponse(request, 500, { error: 'Unable to revoke temporary access.' });
       return jsonResponse(request, 200, { ok: true, action: 'content_revoked', grantId });
