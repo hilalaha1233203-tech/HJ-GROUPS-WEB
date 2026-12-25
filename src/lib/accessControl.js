@@ -171,13 +171,24 @@ export function adsKeyFor(kind, ...ids) {
 
 export function canAccess(
   item,
-  { isAdmin, hasVipAccess = false, loggedIn = false, adsKey, purchasedStoryIds, storyId } = {}
+  { isAdmin, hasVipAccess = false, loggedIn = false, adsKey, purchasedStoryIds, storyId, contentType = '', temporaryContentGrants = [] } = {}
 ) {
   if (!item) return false
   if (isAdmin) return true
   if (item.available === false) return false
 
   const types = resolveAccessType(item)
+  const grantType = contentType || (item?.type === 'video' ? 'video' : (item?.type === 'pdf' || item?.type === 'epub' ? 'book' : 'audio'))
+  const grantStoryId = grantType === 'video' ? (item.video_story_id ?? item.story_id ?? storyId) : (item.story_id ?? storyId)
+  const grantEpisode = Number(item.number ?? item.episode_number)
+  const hasTemporaryGrant = temporaryContentGrants.some((grant) => {
+    if (grant?.scope_type === 'all') return true
+    if (grantType === 'book' || grant?.content_type !== grantType || String(grant?.story_id) !== String(grantStoryId)) return false
+    if (grant.scope_type === 'story') return true
+    return grant.scope_type === 'episodes' && Number.isInteger(grantEpisode) && Array.isArray(grant.episode_numbers) && grant.episode_numbers.includes(grantEpisode)
+  })
+  if (hasTemporaryGrant) return true
+
   const requiresPurchase =
     types.includes('vip') ||
     types.includes('premium')
