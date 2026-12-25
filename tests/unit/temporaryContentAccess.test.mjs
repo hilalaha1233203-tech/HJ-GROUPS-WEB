@@ -8,11 +8,15 @@ const audioStoryGrant = {
   story_id: 42,
   starts_at: '2026-01-01T00:00:00.000Z',
   expires_at: '2027-01-01T00:00:00.000Z',
+  starts_at: '2026-01-01T00:00:00.000Z',
+  expires_at: '2027-01-01T00:00:00.000Z',
 }
 const episodeGrant = {
   scope_type: 'episodes',
   content_type: 'audio',
   story_id: 42,
+  starts_at: '2026-01-01T00:00:00.000Z',
+  expires_at: '2027-01-01T00:00:00.000Z',
   episode_numbers: [3, 7],
 }
 const options = (temporaryContentGrants, contentType, storyId = 42) => ({
@@ -24,7 +28,7 @@ const options = (temporaryContentGrants, contentType, storyId = 42) => ({
 })
 
 test('all-content temporary grant unlocks Audio, Video and Books', () => {
-  const grant = { scope_type: 'all' }
+  const grant = { scope_type: 'all', starts_at: '2026-01-01T00:00:00.000Z', expires_at: '2027-01-01T00:00:00.000Z' }
   assert.equal(canAccess({ accessType: 'premium', available: true }, options([grant], 'audio')), true)
   assert.equal(canAccess({ accessType: 'vip', available: true }, options([grant], 'video')), true)
   assert.equal(canAccess({ accessType: 'premium', available: true, type: 'pdf' }, options([grant], 'book')), true)
@@ -50,11 +54,19 @@ test('selected episode grant unlocks only the listed episodes', () => {
 test('same numeric Audio and Video story IDs remain isolated', () => {
   const audio = { accessType: 'premium', available: true, story_id: 12, number: 1 }
   const video = { accessType: 'premium', available: true, video_story_id: 12, number: 1, type: 'video' }
-  const grant = { scope_type: 'story', content_type: 'video', story_id: 12 }
+  const grant = { scope_type: 'story', content_type: 'video', story_id: 12, starts_at: '2026-01-01T00:00:00.000Z', expires_at: '2027-01-01T00:00:00.000Z' }
   assert.equal(canAccess(audio, options([grant], 'audio', 12)), false)
   assert.equal(canAccess(video, options([grant], 'video', 12)), true)
 })
 
 test('unavailable content remains unavailable even with a grant', () => {
   assert.equal(canAccess({ accessType: 'premium', available: false, story_id: 42, number: 1 }, options([{ scope_type: 'all' }], 'audio')), false)
+})
+
+test('expired and revoked grants never unlock content', () => {
+  const item = { accessType: 'premium', available: true, story_id: 42, number: 3 }
+  const expired = { ...episodeGrant, expires_at: '2026-01-01T00:00:00.000Z' }
+  const revoked = { ...episodeGrant, revoked_at: '2026-12-20T00:00:00.000Z' }
+  assert.equal(canAccess(item, options([expired], 'audio')), false)
+  assert.equal(canAccess(item, options([revoked], 'audio')), false)
 })
