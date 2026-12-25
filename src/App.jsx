@@ -5044,7 +5044,8 @@ export function App() {
         // Apply only this episode's own saved position, after its metadata is
         // available. Never reuse the outgoing episode's currentTime.
         const applySavedPosition = () => {
-          if (runId !== mediaResolveRunRef.current || media !== getMediaElement()) return
+          const activeElement = episode.type === 'video' ? videoRef.current : audioRef.current
+          if (runId !== mediaResolveRunRef.current || media !== activeElement) return
           const target = savedPosition > 0 && (!Number.isFinite(media.duration) || savedPosition < media.duration)
             ? savedPosition
             : 0
@@ -5404,6 +5405,9 @@ export function App() {
     const media = event?.currentTarget || getMediaElement()
     if (!media || media !== getMediaElement() || !media.paused || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
     mediaPauseStartedAtRef.current = getPlaybackClockNow()
+    if (currentStory && currentEpisode) {
+      savePlayerSessionSnapshot({ story: currentStory, episode: currentEpisode, position: media.currentTime || 0 })
+    }
     emitPlaybackDiagnostic('pause', media)
     // The shared element can dispatch a late pause for its previous source
     // after a newly selected episode has already resumed playback.
