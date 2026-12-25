@@ -381,7 +381,9 @@ function AdminPanel({
   const [vipGrants, setVipGrants] = useState([])
   const [contentGrants, setContentGrants] = useState([])
   const [contentGrantScope, setContentGrantScope] = useState('all')
-  const [contentGrantType, setContentGrantType] = useState('audio')
+  const [contentGrantType, setContentGrantType] = useState('all')
+  const [contentGrantEpisodeStart, setContentGrantEpisodeStart] = useState('')
+  const [contentGrantEpisodeEnd, setContentGrantEpisodeEnd] = useState('')
   const [contentGrantStoryId, setContentGrantStoryId] = useState('')
   const [contentGrantEpisodes, setContentGrantEpisodes] = useState('')
   const [contentGrantExpiry, setContentGrantExpiry] = useState('')
@@ -950,6 +952,12 @@ function AdminPanel({
       showToast('Enter 1–200 valid episode numbers, separated by commas.', 'error')
       return
     }
+    const episodeStartNumber = Number(contentGrantEpisodeStart)
+    const episodeEndNumber = Number(contentGrantEpisodeEnd)
+    if (contentGrantScope === 'range' && (!Number.isSafeInteger(episodeStartNumber) || !Number.isSafeInteger(episodeEndNumber) || episodeStartNumber < 1 || episodeEndNumber < episodeStartNumber)) {
+      showToast('Enter a valid episode range.', 'error')
+      return
+    }
     setVipSaving(true)
     try {
       const { data: { session } = {} } = await supabase.auth.getSession()
@@ -959,9 +967,11 @@ function AdminPanel({
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
         body: JSON.stringify({
           action: 'grant_content', userId: vipSelectedUserId, scopeType: contentGrantScope,
-          contentType: contentGrantScope === 'all' ? null : contentGrantType,
-          storyId: contentGrantScope === 'all' ? null : contentGrantStoryId,
+          contentType: contentGrantType === 'all' ? null : contentGrantType,
+          storyId: ['story', 'episodes', 'range'].includes(contentGrantScope) ? contentGrantStoryId : null,
           episodeNumbers: contentGrantScope === 'episodes' ? episodeNumbers : null,
+          episodeStartNumber: contentGrantScope === 'range' ? episodeStartNumber : null,
+          episodeEndNumber: contentGrantScope === 'range' ? episodeEndNumber : null,
           expiresAt: new Date(contentGrantExpiry).toISOString(), note: contentGrantNote.trim(),
         }),
       })
@@ -970,6 +980,8 @@ function AdminPanel({
       await refreshVipAccess()
       setContentGrantNote('')
       setContentGrantEpisodes('')
+      setContentGrantEpisodeStart('')
+      setContentGrantEpisodeEnd('')
       showToast('Temporary content access granted.')
     } catch (error) {
       showToast(String(error?.message || 'Temporary access could not be granted.'), 'error')
@@ -3379,29 +3391,41 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
 
               <div className="admin-settings-card admin-settings-wide">
                 <div className="admin-settings-card-head"><div><small>USER ENTITLEMENTS</small><h3>⏱ Temporary Content Access</h3></div><span>🔓</span></div>
-                <p className="admin-settings-note">Grant a registered user temporary access to all content, one complete Audio/Video story, or selected episodes. Expiry is mandatory; revocation is audited. All-content grants also include Books.</p>
+                <p className="admin-settings-note">Choose a content category first, then grant the whole category, one story/book, individual episodes, or an inclusive episode range. All grants expire automatically and can be revoked with an audit record.</p>
                 <div className="admin-settings-form-grid">
-                  <label>Grant scope
-                    <select value={contentGrantScope} onChange={e=>setContentGrantScope(e.target.value)} disabled={vipSaving}>
-                      <option value="all">All content (Audio, Video & Books)</option><option value="story">One complete story</option><option value="episodes">Selected episodes</option>
+                  <label>Content category
+                    <select value={contentGrantType} onChange={e=>{const next=e.target.value;setContentGrantType(next);setContentGrantScope(next==='all'?'all':'type');setContentGrantStoryId('');setContentGrantEpisodes('');setContentGrantEpisodeStart('');setContentGrantEpisodeEnd('')}} disabled={vipSaving}>
+                      <option value="all">All content (Audio, Video & Books)</option>
+                      <option value="audio">Audio</option>
+                      <option value="video">Video</option>
+                      <option value="book">Books</option>
                     </select>
                   </label>
-                  {contentGrantScope !== 'all' && <>
-                    <label>Content type
-                      <select value={contentGrantType} onChange={e=>{setContentGrantType(e.target.value);setContentGrantStoryId('');setContentGrantEpisodes('')}} disabled={vipSaving}>
-                        <option value="audio">Audio story</option><option value="video">Video story</option>
-                      </select>
-                    </label>
-                    <label className="admin-settings-span-2">Story
-                      <select value={contentGrantStoryId} onChange={e=>setContentGrantStoryId(e.target.value)} disabled={vipSaving}>
-                        <option value="">Choose a {contentGrantType} story…</option>
-                        {(contentGrantType === 'audio' ? stories : videoStories).map(story=><option key={story.id} value={story.id}>{story.title || 'Untitled'} · #{story.id}</option>)}
-                      </select>
-                    </label>
-                  </>}
+                  {contentGrantType !== 'all' && <label>Access scope
+                    <select value={contentGrantScope} onChange={e=>{setContentGrantScope(e.target.value);setContentGrantStoryId('');setContentGrantEpisodes('');setContentGrantEpisodeStart('');setContentGrantEpisodeEnd('')}} disabled={vipSaving}>
+                      <option value="type">All {contentGrantType === 'book' ? 'Books' : contentGrantType === 'audio' ? 'Audio stories' : 'Video stories'}</option>
+                      <option value="story">{contentGrantType === 'book' ? 'One selected book' : 'One complete story (all episodes)'}</option>
+                      {contentGrantType !== 'book' && <option value="episodes">One or multiple episodes</option>}
+                      {contentGrantType !== 'book' && <option value="range">Episode range</option>}
+                    </select>
+                  </label>}
+                  {['story', 'episodes', 'range'].includes(contentGrantScope) && <label className="admin-settings-span-2">{contentGrantType === 'book' ? 'Book' : 'Story'}
+                    <select value={contentGrantStoryId} onChange={e=>setContentGrantStoryId(e.target.value)} disabled={vipSaving}>
+                      <option value="">Choose a {contentGrantType} {contentGrantType === 'book' ? 'book' : 'story'}…</option>
+                      {(contentGrantType === 'audio' ? stories : contentGrantType === 'video' ? videoStories : books).map(item=><option key={item.id} value={item.id}>{item.title || 'Untitled'} · #{item.id}</option>)}
+                    </select>
+                  </label>}
                   {contentGrantScope === 'episodes' && <label className="admin-settings-span-2">Episode numbers (comma-separated)
                     <input value={contentGrantEpisodes} onChange={e=>setContentGrantEpisodes(e.target.value)} placeholder="e.g. 1, 2, 5, 10" disabled={vipSaving}/>
                   </label>}
+                  {contentGrantScope === 'range' && <>
+                    <label>Start episode
+                      <input type="number" min="1" max="100000" value={contentGrantEpisodeStart} onChange={e=>setContentGrantEpisodeStart(e.target.value)} placeholder="From" disabled={vipSaving}/>
+                    </label>
+                    <label>End episode
+                      <input type="number" min="1" max="100000" value={contentGrantEpisodeEnd} onChange={e=>setContentGrantEpisodeEnd(e.target.value)} placeholder="To" disabled={vipSaving}/>
+                    </label>
+                  </>}
                   <label>Expiry date & time (required)
                     <input type="datetime-local" value={contentGrantExpiry} onChange={e=>setContentGrantExpiry(e.target.value)} disabled={vipSaving}/>
                   </label>
@@ -3410,7 +3434,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   </label>
                 </div>
                 <div className="admin-settings-actions">
-                  <button type="button" className="admin-submit" onClick={saveTemporaryContentGrant} disabled={vipSaving || !vipSelectedUserId || !contentGrantExpiry || (contentGrantScope !== 'all' && !contentGrantStoryId)}>
+                  <button type="button" className="admin-submit" onClick={saveTemporaryContentGrant} disabled={vipSaving || !vipSelectedUserId || !contentGrantExpiry || (['story', 'episodes', 'range'].includes(contentGrantScope) && !contentGrantStoryId)}>
                     {vipSaving ? '⏳ Saving…' : '🔓 Grant Temporary Access'}
                   </button>
                 </div>
@@ -3420,7 +3444,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   {contentGrants.map(grant => {
                     const target = vipUsers.find(item=>item.id===grant.user_id)
                     const expired = Date.parse(grant.expires_at) <= Date.now()
-                    const scope = grant.scope_type === 'all' ? 'All content' : (grant.content_type + ' story #' + grant.story_id + (grant.scope_type === 'episodes' ? ' · Episodes ' + (grant.episode_numbers || []).join(', ') : ' · Full story'))
+                    const scope = grant.scope_type === 'all' ? 'All content' : grant.scope_type === 'type' ? 'All ' + grant.content_type : grant.scope_type === 'story' ? (grant.content_type === 'book' ? 'Book' : grant.content_type + ' story') + ' #' + grant.story_id : grant.scope_type === 'episodes' ? grant.content_type + ' #' + grant.story_id + ' · Episodes ' + (grant.episode_numbers || []).join(', ') : grant.content_type + ' #' + grant.story_id + ' · Episodes ' + grant.episode_start_number + '–' + grant.episode_end_number
                     return <div className="admin-vip-grant-row" key={grant.id}>
                       <div><strong>{target?.email || grant.user_id}</strong><small>{scope} · {expired ? 'Expired' : 'Until ' + new Date(grant.expires_at).toLocaleString()}{grant.revoked_at ? ' · Revoked' : ''}{grant.note ? ' · ' + grant.note : ''}</small></div>
                       {!expired && !grant.revoked_at && <button type="button" className="admin-cancel" onClick={()=>void revokeTemporaryContentGrant(grant.id, grant.user_id)} disabled={vipSaving}>Revoke</button>}
