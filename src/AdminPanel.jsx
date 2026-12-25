@@ -940,6 +940,12 @@ function AdminPanel({
   }
 
 
+  const setContentGrantExpiryMinutes = (minutes) => {
+    const expiry = new Date(Date.now() + minutes * 60_000)
+    const localValue = new Date(expiry.getTime() - expiry.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+    setContentGrantExpiry(localValue)
+  }
+
   const saveTemporaryContentGrant = async () => {
     if (!vipSelectedUserId || vipSaving) return
     if (!contentGrantExpiry || !Number.isFinite(Date.parse(contentGrantExpiry)) || Date.parse(contentGrantExpiry) <= Date.now()) {
@@ -3428,6 +3434,11 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   </>}
                   <label>Expiry date & time (required)
                     <input type="datetime-local" value={contentGrantExpiry} onChange={e=>setContentGrantExpiry(e.target.value)} disabled={vipSaving}/>
+                    <span className="admin-settings-actions" style={{ marginTop: 8 }}>
+                      <button type="button" className="secondary-btn" onClick={() => setContentGrantExpiryMinutes(2)} disabled={vipSaving}>2-minute test</button>
+                      <button type="button" className="secondary-btn" onClick={() => setContentGrantExpiryMinutes(10)} disabled={vipSaving}>10 minutes</button>
+                      <button type="button" className="secondary-btn" onClick={() => setContentGrantExpiryMinutes(60)} disabled={vipSaving}>1 hour</button>
+                    </span>
                   </label>
                   <label>Admin note (optional)
                     <input value={contentGrantNote} onChange={e=>setContentGrantNote(e.target.value)} maxLength={500} placeholder="Reason / reference" disabled={vipSaving}/>
