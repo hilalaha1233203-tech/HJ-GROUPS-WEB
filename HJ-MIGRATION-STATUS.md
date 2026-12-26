@@ -2277,3 +2277,11 @@ This addendum records the release state after PR #75 and supersedes earlier PR #
 - No Supabase schema/data write was performed.
 
 Date: 2026-12-27
+
+
+### 2026-12-27 workflow completion follow-up
+- Main-branch Playwright Website Health run #1584 (run ID `52009086482`) completed after the preceding checkpoint.
+- Job `e2e`: SUCCESS. Step `Run public website health scan`: SUCCESS.
+- This is a public website health scan only; it does not verify authenticated Admin workflows, protected media playback, range/seek behavior, or real book/video imports.
+
+Date: 2026-12-27
