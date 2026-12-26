@@ -1,6 +1,7 @@
 import FileUploadField from './components/FileUploadField'
 import CoverImage from './components/CoverImage.jsx'
 import { resolveAccessType } from './lib/accessControl'
+import { normalizeContentGrantTargetId } from './lib/contentGrantIds.js'
 import { normalizeContentAccessSettings } from './lib/contentAccessSettings'
 import { normalizeShortenerSettings } from './lib/shortenerProviders'
 import { CONTENT_STATUS_OPTIONS, normalizeContentStatus } from './lib/contentStatus.js'
@@ -3434,7 +3435,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   {['story', 'episodes', 'range'].includes(contentGrantScope) && <label className="admin-settings-span-2">{contentGrantType === 'book' ? 'Book' : 'Story'}
                     <select value={contentGrantStoryId} onChange={e=>setContentGrantStoryId(e.target.value)} disabled={vipSaving}>
                       <option value="">Choose a {contentGrantType} {contentGrantType === 'book' ? 'book' : 'story'}…</option>
-                      {(contentGrantType === 'audio' ? stories : contentGrantType === 'video' ? videoStories : books).map(item=><option key={item.id} value={item.id}>{item.title || 'Untitled'} · #{item.id}</option>)}
+                      {(contentGrantType === 'audio' ? stories : contentGrantType === 'video' ? videoStories : books).map(item=>{const grantId=normalizeContentGrantTargetId(contentGrantType,item.id);return <option key={item.id} value={grantId == null ? '' : String(grantId)} disabled={grantId == null}>{item.title || 'Untitled'} · #{item.id}{grantId == null ? ' · Not grantable (legacy ID)' : ''}</option>})}
                     </select>
                   </label>}
                   {contentGrantScope === 'episodes' && <label className="admin-settings-span-2">Episode numbers (comma-separated)
@@ -3463,7 +3464,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   </label>
                 </div>
                 <div className="admin-settings-actions">
-                  <button type="button" className="admin-submit" onClick={saveTemporaryContentGrant} disabled={vipSaving || !vipSelectedUserId || !contentGrantExpiry || (['story', 'episodes', 'range'].includes(contentGrantScope) && !contentGrantStoryId)}>
+                  <button type="button" className="admin-submit" onClick={saveTemporaryContentGrant} disabled={vipSaving || !vipSelectedUserId || !contentGrantExpiry || (['story', 'episodes', 'range'].includes(contentGrantScope) && (!contentGrantStoryId || normalizeContentGrantTargetId(contentGrantType, contentGrantStoryId) == null))}>
                     {vipSaving ? '⏳ Saving…' : '🔓 Grant Temporary Access'}
                   </button>
                 </div>
