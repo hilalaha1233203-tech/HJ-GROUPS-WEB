@@ -2238,3 +2238,42 @@ Read-only Cloudflare Pages project configuration was inspected for project `hj-g
 No secret values were read, changed, or copied. No production deployment, database write, user export, or Episode Analytics change was performed.
 
 Date: 2026-12-23
+
+
+## 2026-12-27 continuation — VIP episode-range release
+
+This addendum records the release state after PR #75 and supersedes earlier PR #75/deployment statements where they conflict.
+
+### PR #75 — VIP episode-range input
+- PR #75, `fix(admin): accept episode ranges in temporary grants`, is CLOSED/MERGED.
+- Head SHA: `3834ce954542e3a2ae7bd0bae85f8a24e1eef746`.
+- Squash merge commit: `117559fd8c4e6af01fca7ad3e62da27e3471abd7`.
+- The helper accepts comma-separated individual episode numbers and inclusive ranges (for example `1, 4, 1101-1110`), expands ranges, deduplicates and sorts the result, and caps a grant at 200 selected episodes.
+- Validation rejects empty, malformed, descending, non-positive/non-integer, and over-limit input.
+- Quality Check run #2030: SUCCESS. The authenticated Playwright Website Health run #1583 was SKIPPED because admin E2E credentials were not configured; actual authenticated grant/revoke/expiry/re-grant remains owner-side acceptance.
+
+### Cloudflare Pages Production deployment
+- Production deployment ID: `2614ed65-b867-42a7-8ac6-610107da01c6`.
+- Deployment URL: https://2614ed65.hj-groups-web.pages.dev
+- Commit: `117559fd8c4e6af01fca7ad3e62da27e3471abd7`.
+- Build stage: SUCCESS; deploy stage: SUCCESS.
+
+### Main-branch workflow checks for the release commit
+- Quality Check run #2031: SUCCESS.
+- Fix content sync run #1192: SUCCESS.
+- Repair App default export run #1077: SUCCESS.
+- HJ GROUPS Playwright Website Health run #1584 was IN_PROGRESS at the time this addendum was prepared. Do not mark it passed until its final conclusion is SUCCESS.
+
+### Outstanding acceptance — unchanged unless independently verified
+- Admin VIP exact Story/Book selection, range grant, expiry timer, revoke, and re-grant need a real authenticated admin/device test.
+- Authenticated Admin Security Monitor scan and Admin Reports XLSX download remain pending; no admin credentials are stored in repository files or chat.
+- Smooth player transition (Episode 801 → 820), persistent player/back/refresh behavior, production Worker GET/HEAD/Range/seek, and R2 cold-miss/hit remain pending full owner/device acceptance.
+- Real PDF/EPUB and video import/playback remain unverified.
+- Supabase migration-history drift and leaked-password protection warning remain review items; no migration reset, placeholder migration, auth-policy change, or production DDL was performed.
+
+### Preservation
+- Episode Analytics unchanged.
+- No Telegram session regeneration, bulk catalog migration, original Telegram media deletion, Supabase Storage deletion, R2 deletion, or live MTProto/R2 cache-warming test was performed for this release.
+- No Supabase schema/data write was performed.
+
+Date: 2026-12-27
