@@ -33,7 +33,7 @@ function sanitizeDiagnostic(value) {
     'sourceMimeType', 'sourceFileName', 'sourceFileUniqueId', 'sourceMappingStatus',
     'sourceMappingUpdatedAt', 'sourceMappingError', 'mediaType', 'accessType',
     'mediaPath', 'mediaErrorMessage', 'errorName', 'errorMessage', 'requestId',
-    'visibility',
+    'visibility', 'playbackTraceId',
   ]
   const numberFields = [
     'mediaErrorCode', 'sourceFileSize', 'networkState', 'readyState', 'currentTime', 'duration',
