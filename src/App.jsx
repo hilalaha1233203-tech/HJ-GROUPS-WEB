@@ -973,7 +973,11 @@ function VipAccessCountdown({ hasVipAccess, vipAccessExpiresAt, contentGrants, c
 
   useEffect(() => {
     if (access?.kind !== 'timed') return undefined
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    const timer = window.setInterval(() => {
+      const nextNow = Date.now()
+      setNow(nextNow)
+      if (nextNow >= access.expiresAt) window.clearInterval(timer)
+    }, 1000)
     return () => window.clearInterval(timer)
   }, [access?.kind, access?.expiresAt])
 
@@ -3692,6 +3696,14 @@ export function App() {
       window.removeEventListener('focus', fetchVipAccess)
     }
   }, [user])
+
+  useEffect(() => {
+    if (!hasVipAccess || !vipAccessExpiresAt) return undefined
+    const expiry = Date.parse(vipAccessExpiresAt)
+    if (!Number.isFinite(expiry)) return undefined
+    const timer = window.setTimeout(() => setHasVipAccess(false), Math.max(0, expiry - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [hasVipAccess, vipAccessExpiresAt])
 
   /* =======================================================
      TELEGRAM-BACKED CONTENT (cached public catalog)
