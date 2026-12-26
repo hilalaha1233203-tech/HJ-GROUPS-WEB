@@ -2,6 +2,7 @@ import FileUploadField from './components/FileUploadField'
 import CoverImage from './components/CoverImage.jsx'
 import { resolveAccessType } from './lib/accessControl'
 import { normalizeContentGrantTargetId } from './lib/contentGrantIds.js'
+import { parseEpisodeNumberInput } from './lib/episodeRangeInput.js'
 import { normalizeContentAccessSettings } from './lib/contentAccessSettings'
 import { normalizeShortenerSettings } from './lib/shortenerProviders'
 import { CONTENT_STATUS_OPTIONS, normalizeContentStatus } from './lib/contentStatus.js'
@@ -960,10 +961,12 @@ function AdminPanel({
       showToast('Choose a future expiry date and time.', 'error')
       return
     }
-    const episodeTokens = contentGrantEpisodes.split(',').map((value) => value.trim()).filter(Boolean)
-    const episodeNumbers = episodeTokens.map(Number)
-    if (contentGrantScope === 'episodes' && (!episodeNumbers.length || episodeNumbers.length > 200 || episodeNumbers.some((value) => !Number.isSafeInteger(value) || value < 1))) {
-      showToast('Enter 1–200 valid episode numbers, separated by commas.', 'error')
+    const parsedEpisodeInput = contentGrantScope === 'episodes'
+      ? parseEpisodeNumberInput(contentGrantEpisodes)
+      : { numbers: [], error: null }
+    const episodeNumbers = parsedEpisodeInput.numbers
+    if (parsedEpisodeInput.error) {
+      showToast(parsedEpisodeInput.error, 'error')
       return
     }
     const episodeStartNumber = Number(contentGrantEpisodeStart)
@@ -3438,8 +3441,8 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       {(contentGrantType === 'audio' ? stories : contentGrantType === 'video' ? videoStories : books).map(item=>{const grantId=normalizeContentGrantTargetId(contentGrantType,item.id);return <option key={item.id} value={grantId == null ? '' : String(grantId)} disabled={grantId == null}>{item.title || 'Untitled'} · #{item.id}{grantId == null ? ' · Not grantable (legacy ID)' : ''}</option>})}
                     </select>
                   </label>}
-                  {contentGrantScope === 'episodes' && <label className="admin-settings-span-2">Episode numbers (comma-separated)
-                    <input value={contentGrantEpisodes} onChange={e=>setContentGrantEpisodes(e.target.value)} placeholder="e.g. 1, 2, 5, 10" disabled={vipSaving}/>
+                  {contentGrantScope === 'episodes' && <label className="admin-settings-span-2">Episode numbers / ranges (comma-separated)
+                    <input value={contentGrantEpisodes} onChange={e=>setContentGrantEpisodes(e.target.value)} placeholder="e.g. 1, 5, 1101-1110" disabled={vipSaving}/>
                   </label>}
                   {contentGrantScope === 'range' && <>
                     <label>Start episode
