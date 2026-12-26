@@ -65,3 +65,29 @@ test('temporary episode input rejects malformed, descending, and over-200 select
   assert.ok(parseEpisodeNumberInput('1-201').error)
   assert.ok(parseEpisodeNumberInput('').error)
 })
+
+
+import { getVipAccessCountdown } from '../../src/lib/vipGrantCountdown.js'
+
+test('VIP player countdown reports lifetime global grants', () => {
+  assert.deepEqual(getVipAccessCountdown({ hasVipAccess: true }), { kind: 'lifetime', expiresAt: null })
+})
+
+test('VIP player countdown uses the global grant expiry', () => {
+  const result = getVipAccessCountdown({ hasVipAccess: true, vipAccessExpiresAt: '2026-12-27T12:00:00.000Z', nowMs: Date.parse('2026-12-27T11:00:00.000Z') })
+  assert.deepEqual(result, { kind: 'timed', expiresAt: Date.parse('2026-12-27T12:00:00.000Z') })
+})
+
+test('VIP player countdown matches episode-range grants for the active episode', () => {
+  const grants = [{ scope_type: 'range', content_type: 'audio', story_id: 42, episode_start_number: 1101, episode_end_number: 1110, starts_at: '2026-12-27T10:00:00.000Z', expires_at: '2026-12-27T14:00:00.000Z' }]
+  const result = getVipAccessCountdown({ contentGrants: grants, contentType: 'audio', storyId: 42, episodeNumber: 1105, nowMs: Date.parse('2026-12-27T11:00:00.000Z') })
+  assert.deepEqual(result, { kind: 'timed', expiresAt: Date.parse('2026-12-27T14:00:00.000Z') })
+})
+
+test('VIP player countdown ignores unrelated, revoked, and expired grants', () => {
+  const grants = [
+    { scope_type: 'range', content_type: 'audio', story_id: 42, episode_start_number: 1101, episode_end_number: 1110, starts_at: '2026-12-27T10:00:00.000Z', expires_at: '2026-12-27T14:00:00.000Z', revoked_at: '2026-12-27T10:30:00.000Z' },
+    { scope_type: 'story', content_type: 'audio', story_id: 99, starts_at: '2026-12-27T10:00:00.000Z', expires_at: '2026-12-27T14:00:00.000Z' }
+  ]
+  assert.equal(getVipAccessCountdown({ contentGrants: grants, contentType: 'audio', storyId: 42, episodeNumber: 1105, nowMs: Date.parse('2026-12-27T11:00:00.000Z') }), null)
+})
