@@ -15,7 +15,7 @@ test('player diagnostics include story, episode, Telegram source and media state
     'telegramMessageId', 'sourcePeerId', 'sourceDocumentId', 'sourceFileSize',
     'sourceMimeType', 'sourceFileName', 'sourceFileUniqueId', 'sourceMappingStatus',
     'sourceMappingUpdatedAt', 'sourceMappingError', 'sourceAccessHashPresent',
-    'requestId', 'mediaType', 'accessType', 'mediaPath', 'mediaErrorCode',
+    'requestId', 'playbackTraceId', 'mediaType', 'accessType', 'mediaPath', 'mediaErrorCode',
     'networkState', 'readyState', 'paused', 'ended', 'currentTime', 'duration', 'buffered',
   ]) {
     assert.match(helper, new RegExp('\\b' + field + '\\b'), 'missing diagnostic field: ' + field)
@@ -25,10 +25,12 @@ test('player diagnostics include story, episode, Telegram source and media state
   assert.match(helper, /performance\.getEntriesByName\(mediaUrl\)/)
   assert.match(helper, /serverTiming\?\.find\(\(item\) => item\.name === 'hj'\)/)
   const detailStart = helper.indexOf('const detail = {')
-  const detailEnd = helper.indexOf('window.dispatchEvent', detailStart)
+  const detailEnd = helper.indexOf('\n    }', detailStart)
+  assert.ok(detailStart >= 0 && detailEnd > detailStart, 'diagnostic detail object must exist')
   const detail = helper.slice(detailStart, detailEnd)
   assert.doesNotMatch(detail, /(?:telegram_)?source_access_hash\s*[:=]|(?:source)?accessHash\s*[:=]|ticket\s*[:=]|authorization\s*[:=]/i)
-  assert.match(detail, /sourceAccessHashPresent:\s*Boolean\(/)
+  assert.match(helper, /const sourceMetadataValue = episode\.telegram_source_access_hash/)
+  assert.match(detail, /sourceAccessHashPresent:\s*sourceMetadataValue == null \? null : Boolean\(sourceMetadataValue\)/)
 })
 
 test('audio and video emit buffering, failure and playback lifecycle events', () => {
@@ -48,12 +50,13 @@ test('support report includes exact content identity and a bounded playback even
     'Story ID:', 'Episode DB ID:', 'Episode number:', 'Telegram message ID:',
     'Telegram source peer ID:', 'Telegram document ID:', 'Source file size:',
     'Source MIME / file name:', 'Source file unique ID:', 'Source mapping status / updated:',
-    'Access hash present (value withheld):', 'Media route:', 'Worker request ID:',
+    'Access hash present (value withheld):', 'Media route:', 'Worker request ID:', 'Playback trace ID:',
     'Player state:', 'Recent playback events:',
   ]) assert.ok(support.includes(field), 'missing support report field: ' + field)
   assert.match(support, /diagnostics\.slice\(-10\)/)
   assert.match(support, /report\.slice\(0, 3800\)/)
   assert.match(support, /hj-playback-diagnostic/)
+  assert.match(support, /'visibility', 'playbackTraceId'/)
   assert.match(support, /https:\/\/t\.me\/hjgroups_contact_bot/)
 })
 
