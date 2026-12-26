@@ -43,3 +43,25 @@ test('VIP implementation keeps the server boundary and admin UI hooks', () => {
   assert.match(migration, /user_vip_grants_admin_select/)
   assert.match(migration, /public\.is_hj_admin\(\)/)
 })
+
+
+import { parseEpisodeNumberInput } from '../../src/lib/episodeRangeInput.js'
+
+test('temporary episode input expands inclusive ranges above episode 200', () => {
+  const parsed = parseEpisodeNumberInput('1101-1110')
+  assert.equal(parsed.error, null)
+  assert.deepEqual(parsed.numbers, [1101, 1102, 1103, 1104, 1105, 1106, 1107, 1108, 1109, 1110])
+})
+
+test('temporary episode input combines comma-separated numbers and ranges', () => {
+  const parsed = parseEpisodeNumberInput('1, 5, 1101-1103, 5')
+  assert.equal(parsed.error, null)
+  assert.deepEqual(parsed.numbers, [1, 5, 1101, 1102, 1103])
+})
+
+test('temporary episode input rejects malformed, descending, and over-200 selections', () => {
+  assert.ok(parseEpisodeNumberInput('1101-').error)
+  assert.ok(parseEpisodeNumberInput('1110-1101').error)
+  assert.ok(parseEpisodeNumberInput('1-201').error)
+  assert.ok(parseEpisodeNumberInput('').error)
+})
