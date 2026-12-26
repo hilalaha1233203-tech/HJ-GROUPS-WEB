@@ -25,11 +25,12 @@ test('player diagnostics include story, episode, Telegram source and media state
   assert.match(helper, /performance\.getEntriesByName\(mediaUrl\)/)
   assert.match(helper, /serverTiming\?\.find\(\(item\) => item\.name === 'hj'\)/)
   const detailStart = helper.indexOf('const detail = {')
-  const detailEnd = helper.indexOf('window.dispatchEvent', detailStart)
+  const detailEnd = helper.indexOf('\n    }', detailStart)
+  assert.ok(detailStart >= 0 && detailEnd > detailStart, 'diagnostic detail object must exist')
   const detail = helper.slice(detailStart, detailEnd)
   assert.doesNotMatch(detail, /(?:telegram_)?source_access_hash\s*[:=]|(?:source)?accessHash\s*[:=]|ticket\s*[:=]|authorization\s*[:=]/i)
-  assert.match(helper, /const sourceAccessHash = episode\.telegram_source_access_hash/)
-  assert.match(detail, /sourceAccessHashPresent:\s*sourceAccessHash == null \? null : Boolean\(sourceAccessHash\)/)
+  assert.match(helper, /const sourceMetadataValue = episode\.telegram_source_access_hash/)
+  assert.match(detail, /sourceAccessHashPresent:\s*sourceMetadataValue == null \? null : Boolean\(sourceMetadataValue\)/)
 })
 
 test('audio and video emit buffering, failure and playback lifecycle events', () => {
