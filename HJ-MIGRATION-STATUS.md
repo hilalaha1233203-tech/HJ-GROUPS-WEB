@@ -2285,3 +2285,29 @@ Date: 2026-12-27
 - This is a public website health scan only; it does not verify authenticated Admin workflows, protected media playback, range/seek behavior, or real book/video imports.
 
 Date: 2026-12-27
+
+
+## 2026-12-27 continuation — VIP player countdown and Account Inbox request
+
+### PR #77 — VIP countdown in the player
+- PR #77, `feat(player): show remaining VIP access time in audio and video player`, is OPEN/DRAFT and mergeable.
+- Branch: `feat/vip-player-countdown-20261227`.
+- Head SHA: `5d68f7bd9c82364fce2d2052879771a341a0b095`.
+- The mini-player and full player display the effective VIP entitlement timer for the current audio/video item, including global VIP grants, scoped content grants, selected episodes and inclusive episode ranges.
+- Lifetime global VIP grants display `LIFETIME`; timed grants display a live HH:MM:SS countdown. The client turns off a timed global VIP entitlement when its server-provided expiry is reached.
+- Quality Check run #2034: SUCCESS (lint, production build, unit tests, Pages route smoke checks and source sanity checks).
+- Playwright Website Health run #1585: SKIPPED because authenticated E2E secrets are unavailable. Actual timed/lifetime grant display remains pending device acceptance.
+- No production merge or deployment. No Supabase schema/data changes, Telegram/MTProto, R2, or Episode Analytics changes.
+
+### Account Inbox — requested, not implemented yet
+- User requested an Account Inbox for every account, with login-time unread notifications and persistent message history.
+- Admin VIP grant remarks should be visible to the target user as the reason for access; internal admin audit details must remain separate.
+- Current VIP grant tables store admin notes, and the existing Admin Notification Center sends Web Push, but no persistent user inbox table/API/UI was found in the current application paths.
+- Implementation requires a new RLS-protected inbox table, authenticated user read/mark-read endpoints, admin-side grant/announcement delivery, and Account Inbox UI.
+- No schema migration or production database change was attempted. The existing Supabase migration-history drift remains unresolved; do not reset or patch migration history or apply production DDL as a shortcut.
+
+### Preservation
+- PR #76 remains Draft/open; no merge or production deployment is authorized by this documentation update.
+- Episode Analytics unchanged; Telegram session and originals untouched; no bulk episode migration or R2 cache warming.
+
+Date: 2026-12-27
