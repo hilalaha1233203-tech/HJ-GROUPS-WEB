@@ -4674,6 +4674,9 @@ export function App() {
         return null
       }
     })()
+    // The browser catalog intentionally omits server-only access hashes. Preserve unknown as null,
+    // rather than reporting false (which would incorrectly imply the server mapping lacks a hash).
+    const sourceAccessHash = episode.telegram_source_access_hash ?? episode.telegramSourceAccessHash ?? sourceMapping.access_hash
     // Never include the Telegram access-hash value, MTProto session, media ticket, or auth token.
     const detail = {
       ...extra,
@@ -4696,7 +4699,7 @@ export function App() {
       sourceMappingStatus: episode.telegram_source_mapping_status ?? episode.source_mapping_status ?? sourceMapping.status ?? null,
       sourceMappingUpdatedAt: episode.telegram_source_mapped_at ?? episode.source_mapping_updated_at ?? sourceMapping.updated_at ?? sourceMapping.created_at ?? null,
       sourceMappingError: episode.telegram_source_mapping_error ?? sourceMapping.error ?? null,
-      sourceAccessHashPresent: Boolean(episode.telegram_source_access_hash ?? episode.telegramSourceAccessHash ?? sourceMapping.access_hash),
+      sourceAccessHashPresent: sourceAccessHash == null ? null : Boolean(sourceAccessHash),
       mediaType: episode.type || null,
       accessType: episode.accessType ?? episode.access_type ?? null,
       mediaPath,
