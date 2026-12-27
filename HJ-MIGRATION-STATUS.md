@@ -2505,3 +2505,27 @@ Date: 2026-12-27
 ### Documentation follow-up CI completion — 2026-12-27
 - The refreshed documentation commit f261008c8e220926f96788729bea7b939e9df15f completed Quality Check run #2054: SUCCESS.
 - PR #76 remains Draft/open and mergeable. This documentation check does not authorize merge or production deployment.
+
+
+## 2026-12-27 historical migration filename investigation (read-only)
+
+The current main branch contains 36 SQL files under supabase/migrations. The production remote ledger snapshot previously recorded 39 versions. A GitHub history lookup by the exact remote-version-derived filenames for the following records returned no commit history; this only proves those guessed exact paths are not present in repository history, not that the SQL never existed under another filename:
+- 20261001183626_add_user_activity_analytics
+- 20261001183911_refine_analytics_aggregates
+- 20261001184142_lock_analytics_rpc_to_service_role
+- 20261001184202_add_analytics_content_indexes
+- 20261001184222_finalize_analytics_service_role_rpc
+- 20261001184715_grant_analytics_select_for_rls
+- 20261002023541_analytics_story_aggregation_from_episode_relationship
+- 20261003045148_link_analytics_sessions_to_accounts
+- 20261003045204_show_known_account_for_visitor_analytics
+- 20261007164551_harden_internal_push_dispatch_rls
+
+Source-level observations from current main (not proof of remote historical SQL equivalence):
+- Analytics migration files dated 20261002000500 through 20261002001100 implement the user_activity table, successive get_hj_admin_analytics function revisions, service-role execute restrictions, indexes, authenticated SELECT grant, and episode-to-story aggregation. Their local timestamps/names differ from the remote ledger versions; one or more remote analytics revisions may have been consolidated or superseded, but exact historical statements are unavailable from the current Git paths.
+- Current 20261003112000_lock_analytics_session_link_writes.sql references public.analytics_session_links and defines the owner-scoped link function/policies, but current main contains no CREATE TABLE statement for analytics_session_links. GitHub code search for CREATE TABLE analytics_session_links returned no current-repository match. The table may have been created by one of the missing remote migrations; its exact DDL must be recovered before history repair.
+- Current 20261003190000_web_push_notifications.sql creates the Web Push tables and RLS policies. It does not, by itself, prove equivalence to remote 20261007164551_harden_internal_push_dispatch_rls. Current source also includes later 20261204031511_phase5v_dispatch_state_lockdown.sql, which is a distinct later hardening step.
+- Current 20261008110000_streaming_media_sources.sql combines the source table, metadata columns (including original_telegram_message_id and assembled_file_size), indexes, RLS and service-role-only policy into one file. Remote ledger records four separate versions on 20261008. Final-state similarity does not establish the exact SQL/order or side effects of each remote version.
+- Current local 20261004030000_user_vip_grants.sql is timestamp/name-drifted from remote 20261004043525_user_vip_grants; semantic identity remains unproven without the historical SQL body.
+
+Disposition: historical migration mapping remains INCOMPLETE. Do not rename files, add empty placeholders, rewrite migration versions, run repair/reset, or apply schema changes based on inferred equivalence. Next safe evidence source must be an authoritative historical SQL export or a reviewed repository artifact that preserves each exact remote migration body. No production database query/write was made during this filename investigation.
