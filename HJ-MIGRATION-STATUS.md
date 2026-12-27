@@ -2360,3 +2360,59 @@ Date: 2026-12-27
 - Next reproduction should capture the Worker request ID and playback trace ID from the support report so the exact invocation can be correlated before changing the streaming implementation.
 
 Date: 2026-12-27
+
+## 2026-12-27 read-only Supabase migration ledger refresh
+
+A fresh read-only Supabase migration-list call against project yajkfglagnyvenddyvok returned **39 remote migration entries**. This confirms the earlier 2026-12-16 audit statement that Phase 3/4 were absent is historical and superseded by the 2026-12-19 correction: the live ledger includes both Phase 3 and Phase 4, plus the later temporary content-access grant migrations.
+
+Remote ledger (version + name):
+- 20260828125241 telegram_content
+- 20260923152212 add_ad_unlock_duration_setting
+- 20260923152814 optimize_admin_rls_policies
+- 20260926145837 remove_anonymous_media_upload_policies
+- 20260929172637 add_cashfree_payment_orders
+- 20260929172719 add_purchase_idempotency_index
+- 20260929173013 lock_purchase_writes_to_payment_server
+- 20261001112750 episode_range_ads_unlock
+- 20261001113000 telegram_episode_idempotency
+- 20261001183626 add_user_activity_analytics
+- 20261001183911 refine_analytics_aggregates
+- 20261001184142 lock_analytics_rpc_to_service_role
+- 20261001184202 add_analytics_content_indexes
+- 20261001184222 finalize_analytics_service_role_rpc
+- 20261001184715 grant_analytics_select_for_rls
+- 20261002023541 analytics_story_aggregation_from_episode_relationship
+- 20261002105751 content_status_for_catalogue_items
+- 20261003043756 separate_rewarded_and_shortener_user_counts
+- 20261003044013 user_activity_actual_unlock_counts
+- 20261003045148 link_analytics_sessions_to_accounts
+- 20261003045204 show_known_account_for_visitor_analytics
+- 20261003062059 harden_admin_role_authorization
+- 20261003062306 lock_analytics_session_link_writes
+- 20261003081544 security_monitoring_v2
+- 20261003082028 analytics_timeline_grouping
+- 20261003231259 exclude_admin_test_analytics
+- 20261004043525 user_vip_grants
+- 20261005122222 grant_analytics_session_link_insert
+- 20261007164551 harden_internal_push_dispatch_rls
+- 20261008105419 create_streaming_media_sources
+- 20261008105514 add_streaming_media_sources_service_role_policy
+- 20261008105641 prepare_streaming_media_sources_for_derivatives
+- 20261008105742 add_streaming_media_sources_assembled_size
+- 20261204031024 streaming_media_upload_idempotency
+- 20261204031511 phase5v_dispatch_state_lockdown
+- 20261217093720 phase3_telegram_source_mapping
+- 20261218124022 phase4_mtproto_r2_metadata
+- 20261225075349 user_content_access_grants
+- 20261225105853 expand_temporary_access_grants
+
+Repository search confirms exact local SQL filenames for several critical entries, including:
+- supabase/migrations/20261217093720_phase3_telegram_source_mapping.sql
+- supabase/migrations/20261218124022_phase4_mtproto_r2_metadata.sql
+- supabase/migrations/20261225075349_user_content_access_grants.sql
+- supabase/migrations/20261225105853_expand_temporary_access_grants.sql
+- supabase/migrations/20261004030000_user_vip_grants.sql (the local filename version differs from the remote ledger version 20261004043525).
+
+The Supabase Preview migration check still reports remote versions not found in the local migrations directory. Therefore the remote ledger is now captured, but full local-file-to-remote-version reconciliation is **NOT COMPLETE**. In particular, historical Analytics and four 20261008 streaming-source versions must each be matched to their exact SQL semantics before any CLI repair or migration operation.
+
+Safety: this was a metadata-only read. No SQL execution, schema/data mutation, migration-history repair, migration apply, reset, placeholder file, or production deployment was performed. The Inbox migration remains Draft-only and is not part of the remote ledger.
