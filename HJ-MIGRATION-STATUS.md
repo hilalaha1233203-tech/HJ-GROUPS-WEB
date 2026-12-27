@@ -2428,3 +2428,11 @@ Safety: this was a metadata-only read. No SQL execution, schema/data mutation, m
 - Quality Check #2046 for the latest head is currently IN PROGRESS. Do not mark the unread-count fix verified until it completes successfully.
 - Playwright Website Health #1593 was SKIPPED because authenticated E2E credentials are unavailable.
 - No migration apply, production deployment, announcement send, or production schema/data write was performed.
+
+
+### Inbox follow-up CI completion
+- Quality Check #2046 (run ID `52063200199`) on PR #78 head `566ac7c1a44e7281ff6e297088fe37c03b82a318`: **SUCCESS**.
+- Lint, production build, dependency audits, Pages route smoke tests, and source sanity checks passed.
+- Unit tests: **279 passed, 0 failed**; Inbox unread-count regression tests passed.
+- Playwright Website Health #1593: **SKIPPED** because authenticated E2E secrets are unavailable. This does not verify signed-in Inbox/device flows.
+- PR #78 remains Draft. No migration apply, production deploy, or announcement send.
