@@ -19,6 +19,7 @@ import { applyAppearanceToDocument } from './lib/appearance.js'
 import PaymentModal from './components/PaymentModal'
 import PasswordInput from './components/PasswordInput'
 import WebPushPrompt from './components/WebPushPrompt'
+import AccountInbox from './components/AccountInbox'
 import CoverImage from './components/CoverImage.jsx'
 import { syncStoryLibrary } from './lib/webPush'
 
@@ -10635,6 +10636,7 @@ export function App() {
               <span>Paper/Sepia modes · Zoom · Read Aloud · Voices</span>
             </button>
           </div>
+          <AccountInbox user={user} mode="page" />
         </main>
       )}
 
@@ -10655,6 +10657,8 @@ export function App() {
       {/* =====================================================
          FOOTER
       ===================================================== */}
+
+      {loggedIn && <AccountInbox user={user} mode="popup" onOpen={() => { setPage('account'); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />}
 
       <footer className="footer">
         <img
