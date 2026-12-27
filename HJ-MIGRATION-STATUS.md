@@ -2332,3 +2332,31 @@ Date: 2026-12-27
 - Migration apply and production deployment remain blocked pending migration-history reconciliation and explicit owner approval.
 
 Date: 2026-12-27
+
+
+## 2026-12-27 continuation — Episode 1002 playback incident triage
+
+### Exact support report
+- Story: `கி. பி 2500` (`tg-story-3`); episode 1002; Supabase episode row ID 1411.
+- Telegram message ID: 1568; source peer ID: `-1004407564857`; route: `/audio/message/1568`.
+- Browser: Android 14 / Chrome 159; online.
+- Playback failure: seeking at 585.2 seconds; duration 767.77 seconds; buffered to 582.77 seconds.
+- Browser error: `PipelineStatus::PIPELINE_ERROR_READ: FFmpegDemuxer: data source error` (media error code 2).
+- Report timestamp: `2026-12-26T05:02:34.182Z` UTC.
+- Original report did not include Worker request ID, playback trace ID, `hj_trace_id`, response status/headers, or source document/file metadata.
+
+### Deployed Worker source review (read-only)
+- Inspected the currently deployed `hj-telegram-streaming` Worker bundle; no source mutation or deployment was made.
+- The source-pinned direct path resolves the original Telegram message using MTProto, then uses `iterDownload` with a 1 MiB-aligned offset to serve the requested HTTP byte range.
+- It emits `mtproto_direct_stream_started`, `mtproto_direct_stream_completed`, and `mtproto_direct_stream_failed` events. If Telegram's iterator ends before the requested range is complete, the response stream errors; this is consistent with the browser's generic media read error, but is not proof that this happened for message 1568.
+- When complete source-document metadata is present, the Worker uses its MTProto-to-R2 path instead of direct streaming. The support report did not capture enough metadata to identify which branch served the failed request.
+- Worker Observability settings currently show logs enabled, persisted, and 100% head sampling. A narrow historical query around the report timestamp did not return a matching message-1568 Worker event. Therefore no confirmed Worker-side root cause or status can be assigned from the available historical record.
+- A separate same-path request appears in invocation metadata later, but it is not the report-time request and does not prove the original failure was resolved.
+
+### Triage conclusion / safety
+- Root cause remains UNCONFIRMED; no playback fix is claimed.
+- Current application source attaches `hj_trace_id` to the media URL, and the support report allowlist preserves `playbackTraceId` and Worker request ID. The original report predates the diagnostics improvements and lacked those correlation values.
+- No live playback/range request, MTProto download, R2 cache write/warm, Supabase query/write, or production code change was performed during this triage.
+- Next reproduction should capture the Worker request ID and playback trace ID from the support report so the exact invocation can be correlated before changing the streaming implementation.
+
+Date: 2026-12-27
