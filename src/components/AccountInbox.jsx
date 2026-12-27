@@ -15,7 +15,7 @@ export default function AccountInbox({ user, mode = 'page', onOpen }) {
   const loadedForRef = useRef('')
 
   const load = useCallback(async () => {
-    if (!user?.id) return
+    if (!user?.id) { loadedForRef.current = ''; setPopupVisible(false); return }
     setBusy(true)
     setError('')
     try {
