@@ -3701,8 +3701,20 @@ export function App() {
     if (!hasVipAccess || !vipAccessExpiresAt) return undefined
     const expiry = Date.parse(vipAccessExpiresAt)
     if (!Number.isFinite(expiry)) return undefined
-    const timer = window.setTimeout(() => setHasVipAccess(false), Math.max(0, expiry - Date.now()))
-    return () => window.clearTimeout(timer)
+
+    // Browser timers clamp/overflow delays above the signed 32-bit limit (~24.8 days).
+    // Re-check in bounded chunks so long VIP grants do not expire immediately.
+    let timer = null
+    const checkExpiry = () => {
+      const remaining = expiry - Date.now()
+      if (remaining <= 0) {
+        setHasVipAccess(false)
+        return
+      }
+      timer = window.setTimeout(checkExpiry, Math.min(remaining, 2147483647))
+    }
+    checkExpiry()
+    return () => { if (timer !== null) window.clearTimeout(timer) }
   }, [hasVipAccess, vipAccessExpiresAt])
 
   /* =======================================================
