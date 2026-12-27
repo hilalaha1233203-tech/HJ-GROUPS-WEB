@@ -2468,3 +2468,13 @@ Safety: this was a metadata-only read. No SQL execution, schema/data mutation, m
 - PRs #76, #77, and #78 remain Draft/open; no merge is authorized by this documentation update.
 
 Date: 2026-12-27
+
+
+### PR #78 Web Push preservation fix — latest follow-up
+- The earlier Admin Web Push composer regression is corrected on PR #78 head `641c449c9d70aa2726a5870b5fba2bc6f020c03c`: the original `AdminNotificationCenter` is restored unchanged and a separate `AdminInboxAnnouncementCenter` is rendered beside it.
+- Latest PR #78 Quality Check `verify`: **SUCCESS**, unit tests **279 passed, 0 failed**; dependency audits, lint, production build, route smoke tests, and source sanity checks passed.
+- Latest PR #78 Cloudflare Pages preview: **SUCCESS**. Authenticated Playwright E2E remains **SKIPPED** because admin E2E secrets are unavailable.
+- The review comment documenting the regression has a follow-up comment confirming the correction. PR #78 remains Draft/open pending migration-history reconciliation and authenticated user/Admin acceptance.
+- No production migration, merge, deployment, or Inbox announcement send occurred.
+
+Date: 2026-12-27
