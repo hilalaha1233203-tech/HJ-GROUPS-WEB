@@ -81,7 +81,7 @@ export async function handleUserInbox(request) {
           params: { select: 'id', user_id: 'eq.' + user.id, read_at: 'is.null' },
           headers: { Prefer: 'count=exact', 'Range-Unit': 'items', Range: '0-0' },
         });
-        const total = countResponse.headers.get('Content-Range')?.match(/\\/(\\d+)$/)?.[1];
+        const total = countResponse.headers.get('Content-Range')?.match(/\/(\d+)$/)?.[1];
         if (countResponse.ok && total != null) unreadCount = Number(total);
       } catch {
         // Keep the visible-page count as a graceful fallback if exact counting is unavailable.
