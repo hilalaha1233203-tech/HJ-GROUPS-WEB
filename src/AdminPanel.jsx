@@ -3462,7 +3462,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       <button type="button" className="secondary-btn" onClick={() => setContentGrantExpiryMinutes(60)} disabled={vipSaving}>1 hour</button>
                     </div>
                   </div>
-                  <label>Admin note (optional)
+                  <label>Reason shown in the user's Inbox (optional)
                     <input value={contentGrantNote} onChange={e=>setContentGrantNote(e.target.value)} maxLength={500} placeholder="Why is this access being granted?" disabled={vipSaving}/>
                   </label>
                 </div>
