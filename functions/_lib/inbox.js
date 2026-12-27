@@ -66,11 +66,13 @@ export async function handleUserInbox(request) {
   if (!rateLimit('inbox:' + user.id)) return jsonResponse(request, 429, { error: 'Too many inbox requests.' });
 
   if (request.method === 'GET') {
+    const requestedOffset = Number(new URL(request.url).searchParams.get('offset') || 0);
+    const offset = Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 && requestedOffset <= 10000 ? requestedOffset : 0;
     const rows = await supabaseJson('/rest/v1/user_inbox_messages', {
-      params: { select: 'id,message_type,title,body,metadata,created_at,read_at', user_id: 'eq.' + user.id, order: 'created_at.desc', limit: 50 },
+      params: { select: 'id,message_type,title,body,metadata,created_at,read_at', user_id: 'eq.' + user.id, order: 'created_at.desc', limit: 50, offset },
     });
     const messages = Array.isArray(rows) ? rows : [];
-    return jsonResponse(request, 200, { ok: true, messages, unreadCount: messages.filter((item) => !item.read_at).length });
+    return jsonResponse(request, 200, { ok: true, messages, hasMore: messages.length === 50, unreadCount: offset === 0 ? messages.filter((item) => !item.read_at).length : null });
   }
 
   if (request.method === 'PATCH') {
