@@ -34,6 +34,7 @@ test('authenticated inbox reads are filtered to the signed-in user', async () =>
   globalThis.fetch = async (url) => {
     const parsed = new URL(String(url))
     if (parsed.pathname === '/auth/v1/user') return new Response(JSON.stringify({ id: userId }), { status: 200 })
+    if (init.method === 'HEAD') return new Response(null, { status: 200, headers: { 'Content-Range': '0-0/7' } })
     queriedUrl = parsed.toString()
     return new Response(JSON.stringify([{ id: '33333333-3333-4333-8333-333333333333', title: 'VIP update', body: 'Granted', read_at: null }]), { status: 200 })
   }
@@ -41,7 +42,7 @@ test('authenticated inbox reads are filtered to the signed-in user', async () =>
     const response = await handleUserInbox(new Request('https://hj-groups-web.pages.dev/api/inbox', { headers: { Authorization: 'Bearer user-token' } }))
     const payload = await response.json()
     assert.equal(response.status, 200)
-    assert.equal(payload.unreadCount, 1)
+    assert.equal(payload.unreadCount, 7)
     assert.match(queriedUrl, new RegExp('user_id=eq\\.' + userId))
   } finally { globalThis.fetch = originalFetch }
 })
