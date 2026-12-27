@@ -31,7 +31,7 @@ test('inbox message writer validates recipient and stores only supplied public f
 test('authenticated inbox reads are filtered to the signed-in user', async () => {
   configureRuntime()
   let queriedUrl = ''
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async (url, init = {}) => {
     const parsed = new URL(String(url))
     if (parsed.pathname === '/auth/v1/user') return new Response(JSON.stringify({ id: userId }), { status: 200 })
     if (init.method === 'HEAD') return new Response(null, { status: 200, headers: { 'Content-Range': '0-0/7' } })
