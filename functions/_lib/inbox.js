@@ -72,7 +72,22 @@ export async function handleUserInbox(request) {
       params: { select: 'id,message_type,title,body,metadata,created_at,read_at', user_id: 'eq.' + user.id, order: 'created_at.desc', limit: 50, offset },
     });
     const messages = Array.isArray(rows) ? rows : [];
-    return jsonResponse(request, 200, { ok: true, messages, hasMore: messages.length === 50, unreadCount: offset === 0 ? messages.filter((item) => !item.read_at).length : null });
+    let unreadCount = null;
+    if (offset === 0) {
+      unreadCount = messages.filter((item) => !item.read_at).length;
+      try {
+        const countResponse = await supabaseRequest('/rest/v1/user_inbox_messages', {
+          method: 'HEAD',
+          params: { select: 'id', user_id: 'eq.' + user.id, read_at: 'is.null' },
+          headers: { Prefer: 'count=exact', 'Range-Unit': 'items', Range: '0-0' },
+        });
+        const total = countResponse.headers.get('Content-Range')?.match(/\\/(\\d+)$/)?.[1];
+        if (countResponse.ok && total != null) unreadCount = Number(total);
+      } catch {
+        // Keep the visible-page count as a graceful fallback if exact counting is unavailable.
+      }
+    }
+    return jsonResponse(request, 200, { ok: true, messages, hasMore: messages.length === 50, unreadCount });
   }
 
   if (request.method === 'PATCH') {
