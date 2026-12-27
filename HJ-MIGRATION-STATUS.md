@@ -2436,3 +2436,35 @@ Safety: this was a metadata-only read. No SQL execution, schema/data mutation, m
 - Unit tests: **279 passed, 0 failed**; Inbox unread-count regression tests passed.
 - Playwright Website Health #1593: **SKIPPED** because authenticated E2E secrets are unavailable. This does not verify signed-in Inbox/device flows.
 - PR #78 remains Draft. No migration apply, production deploy, or announcement send.
+
+
+## 2026-12-27 continuation — migration file reconciliation and Inbox regression review
+
+### Read-only local migration inventory
+- Read the current main migration directory and confirmed **35 local SQL files** against the **39 remote ledger entries** recorded above.
+- The 20261008 streaming-source end-state is represented locally by one consolidated file, `20261008110000_streaming_media_sources.sql`. It contains the `streaming_media_sources` table, `original_telegram_message_id`, `assembled_file_size`, and service-role-only grants/policy. The remote ledger records four separate versions (`20261008105419`, `20261008105514`, `20261008105641`, `20261008105742`). The local file appears to contain the final combined shape, but the remote migration SQL bodies are not available from the migration-list metadata, so exact per-version equivalence is NOT proven.
+- Analytics local files have timestamp/name drift from the remote ledger. Examples include local `20261002000500_add_user_activity_analytics.sql`, `20261002000600_refine_analytics_aggregates.sql`, `20261002000700_lock_analytics_rpc_to_service_role.sql`, `20261002000800_add_analytics_content_indexes.sql`, `20261002001000_grant_analytics_select_for_rls.sql`, and `20261002001100_fix_story_analytics_episode_relationship.sql`, versus remote versions `20261001183626` through `20261002023541`.
+- Local `20261003112000_lock_analytics_session_link_writes.sql` references `analytics_session_links` and adds the owner-scoped link function/policies, but no local migration file in the current directory visibly creates that table. Remote ledger entries `20261003045148 link_analytics_sessions_to_accounts` and `20261003045204 show_known_account_for_visitor_analytics` have no obvious one-to-one local filename.
+- Remote `20261007164551 harden_internal_push_dispatch_rls` also has no obvious one-to-one local migration filename. The local `20261003190000_web_push_notifications.sql` creates Web Push tables and policies, but its presence alone does not prove equivalence to that later hardening migration.
+- The local VIP grant file is `20261004030000_user_vip_grants.sql`, while the remote ledger records `20261004043525 user_vip_grants`; the later temporary content grant files match their remote versions exactly.
+- Conclusion: local SQL end-state similarities are useful clues, not proof that the migration history is safely repairable. Full mapping remains **NOT COMPLETE**. Do not rename, synthesize, placeholder, squash, repair, reset, or apply migrations until every remote version has exact SQL/history evidence and a reviewed mapping.
+
+### PR #78 review — preserve existing Web Push admin workflow
+- Latest PR #78 head remains `566ac7c1a44e7281ff6e297088fe37c03b82a318`; Quality Check #2046 is SUCCESS (279 passed, 0 failed); Playwright Website Health #1593 is SKIPPED because authenticated E2E secrets are unavailable.
+- A code review found that the new Inbox composer replaces `src/components/AdminNotificationCenter.jsx`'s existing Web Push notification composer and removes its existing targeting controls (notification-enabled users, story library/followers, inactive 30+ days).
+- Posted a PR review comment asking to preserve the existing Web Push composer/endpoint unchanged and add the Inbox announcement composer as a separate Admin section or mode. This is a functional regression to resolve before the PR is considered ready.
+- The GitHub review API rejected a REQUEST_CHANGES review because the connected account owns the PR; a COMMENT review was successfully posted instead.
+- PR #78 remains OPEN/DRAFT. No production migration, merge, deployment, user-wide announcement, or database write has occurred.
+
+### Latest PR workflow snapshot
+- PR #76 documentation branch head `9f1bea7c5ffb748113f14caeb74a5d615dbb03f4`: Quality Check SUCCESS.
+- PR #77 VIP player countdown head `5d68f7bd9c82364fce2d2052879771a341a0b095`: Quality Check SUCCESS; Playwright Website Health SKIPPED (authenticated E2E secrets unavailable).
+- PR #78 Inbox head `566ac7c1a44e7281ff6e297088fe37c03b82a318`: Quality Check SUCCESS; Playwright Website Health SKIPPED (authenticated E2E secrets unavailable).
+- CI success is code/build/unit verification only; it does not establish authenticated Admin, Inbox, VIP countdown, or real-device acceptance.
+
+### Preservation
+- No Supabase SQL, schema/data write, migration apply/history repair/reset, Telegram/MTProto request, R2 operation, production deployment, or Episode Analytics change was performed during this continuation.
+- No user announcement was sent. No Web Push behavior was changed in production.
+- PRs #76, #77, and #78 remain Draft/open; no merge is authorized by this documentation update.
+
+Date: 2026-12-27
