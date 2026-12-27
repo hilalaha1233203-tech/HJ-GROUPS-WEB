@@ -24,7 +24,7 @@ function cleanText(value, max) {
 }
 function safePath(value) {
   const path = String(value || '/').trim();
-  return path.startsWith('/') && !path.startsWith('//') && !path.includes('\\\\') && !/[\\r\\n]/.test(path) ? path.slice(0, 500) : '/';
+  return path.startsWith('/') && !path.startsWith('//') && !path.includes(String.fromCharCode(92)) && !/[\r\n]/.test(path) ? path.slice(0, 500) : '/';
 }
 
 export async function createUserInboxMessage(userId, { createdBy = null, type = 'account_update', title, body = '', metadata = {} } = {}) {
