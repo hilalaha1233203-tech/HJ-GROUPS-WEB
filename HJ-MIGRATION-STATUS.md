@@ -2311,3 +2311,24 @@ Date: 2026-12-27
 - Episode Analytics unchanged; Telegram session and originals untouched; no bulk episode migration or R2 cache warming.
 
 Date: 2026-12-27
+
+
+## 2026-12-27 continuation — Account Inbox Draft PR
+
+### PR #78 — persistent Account Inbox and VIP grant messages
+- PR #78, `feat(account): add persistent user inbox and VIP grant messages`, is OPEN/DRAFT and mergeable.
+- Branch: `feat/account-inbox-vip-remarks-20261227`.
+- Head SHA: `2f8936aa0c8fa2ed921baa34119b30e489f04463`.
+- Adds a private `user_inbox_messages` table migration with service-role-only access, authenticated user-scoped inbox reads/mark-read, and 50-message pagination.
+- Adds Account Inbox UI, unread login notice, older-message loading, and Admin all-user announcement composer (bounded to 5,000 registered non-anonymous accounts, batched writes).
+- VIP / temporary content grant and revoke actions create user-visible inbox messages. The Admin grant reason field is explicitly labeled as visible to the target user.
+- Quality Check run #2040: SUCCESS (lint, production build, unit tests, Pages route smoke tests and source sanity checks).
+- Playwright Website Health run #1590: SKIPPED because authenticated E2E secrets are unavailable.
+- Migration is Draft-only and has NOT been applied. Production deployment and user-wide announcement sends have NOT been performed.
+- Supabase migration-history drift remains unresolved; map the full remote migration ledger before applying any new migration.
+
+### Outstanding acceptance
+- Authenticated user login notice, Account Inbox read/mark-read, VIP reason delivery, range access/revoke notices, and Admin announcement need real device/admin-session acceptance.
+- Migration apply and production deployment remain blocked pending migration-history reconciliation and explicit owner approval.
+
+Date: 2026-12-27
