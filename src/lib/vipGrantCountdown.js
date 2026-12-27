@@ -39,3 +39,12 @@ export function getVipAccessCountdown({
   if (!expiries.length) return null
   return { kind: 'timed', expiresAt: Math.max(...expiries) }
 }
+
+
+export const MAX_VIP_EXPIRY_TIMER_DELAY_MS = 2147483647
+
+export function getVipExpiryTimerDelay(expiresAt, nowMs = Date.now()) {
+  const expiry = typeof expiresAt === 'number' ? expiresAt : Date.parse(expiresAt || '')
+  if (!Number.isFinite(expiry)) return null
+  return Math.min(Math.max(0, expiry - nowMs), MAX_VIP_EXPIRY_TIMER_DELAY_MS)
+}
