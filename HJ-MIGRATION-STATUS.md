@@ -2416,3 +2416,15 @@ Repository search confirms exact local SQL filenames for several critical entrie
 The Supabase Preview migration check still reports remote versions not found in the local migrations directory. Therefore the remote ledger is now captured, but full local-file-to-remote-version reconciliation is **NOT COMPLETE**. In particular, historical Analytics and four 20261008 streaming-source versions must each be matched to their exact SQL semantics before any CLI repair or migration operation.
 
 Safety: this was a metadata-only read. No SQL execution, schema/data mutation, migration-history repair, migration apply, reset, placeholder file, or production deployment was performed. The Inbox migration remains Draft-only and is not part of the remote ledger.
+
+
+## 2026-12-27 Inbox unread-count follow-up
+
+- PR #78 remains OPEN/DRAFT; latest branch head is `566ac7c1a44e7281ff6e297088fe37c03b82a318`.
+- Inbox unread count now requests the exact unread count using a bounded PostgREST HEAD/count request; the first 50 visible messages remain the paginated payload.
+- The regression test covers a page with one unread row and a total unread count of seven. Its mocked fetch now accepts the request init argument.
+- Quality Check #2043 failed lint due an over-escaped Content-Range regex; corrected in `d897a96`.
+- Quality Check #2044 then failed one test because the fetch mock omitted its init parameter; corrected in `566ac7c`.
+- Quality Check #2046 for the latest head is currently IN PROGRESS. Do not mark the unread-count fix verified until it completes successfully.
+- Playwright Website Health #1593 was SKIPPED because authenticated E2E credentials are unavailable.
+- No migration apply, production deployment, announcement send, or production schema/data write was performed.
