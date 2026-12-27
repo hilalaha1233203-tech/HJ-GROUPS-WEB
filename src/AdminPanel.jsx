@@ -908,7 +908,7 @@ function AdminPanel({
       await refreshVipAccess()
       setVipNote('')
       setVipExpiry('')
-      showToast(vipExpiry ? 'Timed VIP access granted.' : 'Lifetime VIP access granted.')
+      showToast(payload?.inboxDelivered === false ? 'VIP access granted, but the user inbox message could not be delivered.' : (vipExpiry ? 'Timed VIP access granted and inbox message sent.' : 'Lifetime VIP access granted and inbox message sent.'))
     } catch (error) {
       showToast(String(error?.message || 'VIP access could not be granted.'), 'error')
     } finally {
@@ -999,7 +999,7 @@ function AdminPanel({
       setContentGrantEpisodes('')
       setContentGrantEpisodeStart('')
       setContentGrantEpisodeEnd('')
-      showToast('Temporary content access granted.')
+      showToast(payload?.inboxDelivered === false ? 'Access granted, but the user inbox message could not be delivered.' : 'Temporary content access granted and inbox message sent.')
     } catch (error) {
       showToast(String(error?.message || 'Temporary access could not be granted.'), 'error')
     } finally { setVipSaving(false) }
@@ -3384,8 +3384,8 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                     </div>
                   </div>
                   <label>
-                    Admin note (optional)
-                    <input aria-label="VIP note" value={vipNote} maxLength={500} onChange={(event) => setVipNote(event.target.value)} disabled={vipSaving} placeholder="Reason / reference" />
+                    Reason shown in the user's Inbox (optional)
+                    <input aria-label="VIP note" value={vipNote} maxLength={500} onChange={(event) => setVipNote(event.target.value)} disabled={vipSaving} placeholder="Why is this access being granted?" />
                   </label>
                 </div>
                 <div className="admin-settings-actions">
@@ -3463,7 +3463,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                     </div>
                   </div>
                   <label>Admin note (optional)
-                    <input value={contentGrantNote} onChange={e=>setContentGrantNote(e.target.value)} maxLength={500} placeholder="Reason / reference" disabled={vipSaving}/>
+                    <input value={contentGrantNote} onChange={e=>setContentGrantNote(e.target.value)} maxLength={500} placeholder="Why is this access being granted?" disabled={vipSaving}/>
                   </label>
                 </div>
                 <div className="admin-settings-actions">
