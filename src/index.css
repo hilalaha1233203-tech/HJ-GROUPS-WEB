@@ -74,3 +74,36 @@ button:disabled { cursor: not-allowed; }
 .hj-runtime-error-card h1 { margin: 10px 0 8px; font-size: 22px; }
 .hj-runtime-error-card p { margin: 0 0 18px; color: #aeb3c9; word-break: break-word; }
 .hj-runtime-error-card button { border: 0; border-radius: 10px; padding: 11px 16px; background: #7c83ff; color: #fff; font-weight: 700; }
+
+
+/* HJ GROUPS persistent account inbox */
+.hj-account-inbox { margin-top: 24px; padding: 20px; border: 1px solid rgba(124,131,255,.2); border-radius: 18px; background: rgba(17,20,34,.88); color: #f4f5ff; }
+.hj-account-inbox-head { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:14px; }
+.hj-account-inbox-head small { color:#9da5ff; font-size:11px; font-weight:800; letter-spacing:.12em; }
+.hj-account-inbox-head h2 { margin:5px 0; font-size:22px; }
+.hj-account-inbox-head p { margin:0; color:#aeb3c9; font-size:13px; }
+.hj-inbox-count { flex-shrink:0; padding:6px 10px; border-radius:999px; background:rgba(124,131,255,.14); color:#c9ccff; font-size:12px; font-weight:700; }
+.hj-inbox-actions { display:flex; justify-content:flex-end; gap:8px; margin:10px 0; }
+.hj-inbox-list { display:grid; gap:10px; }
+.hj-inbox-message { padding:14px; border:1px solid rgba(255,255,255,.08); border-radius:13px; background:rgba(255,255,255,.025); }
+.hj-inbox-message.unread { border-color:rgba(124,131,255,.42); background:rgba(124,131,255,.075); }
+.hj-inbox-message-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.hj-inbox-message-head strong { font-size:14px; }
+.hj-inbox-message-head span { color:#aeb3ff; font-size:10px; font-weight:900; letter-spacing:.1em; }
+.hj-inbox-message p { margin:9px 0; color:#d3d6e6; font-size:13px; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+.hj-inbox-meta { display:block; margin-top:5px; color:#aeb3c9; font-size:11px; }
+.hj-inbox-message-foot { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:12px; color:#8f95aa; font-size:11px; }
+.hj-inbox-message-foot button { border:0; background:none; color:#aeb3ff; font-size:12px; font-weight:700; cursor:pointer; }
+.hj-inbox-empty { display:grid; justify-items:center; gap:7px; padding:28px 12px; color:#aeb3c9; text-align:center; }
+.hj-inbox-empty span { font-size:27px; }
+.hj-inbox-empty strong { color:#f4f5ff; }
+.hj-inbox-empty p { margin:0; font-size:12px; }
+.hj-inbox-login-notice { position:fixed; z-index:9998; top:calc(env(safe-area-inset-top, 0px) + 14px); right:14px; width:min(390px,calc(100vw - 28px)); box-sizing:border-box; padding:16px; border:1px solid rgba(124,131,255,.45); border-radius:16px; background:#141827; color:#f4f5ff; box-shadow:0 18px 55px rgba(0,0,0,.48); }
+.hj-inbox-login-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.hj-inbox-login-head strong { font-size:14px; }
+.hj-inbox-login-head button { border:0; background:none; color:#bfc4d9; font-size:22px; cursor:pointer; }
+.hj-inbox-login-notice p { margin:10px 0; color:#c4c9dc; font-size:13px; }
+.hj-inbox-login-preview { display:grid; gap:5px; padding:10px; border-radius:10px; background:rgba(255,255,255,.05); }
+.hj-inbox-login-preview strong { font-size:13px; }
+.hj-inbox-login-preview span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:#b7bdd0; font-size:12px; line-height:1.45; }
+@media (max-width:600px) { .hj-account-inbox { padding:15px; } .hj-inbox-login-notice { left:12px; right:12px; width:auto; } }
