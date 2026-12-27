@@ -9,6 +9,7 @@ import { handleTtsRequest, healthTts } from './_lib/tts.js';
 import { handleWebPush, handleWebPushUnsubscribe, handleAdminNotificationSend } from './_lib/webPush.js';
 import { handleAdminPlaywright } from './_lib/playwright.js';
 import { handleAdminUserExport } from './_lib/adminExport.js';
+import { handleUserInbox, handleAdminInboxSend } from './_lib/inbox.js';
 
 function health(request) {
   const env=globalThis.__HJ_RUNTIME_ENV || {};
@@ -43,6 +44,8 @@ async function route(request) {
   if(path==='/api/admin/playwright') return handleAdminPlaywright(request);
   if(path==='/api/admin/vip-access') return handleVipAdmin(request);
   if(path==='/api/vip-access') return handleVipSelf(request);
+  if(path==='/api/inbox') return handleUserInbox(request);
+  if(path==='/api/admin/inbox/send') return handleAdminInboxSend(request);
   if(path==='/api/admin/notifications/send') return handleAdminNotificationSend(request);
   if(path==='/api/push/subscribe/remove') return handleWebPushUnsubscribe(request);
   const push=await handleWebPush(request); if(push) return push;
