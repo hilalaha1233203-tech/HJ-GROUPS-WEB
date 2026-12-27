@@ -33,9 +33,12 @@ export default function AccountInbox({ user, mode = 'page', onOpen }) {
       loadedForRef.current = user.id
     } catch (loadError) { setError(String(loadError?.message || 'Inbox could not be loaded.')) }
     finally { setBusy(false) }
-  }, [user?.id, mode])
+  }, [user, mode])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load() }, 0)
+    return () => window.clearTimeout(timer)
+  }, [load])
 
   const markRead = async (ids) => {
     if (!ids.length || !user?.id) return
