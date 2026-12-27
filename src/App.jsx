@@ -32,7 +32,7 @@ import {
   saveUnlockedAdUntil,
 } from './lib/accessControl'
 import { getActiveUnlockExpiry, formatUnlockTimeRemaining } from './lib/unlockCountdown.js'
-import { getVipAccessCountdown } from './lib/vipGrantCountdown.js'
+import { getVipAccessCountdown, getVipExpiryTimerDelay } from './lib/vipGrantCountdown.js'
 
 import {
   downloadStorageFile,
@@ -3706,12 +3706,13 @@ export function App() {
     // Re-check in bounded chunks so long VIP grants do not expire immediately.
     let timer = null
     const checkExpiry = () => {
-      const remaining = expiry - Date.now()
-      if (remaining <= 0) {
+      const delay = getVipExpiryTimerDelay(expiry)
+      if (delay === null) return
+      if (delay <= 0) {
         setHasVipAccess(false)
         return
       }
-      timer = window.setTimeout(checkExpiry, Math.min(remaining, 2147483647))
+      timer = window.setTimeout(checkExpiry, delay)
     }
     checkExpiry()
     return () => { if (timer !== null) window.clearTimeout(timer) }
