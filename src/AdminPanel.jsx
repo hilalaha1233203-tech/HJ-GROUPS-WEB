@@ -3350,7 +3350,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   <div><small>USER ENTITLEMENTS</small><h3>⭐ Give VIP Access to a User</h3></div>
                   <span>👑</span>
                 </div>
-                <p className="admin-settings-note">Select a registered user and grant VIP access without creating a payment purchase. The grant is stored server-side and enforced by the protected media server. Leave expiry empty for lifetime VIP until manually revoked.</p>
+                <p className="admin-settings-note">Select a registered user and grant VIP access without creating a payment purchase. The reason entered below is delivered to that user's Account Inbox. Leave expiry empty for lifetime VIP until manually revoked.</p>
                 <div className="admin-settings-form-grid">
                   <label className="admin-settings-span-2">
                     Find registered user (name / email)
@@ -3417,7 +3417,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
 
               <div className="admin-settings-card admin-settings-wide">
                 <div className="admin-settings-card-head"><div><small>USER ENTITLEMENTS</small><h3>⏱ Temporary Content Access</h3></div><span>🔓</span></div>
-                <p className="admin-settings-note">Choose a content category first, then grant the whole category, one story/book, individual episodes, or an inclusive episode range. All grants expire automatically and can be revoked with an audit record.</p>
+                <p className="admin-settings-note">Choose a content category first, then grant the whole category, one story/book, individual episodes, or an inclusive episode range. The reason below is delivered to the user's Inbox. All grants expire automatically and can be revoked with an audit record.</p>
                 <div className="admin-settings-form-grid">
                   <label>Content category
                     <select value={contentGrantType} onChange={e=>{const next=e.target.value;setContentGrantType(next);setContentGrantScope(next==='all'?'all':'type');setContentGrantStoryId('');setContentGrantEpisodes('');setContentGrantEpisodeStart('');setContentGrantEpisodeEnd('')}} disabled={vipSaving}>
