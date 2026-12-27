@@ -9,23 +9,26 @@ function formatDate(value) {
 export default function AccountInbox({ user, mode = 'page', onOpen }) {
   const [messages, setMessages] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [popupVisible, setPopupVisible] = useState(false)
   const loadedForRef = useRef('')
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (offset = 0) => {
     if (!user?.id) { loadedForRef.current = ''; setPopupVisible(false); return }
     setBusy(true)
     setError('')
     try {
       const { data: { session } = {} } = await supabase.auth.getSession()
       if (!session?.access_token) throw new Error('Sign in to view your inbox.')
-      const response = await fetch('/api/inbox', { headers: { Authorization: 'Bearer ' + session.access_token }, cache: 'no-store' })
+      const response = await fetch('/api/inbox?offset=' + String(offset), { headers: { Authorization: 'Bearer ' + session.access_token }, cache: 'no-store' })
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(payload.error || 'Inbox could not be loaded.')
-      setMessages(Array.isArray(payload.messages) ? payload.messages : [])
-      setUnreadCount(Number(payload.unreadCount) || 0)
+      const pageMessages = Array.isArray(payload.messages) ? payload.messages : []
+      setMessages((current) => offset > 0 ? [...current, ...pageMessages] : pageMessages)
+      setHasMore(payload.hasMore === true)
+      if (offset === 0) setUnreadCount(Number(payload.unreadCount) || 0)
       if (mode === 'popup' && loadedForRef.current !== user.id && Number(payload.unreadCount) > 0) setPopupVisible(true)
       loadedForRef.current = user.id
     } catch (loadError) { setError(String(loadError?.message || 'Inbox could not be loaded.')) }
@@ -66,7 +69,7 @@ export default function AccountInbox({ user, mode = 'page', onOpen }) {
     <section className="hj-account-inbox" aria-labelledby="hj-account-inbox-title">
       <div className="hj-account-inbox-head"><div><small>ACCOUNT MESSAGES</small><h2 id="hj-account-inbox-title">📬 Inbox</h2><p>VIP access updates and important HJ GROUPS announcements.</p></div><div className="hj-inbox-count">{unreadCount} unread</div></div>
       {error && <p className="auth-error" role="alert">{error}</p>}
-      <div className="hj-inbox-actions"><button type="button" className="secondary-btn" onClick={() => void load()} disabled={busy}>{busy ? 'Refreshing…' : '↻ Refresh'}</button></div>
+      <div className="hj-inbox-actions"><button type="button" className="secondary-btn" onClick={() => void load(0)} disabled={busy}>{busy ? 'Refreshing…' : '↻ Refresh'}</button></div>
       {busy && !messages.length ? <p className="hj-inbox-empty">Loading messages…</p> : messages.length ? (
         <div className="hj-inbox-list">
           {messages.map((item) => (
@@ -81,6 +84,7 @@ export default function AccountInbox({ user, mode = 'page', onOpen }) {
           ))}
         </div>
       ) : <div className="hj-inbox-empty"><span>📭</span><strong>Your inbox is clear</strong><p>New VIP access messages and announcements will appear here.</p></div>}
+      {hasMore && <div className="hj-inbox-actions"><button type="button" className="secondary-btn" onClick={() => void load(messages.length)} disabled={busy}>{busy ? 'Loading…' : 'Load older messages'}</button></div>}
     </section>
   )
 }
