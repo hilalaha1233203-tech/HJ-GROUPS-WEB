@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../supabase'
 
-export default function AdminNotificationCenter() {
+export default function AdminInboxAnnouncementCenter() {
   const [kind, setKind] = useState('announcement')
   const [title, setTitle] = useState('')
   const [message, setMessage] = useState('')
