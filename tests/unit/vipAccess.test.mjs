@@ -67,7 +67,7 @@ test('temporary episode input rejects malformed, descending, and over-200 select
 })
 
 
-import { getVipAccessCountdown } from '../../src/lib/vipGrantCountdown.js'
+import { getVipAccessCountdown, getVipExpiryTimerDelay, MAX_VIP_EXPIRY_TIMER_DELAY_MS } from '../../src/lib/vipGrantCountdown.js'
 
 test('VIP player countdown reports lifetime global grants', () => {
   assert.deepEqual(getVipAccessCountdown({ hasVipAccess: true }), { kind: 'lifetime', expiresAt: null })
@@ -90,4 +90,14 @@ test('VIP player countdown ignores unrelated, revoked, and expired grants', () =
     { scope_type: 'story', content_type: 'audio', story_id: 99, starts_at: '2026-12-27T10:00:00.000Z', expires_at: '2026-12-27T14:00:00.000Z' }
   ]
   assert.equal(getVipAccessCountdown({ contentGrants: grants, contentType: 'audio', storyId: 42, episodeNumber: 1105, nowMs: Date.parse('2026-12-27T11:00:00.000Z') }), null)
+})
+
+
+test('VIP expiry timers cap long grants to the browser-safe 32-bit delay', () => {
+  const now = Date.parse('2026-12-27T00:00:00.000Z')
+  const fortyDays = now + 40 * 24 * 60 * 60 * 1000
+  assert.equal(getVipExpiryTimerDelay(fortyDays, now), MAX_VIP_EXPIRY_TIMER_DELAY_MS)
+  assert.equal(getVipExpiryTimerDelay(now + 5000, now), 5000)
+  assert.equal(getVipExpiryTimerDelay(now - 1, now), 0)
+  assert.equal(getVipExpiryTimerDelay('not-a-date', now), null)
 })
