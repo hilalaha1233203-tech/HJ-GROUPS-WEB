@@ -48,13 +48,14 @@ export async function createUserInboxMessage(userId, { createdBy = null, type = 
 
 async function listRegisteredUsers() {
   const users = [];
-  for (let page = 1; page <= 5; page += 1) {
+  for (let page = 1; page <= 6; page += 1) {
     const batch = await supabaseJson('/auth/v1/admin/users', { params: { page, per_page: 1000 } });
     const items = Array.isArray(batch?.users) ? batch.users : [];
+    if (page === 6 && items.length) throw new Error('User audience exceeds the 5,000-account safe send limit. Narrow the audience before sending.');
     users.push(...items.filter((item) => item?.id && !item.deleted_at && item.is_anonymous !== true));
     if (items.length < 1000) return users;
   }
-  throw new Error('User audience exceeds the 5,000-account safe send limit. Narrow the audience before sending.');
+  return users;
 }
 
 export async function handleUserInbox(request) {
