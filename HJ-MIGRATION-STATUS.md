@@ -2478,3 +2478,25 @@ Date: 2026-12-27
 - No production migration, merge, deployment, or Inbox announcement send occurred.
 
 Date: 2026-12-27
+
+
+## 2026-12-27 continuation — latest PR CI and Inbox code review
+
+### Current open Draft PRs (fresh GitHub refresh)
+- PR #76 documentation branch head: d0c4d81c05a4620d376ba61d2051579ba7a1ee1a; Quality Check run #2053: SUCCESS.
+- PR #77 VIP player countdown head: 5d68f7bd9c82364fce2d2052879771a341a0b095; Quality Check run #2034: SUCCESS; Playwright Website Health #1585: SKIPPED (authenticated E2E secrets unavailable).
+- PR #78 persistent Inbox head: 641c449c9d70aa2726a5870b5fba2bc6f020c03c; Quality Check run #2051: SUCCESS; Playwright Website Health #1595: SKIPPED (authenticated E2E secrets unavailable).
+- PRs #76, #77, and #78 remain OPEN/DRAFT. No merge or production deploy is authorized by this status update.
+
+### PR #78 follow-up source review
+- Confirmed the existing Admin Web Push component is restored as a separate component; Inbox announcement composer is mounted alongside it. The prior Web Push replacement regression is corrected in the current PR head.
+- Inbox API reads and marks messages using the authenticated user's ID as a server-side PostgREST filter; PATCH also limits updates to unread rows. Admin announcement delivery is admin-checked, excludes anonymous/deleted accounts, uses a 5,000-account cap and 100-row batches, and constrains destination links to local paths.
+- VIP grant/revoke actions create user-facing Inbox messages after the grant operation; inboxDelivered is returned separately so an Inbox notification failure does not silently claim delivery.
+- The new 20261227090000_user_inbox_messages.sql migration is still Draft-only and unapplied. Authenticated device/admin acceptance remains outstanding. Source review and CI are not substitutes for real account acceptance.
+
+### Current verification boundaries
+- Quality Check success establishes static/unit/build/route-smoke checks only. Authenticated Inbox, VIP timer, Admin grant/revoke, and real-device behavior remain unverified because authenticated Playwright runs were skipped.
+- Supabase remote migration ledger still has 39 entries while the local inventory has 36 SQL files. Exact historical mapping for Analytics, Web Push hardening, VIP grant timestamp drift, and the four split streaming-source versions remains incomplete. Do not repair migration history, apply the Inbox migration, reset, or create placeholder files until exact historical SQL equivalence is established.
+- No Supabase SQL execution, production schema/data write, Telegram/MTProto operation, R2 operation, Episode Analytics change, production deployment, or user announcement send occurred during this continuation.
+
+Date: 2026-12-27
