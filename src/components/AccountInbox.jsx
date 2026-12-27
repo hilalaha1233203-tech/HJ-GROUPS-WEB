@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 
 function formatDate(value) {
@@ -12,7 +12,7 @@ export default function AccountInbox({ user, mode = 'page', onOpen }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [popupVisible, setPopupVisible] = useState(false)
-  const [loadedFor, setLoadedFor] = useState('')
+  const loadedForRef = useRef('')
 
   const load = useCallback(async () => {
     if (!user?.id) return
@@ -26,11 +26,11 @@ export default function AccountInbox({ user, mode = 'page', onOpen }) {
       if (!response.ok) throw new Error(payload.error || 'Inbox could not be loaded.')
       setMessages(Array.isArray(payload.messages) ? payload.messages : [])
       setUnreadCount(Number(payload.unreadCount) || 0)
-      if (mode === 'popup' && loadedFor !== user.id && Number(payload.unreadCount) > 0) setPopupVisible(true)
-      setLoadedFor(user.id)
+      if (mode === 'popup' && loadedForRef.current !== user.id && Number(payload.unreadCount) > 0) setPopupVisible(true)
+      loadedForRef.current = user.id
     } catch (loadError) { setError(String(loadError?.message || 'Inbox could not be loaded.')) }
     finally { setBusy(false) }
-  }, [user?.id, mode, loadedFor])
+  }, [user?.id, mode])
 
   useEffect(() => { void load() }, [load])
 
