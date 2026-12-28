@@ -80,7 +80,7 @@ export default function AccountInbox({ user, mode = 'page', onOpen }) {
               <div className="hj-inbox-message-head"><strong>{item.title}</strong>{!item.read_at && <span>NEW</span>}</div>
               <p>{item.body}</p>
               {item.metadata?.accessSummary && <small className="hj-inbox-meta">Access: {item.metadata.accessSummary}</small>}
-              {item.metadata?.expiresAt && <small className="hj-inbox-meta">{item.metadata.lifetime ? 'Lifetime access' : 'Access expiry: ' + formatDate(item.metadata.expiresAt)}</small>}
+              {(item.metadata?.lifetime || item.metadata?.expiresAt) && <small className="hj-inbox-meta">{item.metadata.lifetime ? 'Lifetime access' : 'Access expiry: ' + formatDate(item.metadata.expiresAt)}</small>}
               {item.metadata?.targetUrl && <small className="hj-inbox-meta"><button type="button" onClick={() => window.location.assign(item.metadata.targetUrl)}>Open related page →</button></small>}
               <div className="hj-inbox-message-foot"><time>{formatDate(item.created_at)}</time>{!item.read_at && <button type="button" onClick={() => void markRead([item.id])}>Mark as read</button>}</div>
             </article>
