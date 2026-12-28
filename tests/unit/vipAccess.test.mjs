@@ -101,3 +101,32 @@ test('VIP expiry timers cap long grants to the browser-safe 32-bit delay', () =>
   assert.equal(getVipExpiryTimerDelay(now - 1, now), 0)
   assert.equal(getVipExpiryTimerDelay('not-a-date', now), null)
 })
+
+
+test('VIP player countdown matches story, content-type, all-content, and exact-episode grants', () => {
+  const nowMs = Date.parse('2026-12-27T11:00:00.000Z')
+  const grants = [
+    { scope_type: 'story', content_type: 'book', story_id: 7, starts_at: '2026-12-27T10:00:00.000Z', expires_at: '2026-12-27T14:00:00.000Z' },
+    { scope_type: 'type', content_type: 'video', starts_at: '2026-12-27T10:00:00.000Z', expires_at: '2026-12-27T15:00:00.000Z' },
+    { scope_type: 'all', starts_at: '2026-12-27T10:00:00.000Z', expires_at: '2026-12-27T16:00:00.000Z' },
+    { scope_type: 'episodes', content_type: 'audio', story_id: 42, episode_numbers: [1001, 1002], starts_at: '2026-12-27T10:00:00.000Z', expires_at: '2026-12-27T17:00:00.000Z' },
+  ]
+
+  assert.deepEqual(getVipAccessCountdown({ contentGrants: grants, contentType: 'book', storyId: 7, episodeNumber: 1, nowMs }), { kind: 'timed', expiresAt: Date.parse('2026-12-27T16:00:00.000Z') })
+  assert.deepEqual(getVipAccessCountdown({ contentGrants: grants, contentType: 'video', storyId: 9, episodeNumber: 1, nowMs }), { kind: 'timed', expiresAt: Date.parse('2026-12-27T16:00:00.000Z') })
+  assert.deepEqual(getVipAccessCountdown({ contentGrants: grants, contentType: 'audio', storyId: 42, episodeNumber: 1002, nowMs }), { kind: 'timed', expiresAt: Date.parse('2026-12-27T17:00:00.000Z') })
+})
+
+test('VIP player countdown selects the latest expiry among overlapping active grants', () => {
+  const nowMs = Date.parse('2026-12-27T11:00:00.000Z')
+  const grants = [
+    { scope_type: 'story', content_type: 'audio', story_id: 42, starts_at: '2026-12-27T10:00:00.000Z', expires_at: '2026-12-27T13:00:00.000Z' },
+    { scope_type: 'range', content_type: 'audio', story_id: 42, episode_start_number: 1000, episode_end_number: 1010, starts_at: '2026-12-27T10:00:00.000Z', expires_at: '2026-12-27T15:00:00.000Z' },
+  ]
+  assert.deepEqual(getVipAccessCountdown({ contentGrants: grants, contentType: 'audio', storyId: 42, episodeNumber: 1005, nowMs }), { kind: 'timed', expiresAt: Date.parse('2026-12-27T15:00:00.000Z') })
+})
+
+test('VIP player countdown ignores grants that have not started yet', () => {
+  const grants = [{ scope_type: 'all', starts_at: '2026-12-27T12:00:00.000Z', expires_at: '2026-12-27T16:00:00.000Z' }]
+  assert.equal(getVipAccessCountdown({ contentGrants: grants, contentType: 'audio', storyId: 42, episodeNumber: 1, nowMs: Date.parse('2026-12-27T11:00:00.000Z') }), null)
+})
