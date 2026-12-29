@@ -16,14 +16,14 @@ test('inbox message writer validates recipient and stores only supplied public f
   let request
   globalThis.fetch = async (url, init) => { request = { url: String(url), init }; return new Response(null, { status: 201 }) }
   try {
-    const response = await createUserInboxMessage(userId, { title: 'VIP access granted', body: 'Access approved for your support.', metadata: { accessSummary: 'Audio episodes 1101–1110' } })
+    const response = await createUserInboxMessage(userId, { title: 'VIP access granted', body: 'Access approved for your support.', metadata: { accessSummary: 'Audio episodes 1101–1110', expiresAt: null, lifetime: true } })
     assert.equal(response.status, 201)
     assert.match(request.url, /\/rest\/v1\/user_inbox_messages$/)
     const saved = JSON.parse(request.init.body)
     assert.equal(saved.user_id, userId)
     assert.equal(saved.title, 'VIP access granted')
     assert.equal(saved.body, 'Access approved for your support.')
-    assert.deepEqual(saved.metadata, { accessSummary: 'Audio episodes 1101–1110' })
+    assert.deepEqual(saved.metadata, { accessSummary: 'Audio episodes 1101–1110', expiresAt: null, lifetime: true })
     await assert.rejects(() => createUserInboxMessage('not-a-uuid', { title: 'Invalid recipient' }), /Invalid inbox recipient/)
   } finally { globalThis.fetch = originalFetch }
 })
