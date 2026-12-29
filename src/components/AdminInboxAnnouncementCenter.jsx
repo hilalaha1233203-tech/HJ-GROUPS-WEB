@@ -10,16 +10,22 @@ export default function AdminInboxAnnouncementCenter() {
   const [result, setResult] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
+  const [partialFailure, setPartialFailure] = useState(false)
 
   const updateDraft = (setter, value) => {
     setter(value)
     setConfirming(false)
     setConfirmed(false)
     setResult('')
+    if (!partialFailure) setPartialFailure(false)
   }
 
   const review = () => {
     setResult('')
+    if (partialFailure) {
+      setResult('A previous announcement was partially delivered. Refresh this Admin page and verify the delivery before starting another announcement.')
+      return
+    }
     if (!title.trim() || !message.trim()) {
       setResult('Enter a title and message before reviewing.')
       return
@@ -37,7 +43,15 @@ export default function AdminInboxAnnouncementCenter() {
       if (!session?.access_token) throw new Error('Admin session is required.')
       const response = await fetch('/api/admin/inbox/send', { method: 'POST', headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, title, message, targetUrl }) })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error || 'Inbox announcement failed.')
+      if (!response.ok) {
+        if (Number(data.sent) > 0) {
+          setPartialFailure(true)
+          setConfirming(false)
+          setConfirmed(false)
+          throw new Error(data.error || ('Announcement partially delivered to ' + data.sent + ' accounts. Refresh this Admin page and verify delivery before sending anything else.'))
+        }
+        throw new Error(data.error || 'Inbox announcement failed.')
+      }
       setResult('✓ Inbox message delivered to ' + data.sent + ' of ' + data.targetedUsers + ' accounts.')
       setTitle('')
       setMessage('')
@@ -76,7 +90,7 @@ export default function AdminInboxAnnouncementCenter() {
           <button type="button" className="admin-submit" onClick={send} disabled={busy || !confirmed}>{busy ? 'Sending…' : 'Confirm & send to all users'}</button>
         </div>
       ) : (
-        <button type="button" className="admin-submit" onClick={review} disabled={busy}>Review announcement</button>
+        <button type="button" className="admin-submit" onClick={review} disabled={busy || partialFailure}>Review announcement</button>
       )}
     </div>
   )
