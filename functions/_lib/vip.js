@@ -1,4 +1,5 @@
 import { normalizeContentGrantTargetId } from '../../src/lib/contentGrantIds.js'
+import { createUserInboxMessage } from './inbox.js'
 import {
   authenticateUser,
   isAdminUser,
@@ -8,6 +9,16 @@ import {
   supabaseRequest,
   validUuid,
 } from './runtime.js';
+
+async function notifyUserInbox(userId, payload) {
+  try {
+    const response = await createUserInboxMessage(userId, payload)
+    return response.ok
+  } catch (error) {
+    console.error('VIP inbox delivery failed:', String(error?.message || error).slice(0, 180))
+    return false
+  }
+}
 
 function futureExpiry(value) {
   if (value == null || value === '') return null;
@@ -254,7 +265,15 @@ export async function handleVipAdmin(request) {
         headers: { Prefer: 'return=representation' },
       });
       if (!result.ok) return jsonResponse(request, 500, { error: 'Unable to save temporary content access.' });
-      return jsonResponse(request, 200, { ok: true, action: 'content_granted', userId, expiresAt });
+      const accessSummary = scopeType === 'all' ? 'All content' : scopeType === 'type' ? 'All ' + normalizedType : scopeType === 'story' ? normalizedType + ' story / book' : scopeType === 'episodes' ? normalizedType + ' episodes ' + episodeNumbers.join(', ') : normalizedType + ' episodes ' + episodeStartNumber + '–' + episodeEndNumber;
+      const inboxDelivered = await notifyUserInbox(userId, {
+        createdBy: user.id,
+        type: 'vip_access_granted',
+        title: 'Temporary VIP access granted',
+        body: note || 'The HJ GROUPS team has granted temporary access to selected content.',
+        metadata: { accessSummary, expiresAt, targetUrl: '/' },
+      });
+      return jsonResponse(request, 200, { ok: true, action: 'content_granted', userId, expiresAt, inboxDelivered });
     }
 
     if (action === 'revoke_content') {
@@ -269,7 +288,10 @@ export async function handleVipAdmin(request) {
       if (!response.ok) return jsonResponse(request, 500, { error: 'Unable to revoke temporary access.' });
       const revokedRows = await response.json().catch(() => []);
       if (!Array.isArray(revokedRows) || !revokedRows.length) return jsonResponse(request, 404, { error: 'Active temporary grant was not found.' });
-      return jsonResponse(request, 200, { ok: true, action: 'content_revoked', grantId });
+      const revoked = revokedRows[0];
+      const accessSummary = revoked.scope_type === 'range' ? revoked.content_type + ' episodes ' + revoked.episode_start_number + '–' + revoked.episode_end_number : revoked.scope_type === 'episodes' ? revoked.content_type + ' episodes' : revoked.scope_type === 'story' ? revoked.content_type + ' story / book' : revoked.scope_type === 'type' ? 'All ' + revoked.content_type : 'All content';
+      const inboxDelivered = await notifyUserInbox(userId, { createdBy: user.id, type: 'vip_access_revoked', title: 'Temporary access revoked', body: 'The temporary access previously granted to this content has been revoked.', metadata: { accessSummary, targetUrl: '/' } });
+      return jsonResponse(request, 200, { ok: true, action: 'content_revoked', grantId, inboxDelivered });
     }
 
     if (action === 'grant') {
@@ -287,7 +309,14 @@ export async function handleVipAdmin(request) {
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
       });
       if (!result.ok) return jsonResponse(request, 500, { error: 'Unable to save VIP grant.' });
-      return jsonResponse(request, 200, { ok: true, action: 'granted', userId, expiresAt });
+      const inboxDelivered = await notifyUserInbox(userId, {
+        createdBy: user.id,
+        type: 'vip_access_granted',
+        title: 'VIP access granted',
+        body: note || 'The HJ GROUPS team has granted VIP access to your account.',
+        metadata: { accessSummary: 'Full account VIP access', expiresAt, lifetime: !expiresAt, targetUrl: '/' },
+      });
+      return jsonResponse(request, 200, { ok: true, action: 'granted', userId, expiresAt, inboxDelivered });
     }
 
     if (action === 'revoke') {
@@ -296,7 +325,8 @@ export async function handleVipAdmin(request) {
         params: { user_id: 'eq.' + userId },
       });
       if (!response.ok) return jsonResponse(request, 500, { error: 'Unable to revoke VIP grant.' });
-      return jsonResponse(request, 200, { ok: true, action: 'revoked', userId });
+      const inboxDelivered = await notifyUserInbox(userId, { createdBy: user.id, type: 'vip_access_revoked', title: 'VIP access revoked', body: 'VIP access previously granted to your account has been revoked.', metadata: { accessSummary: 'Full account VIP access', targetUrl: '/' } });
+      return jsonResponse(request, 200, { ok: true, action: 'revoked', userId, inboxDelivered });
     }
 
     return jsonResponse(request, 400, { error: 'Unsupported VIP action.' });

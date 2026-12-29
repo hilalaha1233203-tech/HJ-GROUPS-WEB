@@ -19,6 +19,7 @@ import { applyAppearanceToDocument } from './lib/appearance.js'
 import PaymentModal from './components/PaymentModal'
 import PasswordInput from './components/PasswordInput'
 import WebPushPrompt from './components/WebPushPrompt'
+import AccountInbox from './components/AccountInbox'
 import CoverImage from './components/CoverImage.jsx'
 import { syncStoryLibrary } from './lib/webPush'
 
@@ -32,7 +33,6 @@ import {
   saveUnlockedAdUntil,
 } from './lib/accessControl'
 import { getActiveUnlockExpiry, formatUnlockTimeRemaining } from './lib/unlockCountdown.js'
-import { getVipAccessCountdown, getVipExpiryTimerDelay } from './lib/vipGrantCountdown.js'
 
 import {
   downloadStorageFile,
@@ -967,27 +967,6 @@ const installEdgeTtsSpeechBridge = () => {
   }
 }
 
-function VipAccessCountdown({ hasVipAccess, vipAccessExpiresAt, contentGrants, contentType, storyId, episodeNumber }) {
-  const [now, setNow] = useState(() => Date.now())
-  const access = getVipAccessCountdown({ hasVipAccess, vipAccessExpiresAt, contentGrants, contentType, storyId, episodeNumber, nowMs: now })
-
-  useEffect(() => {
-    if (access?.kind !== 'timed') return undefined
-    const timer = window.setInterval(() => {
-      const nextNow = Date.now()
-      setNow(nextNow)
-      if (nextNow >= access.expiresAt) window.clearInterval(timer)
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [access?.kind, access?.expiresAt])
-
-  if (!access) return null
-  const remaining = access.kind === 'lifetime' ? 'LIFETIME' : formatUnlockTimeRemaining(access.expiresAt, now)
-  if (!remaining) return null
-
-  return <small className="episode-unlock-countdown vip-access-countdown" aria-live="off">👑 VIP ACCESS · {remaining === 'LIFETIME' ? remaining : `${remaining} remaining`}</small>
-}
-
 function EpisodeUnlockCountdown({ adsKey }) {
   const [now, setNow] = useState(() => Date.now())
   const storedExpiry = getActiveUnlockExpiry(adsKey)
@@ -1288,7 +1267,6 @@ export function App() {
 
   const [purchasedStoryIds, setPurchasedStoryIds] = useState(new Set())
   const [hasVipAccess, setHasVipAccess] = useState(false)
-  const [vipAccessExpiresAt, setVipAccessExpiresAt] = useState(null)
   const [temporaryContentGrants, setTemporaryContentGrants] = useState([])
   const [contentAccessSettings, setContentAccessSettings] = useState(() => loadCachedContentAccessSettings())
   const [accountSettings, setAccountSettings] = useState(DEFAULT_ACCOUNT_SETTINGS)
@@ -3583,20 +3561,18 @@ export function App() {
     if (!user) {
       setPurchasedStoryIds(new Set())
       setHasVipAccess(false)
-      setVipAccessExpiresAt(null)
       setTemporaryContentGrants([])
       return
     }
 
     let mounted = true
     setHasVipAccess(false)
-    setVipAccessExpiresAt(null)
     setTemporaryContentGrants([])
     const fetchVipAccess = async () => {
       try {
         const { data: { session } = {} } = await supabase.auth.getSession()
         if (!session?.access_token) {
-          if (mounted) { setHasVipAccess(false); setVipAccessExpiresAt(null); setTemporaryContentGrants([]) }
+          if (mounted) { setHasVipAccess(false); setTemporaryContentGrants([]) }
           return
         }
         const response = await fetch('/api/vip-access', {
@@ -3607,11 +3583,10 @@ export function App() {
         const payload = await response.json().catch(() => null)
         if (mounted) {
           setHasVipAccess(response.ok && payload?.active === true)
-          setVipAccessExpiresAt(response.ok && payload?.active === true ? payload?.expiresAt || null : null)
           setTemporaryContentGrants(response.ok && Array.isArray(payload?.contentGrants) ? payload.contentGrants : [])
         }
       } catch (error) {
-        if (mounted) { setHasVipAccess(false); setVipAccessExpiresAt(null); setTemporaryContentGrants([]) }
+        if (mounted) { setHasVipAccess(false); setTemporaryContentGrants([]) }
         console.warn('Could not verify VIP access:', error)
       }
     }
@@ -3696,27 +3671,6 @@ export function App() {
       window.removeEventListener('focus', fetchVipAccess)
     }
   }, [user])
-
-  useEffect(() => {
-    if (!hasVipAccess || !vipAccessExpiresAt) return undefined
-    const expiry = Date.parse(vipAccessExpiresAt)
-    if (!Number.isFinite(expiry)) return undefined
-
-    // Browser timers clamp/overflow delays above the signed 32-bit limit (~24.8 days).
-    // Re-check in bounded chunks so long VIP grants do not expire immediately.
-    let timer = null
-    const checkExpiry = () => {
-      const delay = getVipExpiryTimerDelay(expiry)
-      if (delay === null) return
-      if (delay <= 0) {
-        setHasVipAccess(false)
-        return
-      }
-      timer = window.setTimeout(checkExpiry, delay)
-    }
-    checkExpiry()
-    return () => { if (timer !== null) window.clearTimeout(timer) }
-  }, [hasVipAccess, vipAccessExpiresAt])
 
   /* =======================================================
      TELEGRAM-BACKED CONTENT (cached public catalog)
@@ -10682,6 +10636,7 @@ export function App() {
               <span>Paper/Sepia modes · Zoom · Read Aloud · Voices</span>
             </button>
           </div>
+          <AccountInbox user={user} mode="page" />
         </main>
       )}
 
@@ -10702,6 +10657,8 @@ export function App() {
       {/* =====================================================
          FOOTER
       ===================================================== */}
+
+      {loggedIn && <AccountInbox user={user} mode="popup" onOpen={() => { setPage('account'); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />}
 
       <footer className="footer">
         <img
@@ -10774,7 +10731,6 @@ export function App() {
                   nowPlaying.subtitle
                 }
               </span>
-              {nowPlaying.kind === 'episode' && currentEpisode && <VipAccessCountdown hasVipAccess={hasVipAccess} vipAccessExpiresAt={vipAccessExpiresAt} contentGrants={temporaryContentGrants} contentType={currentEpisode.type === 'video' ? 'video' : 'audio'} storyId={currentStory?.id} episodeNumber={currentEpisode.number ?? currentEpisode.episode_number} />}
             </div>
 
             <button
@@ -11003,7 +10959,6 @@ export function App() {
                       currentEpisode.title
                     }
                   </p>
-                  <VipAccessCountdown hasVipAccess={hasVipAccess} vipAccessExpiresAt={vipAccessExpiresAt} contentGrants={temporaryContentGrants} contentType={currentEpisode.type === 'video' ? 'video' : 'audio'} storyId={currentStory?.id} episodeNumber={currentEpisode.number ?? currentEpisode.episode_number} />
 
                   {currentEpisode.type ===
                     'audio' && (
