@@ -145,7 +145,7 @@ export async function handleAdminInboxSend(request) {
       const response = await supabaseRequest('/rest/v1/user_inbox_messages', {
         method: 'POST', body: batch, headers: { Prefer: 'return=minimal' },
       });
-      if (!response.ok) return jsonResponse(request, 500, { error: 'Inbox announcement partially sent. Do not retry immediately; check the Admin inbox delivery report.', sent });
+      if (!response.ok) return jsonResponse(request, 500, { error: 'Inbox announcement partially sent to ' + sent + ' accounts. Delivery stopped after a batch failure; do not retry immediately.', sent });
       sent += batch.length;
     }
     return jsonResponse(request, 200, { ok: true, sent, targetedUsers: audience.length });
