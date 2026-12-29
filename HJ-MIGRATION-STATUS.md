@@ -2529,3 +2529,39 @@ Source-level observations from current main (not proof of remote historical SQL 
 - Current local 20261004030000_user_vip_grants.sql is timestamp/name-drifted from remote 20261004043525_user_vip_grants; semantic identity remains unproven without the historical SQL body.
 
 Disposition: historical migration mapping remains INCOMPLETE. Do not rename files, add empty placeholders, rewrite migration versions, run repair/reset, or apply schema changes based on inferred equivalence. Next safe evidence source must be an authoritative historical SQL export or a reviewed repository artifact that preserves each exact remote migration body. No production database query/write was made during this filename investigation.
+
+## 2026-12-29 continuation — VIP countdown + Account Inbox follow-up
+
+### PR #77 — VERIFIED merged and deployed
+- PR: https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/pull/77
+- Squash merge commit: `aca0b7bb5e068551c265607ff72c35d656c70051`.
+- Quality Check run `52462024727`: SUCCESS (dependency audits, lint, production build, unit tests, route smoke checks, auth/settings sanity, security monitor, Pages limits and cover-asset checks).
+- Cloudflare Pages Production deployment: `b5bfb693-e120-4604-87d3-82438f54deb9`; deployment URL: https://b5bfb693.hj-groups-web.pages.dev; build/deploy SUCCESS.
+- Public Website Health run `52462024660`: SUCCESS; 13 passed, 1 skipped; zero console/page errors, failed requests, or bad responses; public audio byte-range check passed. Cloud TTS was skipped because it remains disabled.
+- This CI/public health evidence is NOT authenticated VIP/Admin acceptance. Moto device verification remains pending for timed VIP countdown, Lifetime label, and expiry/revocation behavior.
+
+### PR #78 — Draft, CI green, NOT merged
+- PR: https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/pull/78
+- Latest head: `0f5e86372e6af9c95dda70c09ed5d8f9c9d99525`.
+- Quality Check run `52483142365` / #2063: SUCCESS.
+- Added a two-step announcement review/confirmation before the all-registered-users send request. The review displays the audience scope (registered, non-anonymous accounts; bounded to 5,000) and message preview. It deliberately does not enumerate the Auth user list before send, avoiding an additional Auth pagination pass; exact targeted/sent counts are returned after delivery.
+- Added same-page `hj-inbox-updated` event synchronization so read-state changes refresh the Account Inbox and login notice instances.
+- Authenticated Playwright remains unavailable because authenticated E2E secrets are not configured. User/Admin device acceptance remains pending.
+- PR remains Draft. No merge, production deployment, announcement send, or Supabase migration apply has occurred.
+
+### Supabase migration safety — still NOT READY to apply
+- The Inbox migration `20261227090000_user_inbox_messages.sql` is still only in Draft PR #78 and has NOT been applied.
+- Historical remote/local migration mapping remains incomplete (39 remote ledger entries vs 36 local SQL files at the last audit). Similar end-state SQL is not proof of exact migration-history correspondence.
+- Do not apply, repair, reset, rename, synthesize, or add placeholder migrations until every remote version has an exact reviewed SQL/history mapping and an explicit production-change approval.
+
+### Outstanding manual acceptance
+- VIP: test a timed grant countdown in mini-player and full-player, Lifetime label, expiry and access revocation, then re-grant.
+- Inbox: as a normal user, verify VIP grant/revoke messages, persistent Inbox history, read state and popup unread count synchronization.
+- Admin announcement: verify review/cancel/edit/confirm UI using a safe non-send inspection only. Do NOT send a user-wide announcement as part of acceptance.
+- Player persistence and large-audio seek/reconnect acceptance remain separate pending items.
+
+### Preservation / free-tier statement
+- No user-wide announcement has been sent.
+- No Supabase schema/data migration or migration-history repair has been performed.
+- No Telegram/MTProto egress, R2 cache warming, bulk episode mapping, original Telegram media deletion, or Episode Analytics change was performed for this continuation.
+- Production merge/deploy was limited to the previously approved PR #77. PR #78 and this status-document PR remain Draft.
