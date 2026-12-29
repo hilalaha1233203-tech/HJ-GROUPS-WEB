@@ -8,10 +8,29 @@ export default function AdminInboxAnnouncementCenter() {
   const [targetUrl, setTargetUrl] = useState('/')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const [confirmed, setConfirmed] = useState(false)
+
+  const updateDraft = (setter, value) => {
+    setter(value)
+    setConfirming(false)
+    setConfirmed(false)
+    setResult('')
+  }
+
+  const review = () => {
+    setResult('')
+    if (!title.trim() || !message.trim()) {
+      setResult('Enter a title and message before reviewing.')
+      return
+    }
+    setConfirming(true)
+    setConfirmed(false)
+  }
 
   const send = async () => {
+    if (!confirming || !confirmed) return
     setResult('')
-    if (!title.trim() || !message.trim()) { setResult('Enter a title and message before sending.'); return }
     setBusy(true)
     try {
       const { data: { session } = {} } = await supabase.auth.getSession()
@@ -22,6 +41,8 @@ export default function AdminInboxAnnouncementCenter() {
       setResult('✓ Inbox message delivered to ' + data.sent + ' of ' + data.targetedUsers + ' accounts.')
       setTitle('')
       setMessage('')
+      setConfirming(false)
+      setConfirmed(false)
     } catch (error) { setResult(String(error?.message || 'Inbox announcement failed.')) }
     finally { setBusy(false) }
   }
@@ -31,13 +52,32 @@ export default function AdminInboxAnnouncementCenter() {
       <div className="admin-settings-card-head"><div><small>ACCOUNT INBOX</small><h3>📬 User Inbox Announcements</h3></div><span>📢</span></div>
       <p className="admin-settings-note">Send a persistent in-app message to all registered accounts. Users can read it later in Account → Inbox; browser push permission is not required.</p>
       <div className="admin-settings-form-grid">
-        <label>Message type<select value={kind} onChange={(event) => setKind(event.target.value)}><option value="announcement">Announcement</option><option value="promotion">Promotion</option><option value="account_update">Account update</option></select></label>
-        <label>Open page after tapping (optional)<input value={targetUrl} onChange={(event) => setTargetUrl(event.target.value)} placeholder="/" /></label>
-        <label className="admin-settings-field-wide">Title<input maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="HJ GROUPS update" /></label>
-        <label className="admin-settings-field-wide">Message<textarea maxLength={2000} rows={4} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Write an important update for all users…" /></label>
+        <label>Message type<select value={kind} onChange={(event) => updateDraft(setKind, event.target.value)}><option value="announcement">Announcement</option><option value="promotion">Promotion</option><option value="account_update">Account update</option></select></label>
+        <label>Open page after tapping (optional)<input value={targetUrl} onChange={(event) => updateDraft(setTargetUrl, event.target.value)} placeholder="/" /></label>
+        <label className="admin-settings-field-wide">Title<input maxLength={120} value={title} onChange={(event) => updateDraft(setTitle, event.target.value)} placeholder="HJ GROUPS update" /></label>
+        <label className="admin-settings-field-wide">Message<textarea maxLength={2000} rows={4} value={message} onChange={(event) => updateDraft(setMessage, event.target.value)} placeholder="Write an important update for all users…" /></label>
       </div>
+      {confirming && (
+        <div className="admin-settings-note" role="group" aria-label="Review inbox announcement">
+          <strong>Review before sending</strong>
+          <p><b>Audience:</b> All registered, non-anonymous accounts (maximum 5,000).</p>
+          <p><b>Type:</b> {kind.replaceAll('_', ' ')}</p>
+          <p><b>Title:</b> {title}</p>
+          <p><b>Message:</b> {message}</p>
+          <p><b>Open page:</b> {targetUrl || '/'}</p>
+          <p>The exact recipient count is returned after delivery. This review step does not send a message or query the user list.</p>
+          <label><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /> I confirm that this message should be sent to every account in the audience above.</label>
+        </div>
+      )}
       {result && <div className="admin-settings-save-status saved" role="status">{result}</div>}
-      <button type="button" className="admin-submit" onClick={send} disabled={busy}>{busy ? 'Sending…' : '📢 Send to all users'}</button>
+      {confirming ? (
+        <div className="admin-settings-form-grid">
+          <button type="button" className="secondary-btn" onClick={() => { setConfirming(false); setConfirmed(false) }} disabled={busy}>Cancel review</button>
+          <button type="button" className="admin-submit" onClick={send} disabled={busy || !confirmed}>{busy ? 'Sending…' : 'Confirm & send to all users'}</button>
+        </div>
+      ) : (
+        <button type="button" className="admin-submit" onClick={review} disabled={busy}>Review announcement</button>
+      )}
     </div>
   )
 }
