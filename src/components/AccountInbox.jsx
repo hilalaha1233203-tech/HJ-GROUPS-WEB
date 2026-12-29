@@ -29,7 +29,10 @@ export default function AccountInbox({ user, mode = 'page', onOpen }) {
       setMessages((current) => offset > 0 ? [...current, ...pageMessages] : pageMessages)
       setHasMore(payload.hasMore === true)
       if (offset === 0) setUnreadCount(Number(payload.unreadCount) || 0)
-      if (mode === 'popup' && loadedForRef.current !== user.id && Number(payload.unreadCount) > 0) setPopupVisible(true)
+      if (mode === 'popup') {
+        if (Number(payload.unreadCount) > 0 && loadedForRef.current !== user.id) setPopupVisible(true)
+        if (!(Number(payload.unreadCount) > 0)) setPopupVisible(false)
+      }
       loadedForRef.current = user.id
     } catch (loadError) { setError(String(loadError?.message || 'Inbox could not be loaded.')) }
     finally { setBusy(false) }
@@ -38,6 +41,12 @@ export default function AccountInbox({ user, mode = 'page', onOpen }) {
   useEffect(() => {
     const timer = window.setTimeout(() => { void load() }, 0)
     return () => window.clearTimeout(timer)
+  }, [load])
+
+  useEffect(() => {
+    const handleInboxUpdated = () => { void load(0) }
+    window.addEventListener('hj-inbox-updated', handleInboxUpdated)
+    return () => window.removeEventListener('hj-inbox-updated', handleInboxUpdated)
   }, [load])
 
   const markRead = async (ids) => {
@@ -51,6 +60,7 @@ export default function AccountInbox({ user, mode = 'page', onOpen }) {
       const readSet = new Set(ids)
       setMessages((current) => current.map((item) => readSet.has(item.id) ? { ...item, read_at: new Date().toISOString() } : item))
       setUnreadCount((current) => Math.max(0, current - (Number(payload.markedRead) || ids.length)))
+      window.dispatchEvent(new Event('hj-inbox-updated'))
     } catch (markError) { setError(String(markError?.message || 'Could not update inbox.')) }
   }
 
