@@ -269,9 +269,9 @@ export async function handleVipAdmin(request) {
       const inboxDelivered = await notifyUserInbox(userId, {
         createdBy: user.id,
         type: 'vip_access_granted',
-        title: 'Temporary VIP access granted',
-        body: note || 'The HJ GROUPS team has granted temporary access to selected content.',
-        metadata: { accessSummary, expiresAt, targetUrl: '/' },
+        title: 'VIP content access granted',
+        body: note || 'The HJ GROUPS team has granted access to selected content.',
+        metadata: { accessSummary, expiresAt, lifetime: !expiresAt, targetUrl: '/' },
       });
       return jsonResponse(request, 200, { ok: true, action: 'content_granted', userId, expiresAt, inboxDelivered });
     }
