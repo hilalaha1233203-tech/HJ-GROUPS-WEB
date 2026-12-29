@@ -71,3 +71,28 @@ test('admin inbox announcement excludes anonymous and deleted accounts and uses 
     assert.equal(inserted[0].metadata.targetUrl, '/')
   } finally { globalThis.fetch = originalFetch }
 })
+
+
+test('partial announcement failure reports the exact delivered count and stops safely', async () => {
+  configureRuntime()
+  let insertCalls = 0
+  globalThis.fetch = async (url, init = {}) => {
+    const parsed = new URL(String(url))
+    if (parsed.pathname === '/auth/v1/user') return new Response(JSON.stringify({ id: adminId, app_metadata: { role: 'admin' } }), { status: 200 })
+    if (parsed.pathname === '/auth/v1/admin/users') return new Response(JSON.stringify({ users: Array.from({ length: 101 }, (_, index) => ({ id: String(index + 1).padStart(8, '0') + '-1111-4111-8111-111111111111' })) }), { status: 200 })
+    if (parsed.pathname === '/rest/v1/user_inbox_messages' && init.method === 'POST') {
+      insertCalls += 1
+      return insertCalls === 1 ? new Response(null, { status: 201 }) : new Response(JSON.stringify({ message: 'temporary failure' }), { status: 500 })
+    }
+    throw new Error('Unexpected request: ' + parsed.pathname)
+  }
+  try {
+    const response = await handleAdminInboxSend(new Request('https://hj-groups-web.pages.dev/api/admin/inbox/send', { method: 'POST', headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Site update', message: 'Partial delivery test.' }) }))
+    const payload = await response.json()
+    assert.equal(response.status, 500)
+    assert.equal(payload.sent, 100)
+    assert.match(payload.error, /partially sent to 100 accounts/)
+    assert.match(payload.error, /do not retry immediately/)
+    assert.equal(insertCalls, 2)
+  } finally { globalThis.fetch = originalFetch }
+})
