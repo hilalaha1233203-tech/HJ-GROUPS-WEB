@@ -114,3 +114,14 @@ test('refresh restores the last public page and its detail selection from tab se
   assert.match(app, /setRouteRestoreReady\(true\)/)
   assert.match(app, /window\.scrollTo\(\{ top: y, behavior: 'auto' \}\)/)
 })
+
+test('content-sync player patcher preserves the shared video error handler', () => {
+  const patcher = read('.github/scripts/fix_player.py')
+  const videoPatcher = patcher.slice(
+    patcher.indexOf('def normalize_video'),
+    patcher.indexOf('# Normalize the hidden audio element independently.'),
+  )
+  assert.match(videoPatcher, /className="main-video"/)
+  assert.match(videoPatcher, /onError=\{handleMediaError\}/)
+  assert.doesNotMatch(videoPatcher, /Media playback failed:/)
+})
