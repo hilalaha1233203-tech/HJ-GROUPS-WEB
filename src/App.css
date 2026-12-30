@@ -478,6 +478,10 @@ main {
 
 .story-status {
   position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 
   top: 13px;
   left: 13px;
@@ -8506,4 +8510,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .catalog-retry-button:focus-visible {
   outline: 2px solid #7c83ff;
   outline-offset: 3px;
+}
+
+
+.story-details-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 10px 0 2px;
+  min-height: 28px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
 }
