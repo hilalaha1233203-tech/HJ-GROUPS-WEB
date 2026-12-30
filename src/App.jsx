@@ -5025,6 +5025,16 @@ export function App() {
 
       if (!media) return
 
+      // A play() promise can reject after a newer episode has replaced this source.
+      // Keep the request scoped to the media/source/episode that initiated it.
+      const playbackSource = currentMediaSrc
+      const playbackEpisode = currentEpisode
+      const isPlaybackRequestCurrent = () => (
+        media === getMediaElement() &&
+        playbackSource === currentMediaSrc &&
+        playbackEpisode === currentEpisode
+      )
+
       const adsKey =
         currentEpisode &&
           currentStory
@@ -5129,8 +5139,10 @@ export function App() {
 
         await media.play()
 
+        if (!isPlaybackRequestCurrent()) return
         setIsPlaying(true)
       } catch (error) {
+        if (!isPlaybackRequestCurrent()) return
         emitPlaybackDiagnostic('play_rejected', media, {
           errorName: String(error?.name || 'Error').slice(0, 80),
           errorMessage: String(error?.message || error || 'Media play was rejected').slice(0, 240),
