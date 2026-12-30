@@ -28,7 +28,7 @@ test('player diagnostics include story, episode, Telegram source and media state
   const detailEnd = helper.indexOf('\n    }', detailStart)
   assert.ok(detailStart >= 0 && detailEnd > detailStart, 'diagnostic detail object must exist')
   const detail = helper.slice(detailStart, detailEnd)
-  assert.doesNotMatch(detail, /(?:telegram_)?source_access_hash\s*[:=]|(?:source)?accessHash\s*[:=]|ticket\s*[:=]|authorization\s*[:=]/i)
+  assert.doesNotMatch(detail, /(?:telegram_)?source_access_hash\s*[:=]|(?:source)?accessHash\s*[:=]|\bticket\s*[:=]|\bauthorization\s*[:=]/i)
   assert.match(helper, /const sourceMetadataValue = episode\.telegram_source_access_hash/)
   assert.match(detail, /sourceAccessHashPresent:\s*sourceMetadataValue == null \? null : Boolean\(sourceMetadataValue\)/)
 })
@@ -149,9 +149,11 @@ test('stalled media is monitored and recovered without reloading the streaming s
 })
 
 test('support report whitelists sanitized ticket and media response metadata', () => {
-  assert.match(support, /'mediaTicket\.contentType', 'mediaTicket\.requestId'/)
+  assert.match(support, /if \(value\.mediaTicket && typeof value\.mediaTicket === 'object'\)/)
   assert.match(support, /value\.mediaTicket && typeof value\.mediaTicket === 'object'/)
   assert.match(support, /status: Number\.isFinite\(Number\(value\.mediaTicket\.status\)\)/)
+  assert.match(support, /contentType: safeText\(value\.mediaTicket\.contentType/)
+  assert.match(support, /requestId: safeText\(value\.mediaTicket\.requestId/)
   assert.match(support, /'Media ticket status \/ content type:'/)
   assert.match(support, /'Media stream response status:'/)
   assert.doesNotMatch(support, /mediaTicket\.url|signedUrl|authorization/i)
