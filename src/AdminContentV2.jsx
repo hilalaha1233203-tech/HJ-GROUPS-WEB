@@ -1,4 +1,5 @@
-import { getFreshEpisodeImportState, getFreshVideoEpisodeImportState, buildTelegramMediaTitle, sortTelegramMessagesOldestFirst, shouldRefreshTelegramCatalog } from './lib/telegramImport.js'
+import { getFreshEpisodeImportState, getFreshVideoEpisodeImportState, buildTelegramMediaTitle, sortTelegramMessagesOldestFirst } from './lib/telegramImport.js'
+import { shouldRefreshTelegramCatalog } from './lib/telegramImportRefresh.js'
 import { useMemo, useState } from 'react'
 import FileUploadField from './components/FileUploadField'
 import { resolveAccessType } from './lib/accessControl'
