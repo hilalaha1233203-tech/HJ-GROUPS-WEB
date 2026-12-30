@@ -84,7 +84,7 @@ async function assertServerAccess(item, contentType, contentId, previewFree = fa
   }
 }
 
-export async function resolveMediaSource(item) {
+export async function resolveMediaSource(item, { onDiagnostic } = {}) {
   if (!item) throw new Error('Content is unavailable.')
 
   const messageId = getMessageId(item)
@@ -125,6 +125,19 @@ export async function resolveMediaSource(item) {
       cache: 'no-store',
     }
   )
+  const requestId = String(
+    response.headers.get('x-request-id') ||
+    response.headers.get('cf-ray') ||
+    response.headers.get('x-correlation-id') ||
+    ''
+  ).trim().slice(0, 120) || null
+  const ticketDiagnostic = {
+    status: Number(response.status) || null,
+    ok: Boolean(response.ok),
+    contentType: String(response.headers.get('content-type') || '').slice(0, 120) || null,
+    requestId,
+  }
+  try { onDiagnostic?.(ticketDiagnostic) } catch {}
   let payload = null
   try { payload = await response.json() } catch {}
   if (!response.ok) throw new Error(String(payload?.error || `Media access denied (${response.status})`))
