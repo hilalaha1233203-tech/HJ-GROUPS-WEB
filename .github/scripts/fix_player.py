@@ -23,14 +23,19 @@ def normalize_video(match):
         tag = tag.replace('controlsList="nodownload noplaybackrate"\n', 'controlsList="nodownload noplaybackrate"\n                      disablePictureInPicture\n', 1)
     if 'disablePictureInPicture' in tag and 'onContextMenu={(event) => event.preventDefault()}' not in tag:
         tag = tag.replace('disablePictureInPicture\n', 'disablePictureInPicture\n                      onContextMenu={(event) => event.preventDefault()}\n', 1)
-    if 'Media playback failed:' not in tag:
+    if 'className="main-video"' in tag:
+        # Always route the full video player through the shared diagnostics /
+        # reconnect handler. Remove the legacy inline handler before inserting
+        # exactly one shared handler; content-sync must never reintroduce it.
+        tag = re.sub(
+            r'\\s*onError=\\{\\(\\)\\s*=>\\s*\\{[\\s\\S]*?Media playback failed:[\\s\\S]*?\\}\\}',
+            '',
+            tag,
+        )
+        tag = re.sub(r'\\s*onError=\\{[^{}]*\\}', '', tag)
         tag = tag.replace(
             '                    />',
-            """                      onError={() => {
-                        console.error('Media playback failed:', currentEpisode?.src)
-                        setIsPlaying(false)
-                      }}
-                    />""",
+            '                      onError={handleMediaError}\\n                    />',
             1,
         )
     return tag
