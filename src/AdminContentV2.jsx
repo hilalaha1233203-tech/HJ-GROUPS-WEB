@@ -1,4 +1,4 @@
-import { getFreshEpisodeImportState, getFreshVideoEpisodeImportState, buildTelegramMediaTitle, sortTelegramMessagesOldestFirst } from './lib/telegramImport.js'
+import { getFreshEpisodeImportState, getFreshVideoEpisodeImportState, buildTelegramMediaTitle, sortTelegramMessagesOldestFirst, shouldRefreshTelegramCatalog } from './lib/telegramImport.js'
 import { useMemo, useState } from 'react'
 import FileUploadField from './components/FileUploadField'
 import { resolveAccessType } from './lib/accessControl'
@@ -364,7 +364,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
         }
       }
 
-      if (linked > 0 && typeof onRefreshContent === 'function') {
+      if (shouldRefreshTelegramCatalog({ imported, linked }) && typeof onRefreshContent === 'function') {
         try {
           await onRefreshContent({ fresh: true })
         } catch (refreshError) {
