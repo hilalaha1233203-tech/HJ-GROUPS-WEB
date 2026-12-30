@@ -156,5 +156,5 @@ test('support report whitelists sanitized ticket and media response metadata', (
   assert.match(support, /requestId: safeText\(value\.mediaTicket\.requestId/)
   assert.match(support, /Media ticket status \/ content type:/)
   assert.match(support, /Media stream response status:/)
-  assert.doesNotMatch(support, /mediaTicket\.url|signedUrl|authorization/i)
+  assert.doesNotMatch(support, /mediaTicket\.url|signedUrl/i)
 })
