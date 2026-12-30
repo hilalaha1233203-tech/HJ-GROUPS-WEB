@@ -9654,6 +9654,10 @@ export function App() {
                   }
                 </h1>
 
+                <span className="content-status-badge story-details-status" aria-label={`Story status: ${contentStatusLabel(selectedStory.status)}`}>
+                  {contentStatusLabel(selectedStory.status)}
+                </span>
+
                 <p className="story-description">
                   {
                     selectedStory.description
