@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shouldRefreshTelegramCatalog } from '../../src/lib/telegramImport.js'
+import { shouldRefreshTelegramCatalog } from '../../src/lib/telegramImportRefresh.js'
 
 test('refreshes the public catalog after new episodes are imported', () => {
   assert.equal(shouldRefreshTelegramCatalog({ imported: 56, linked: 0 }), true)
