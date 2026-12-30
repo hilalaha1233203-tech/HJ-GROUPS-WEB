@@ -147,3 +147,12 @@ test('stalled media is monitored and recovered without reloading the streaming s
   assert.match(app, /media\.play\?\.\(\)\.catch\?\.\(\(\)\s*=>\s*\{\}\)/)
   assert.doesNotMatch(app.slice(app.indexOf('const handleMediaDiagnostic'), app.indexOf('const getMediaListenerIdentity')), /media\.load\(\)/)
 })
+
+test('support report whitelists sanitized ticket and media response metadata', () => {
+  assert.match(support, /'mediaTicket\.contentType', 'mediaTicket\.requestId'/)
+  assert.match(support, /value\.mediaTicket && typeof value\.mediaTicket === 'object'/)
+  assert.match(support, /status: Number\.isFinite\(Number\(value\.mediaTicket\.status\)\)/)
+  assert.match(support, /'Media ticket status \/ content type:'/)
+  assert.match(support, /'Media stream response status:'/)
+  assert.doesNotMatch(support, /mediaTicket\.url|signedUrl|authorization/i)
+})
