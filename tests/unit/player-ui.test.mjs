@@ -40,6 +40,18 @@ test('episode playback ignores queued events from detached or replaced media sou
 })
 
 
+test('manual play promise settlements from a replaced episode cannot mutate active playback state', () => {
+  const app = read('src/App.jsx')
+  const start = app.indexOf('const playMedia =')
+  const end = app.indexOf('const togglePlay', start)
+  const playMedia = app.slice(start, end)
+  assert.match(playMedia, /const playbackSource = currentMediaSrc/)
+  assert.match(playMedia, /const playbackEpisode = currentEpisode/)
+  assert.match(playMedia, /const isPlaybackRequestCurrent = \(\) =>/)
+  assert.match(playMedia, /if \(!isPlaybackRequestCurrent\(\)\) return\s+setIsPlaying\(true\)/)
+  assert.match(playMedia, /catch \(error\) \{\s+if \(!isPlaybackRequestCurrent\(\)\) return\s+emitPlaybackDiagnostic\('play_rejected'/)
+})
+
 test('top-level tabs and browser Back minimize the player without closing playback', () => {
   const app = read('src/App.jsx')
   const navigationStart = app.indexOf('const navigateTopLevel =')
@@ -126,4 +138,20 @@ test('content-sync player patcher preserves the shared video error handler', () 
   assert.match(videoPatcher, /legacy_handler =/)
   assert.ok(videoPatcher.includes("tag = tag.replace(legacy_handler, '')"))
   assert.doesNotMatch(videoPatcher, /if ['\"]Media playback failed:/)
+})
+
+test('protected media ticket diagnostics expose only safe response metadata', () => {
+  const secureMedia = read('src/lib/secureMedia.js')
+  const app = read('src/App.jsx')
+  assert.match(secureMedia, /resolveMediaSource\(item, \{ onDiagnostic \} = \{\}\)/)
+  assert.match(secureMedia, /status: Number\(response\.status\)/)
+  assert.match(secureMedia, /contentType: String\(response\.headers\.get\('content-type'\)/)
+  assert.match(secureMedia, /response\.headers\.get\('cf-ray'\)/)
+  assert.match(secureMedia, /onDiagnostic\?\.\(ticketDiagnostic\)/)
+  assert.match(app, /mediaTicketDiagnosticRef = useRef\(null\)/)
+  assert.match(app, /mediaTicket: mediaTicketDiagnosticRef\.current/)
+  assert.match(app, /mediaResponseStatus: mediaResourceTiming\?\.responseStatus/)
+  assert.match(app, /onDiagnostic: \(diagnostic\) =>/)
+  assert.match(app, /if \(runId === mediaResolveRunRef\.current\)/)
+  assert.doesNotMatch(app, /mediaTicketDiagnosticRef\.current\s*=\s*\{[^}]*url/i)
 })
