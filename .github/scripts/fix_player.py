@@ -27,15 +27,16 @@ def normalize_video(match):
         # Always route the full video player through the shared diagnostics /
         # reconnect handler. Remove the legacy inline handler before inserting
         # exactly one shared handler; content-sync must never reintroduce it.
-        tag = re.sub(
-            r'\\s*onError=\\{\\(\\)\\s*=>\\s*\\{[\\s\\S]*?Media playback failed:[\\s\\S]*?\\}\\}',
-            '',
-            tag,
-        )
-        tag = re.sub(r'\\s*onError=\\{[^{}]*\\}', '', tag)
+        legacy_handler = """                      onError={() => {
+                        console.error('Media playback failed:', currentEpisode?.src)
+                        setIsPlaying(false)
+                      }}
+"""
+        tag = tag.replace(legacy_handler, '')
+        tag = re.sub(r'\s*onError=\{[^{}]*\}', '', tag)
         tag = tag.replace(
             '                    />',
-            '                      onError={handleMediaError}\\n                    />',
+            '                      onError={handleMediaError}\n                    />',
             1,
         )
     return tag
