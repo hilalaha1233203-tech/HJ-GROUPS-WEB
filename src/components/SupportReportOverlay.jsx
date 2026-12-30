@@ -33,10 +33,10 @@ function sanitizeDiagnostic(value) {
     'sourceMimeType', 'sourceFileName', 'sourceFileUniqueId', 'sourceMappingStatus',
     'sourceMappingUpdatedAt', 'sourceMappingError', 'mediaType', 'accessType',
     'mediaPath', 'mediaErrorMessage', 'errorName', 'errorMessage', 'requestId',
-    'visibility', 'playbackTraceId',
+    'visibility', 'playbackTraceId', 'mediaTicket.contentType', 'mediaTicket.requestId',
   ]
   const numberFields = [
-    'mediaErrorCode', 'sourceFileSize', 'networkState', 'readyState', 'currentTime', 'duration',
+    'mediaErrorCode', 'sourceFileSize', 'networkState', 'readyState', 'currentTime', 'duration', 'mediaResponseStatus', 'mediaTransferSize', 'mediaEncodedBodySize', 'mediaTicket.status',
   ]
   const result = {}
   for (const key of textFields) {
@@ -49,6 +49,14 @@ function sanitizeDiagnostic(value) {
   }
   for (const key of ['paused', 'ended', 'online', 'sourceAccessHashPresent']) {
     if (typeof value[key] === 'boolean') result[key] = value[key]
+  }
+  if (value.mediaTicket && typeof value.mediaTicket === 'object') {
+    result.mediaTicket = {
+      status: Number.isFinite(Number(value.mediaTicket.status)) ? Number(value.mediaTicket.status) : null,
+      ok: typeof value.mediaTicket.ok === 'boolean' ? value.mediaTicket.ok : null,
+      contentType: safeText(value.mediaTicket.contentType || '', 120) || null,
+      requestId: safeText(value.mediaTicket.requestId || '', 120) || null,
+    }
   }
   if (Array.isArray(value.buffered)) {
     result.buffered = value.buffered.slice(0, 4).map((range) => ({
@@ -151,6 +159,10 @@ export default function SupportReportOverlay() {
       'Media type / access: ' + safeText(current.mediaType || 'unknown', 30) + ' / ' + safeText(current.accessType || 'unknown', 50),
       'Media route: ' + safeText(current.mediaPath || 'Not captured', 180),
       'Worker request ID: ' + safeText(current.requestId || 'Not captured', 100),
+      'Media ticket status / content type: ' + safeText(current.mediaTicket?.status ?? 'Not captured', 20) + ' / ' + safeText(current.mediaTicket?.contentType || 'Not captured', 120),
+      'Media ticket request ID: ' + safeText(current.mediaTicket?.requestId || 'Not captured', 120),
+      'Media stream response status: ' + safeText(current.mediaResponseStatus ?? 'Not exposed by browser', 30),
+      'Media stream transfer / encoded bytes: ' + safeText(current.mediaTransferSize ?? 'Not exposed', 30) + ' / ' + safeText(current.mediaEncodedBodySize ?? 'Not exposed', 30),
       'Playback trace ID: ' + safeText(current.playbackTraceId || 'Not captured', 80),
       'Player state: ' + JSON.stringify(playerState),
       'Latest playback event: ' + safeText(current.event || 'Not captured', 40),
