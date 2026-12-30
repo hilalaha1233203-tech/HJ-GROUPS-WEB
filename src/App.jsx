@@ -1203,6 +1203,7 @@ export function App() {
   const analyticsPlaybackSessionCounterRef = useRef(0)
   const analyticsActiveMediaKeyRef = useRef(null)
   const mediaResolveRunRef = useRef(0)
+  const mediaTicketDiagnosticRef = useRef(null)
   const mediaLoadTimerRef = useRef(null)
   const playerSessionRestoreAttemptedRef = useRef(false)
   const lastPlayerSessionPersistSecondRef = useRef(-1)
@@ -4714,6 +4715,21 @@ export function App() {
         return null
       }
     })()
+    const mediaResourceTiming = (() => {
+      try {
+        if (typeof performance === 'undefined') return null
+        const entries = performance.getEntriesByName(mediaUrl).filter((entry) => entry.entryType === 'resource')
+        const entry = entries[entries.length - 1]
+        if (!entry) return null
+        return {
+          responseStatus: Number.isFinite(Number(entry.responseStatus)) && Number(entry.responseStatus) > 0 ? Number(entry.responseStatus) : null,
+          transferSize: Number.isFinite(Number(entry.transferSize)) ? Number(entry.transferSize) : null,
+          encodedBodySize: Number.isFinite(Number(entry.encodedBodySize)) ? Number(entry.encodedBodySize) : null,
+        }
+      } catch {
+        return null
+      }
+    })()
     const playbackTraceId = (() => {
       try {
         return new URL(mediaUrl, window.location.href).searchParams.get('hj_trace_id') || null
@@ -4728,6 +4744,10 @@ export function App() {
     const detail = {
       ...extra,
       requestId,
+      mediaTicket: mediaTicketDiagnosticRef.current,
+      mediaResponseStatus: mediaResourceTiming?.responseStatus ?? null,
+      mediaTransferSize: mediaResourceTiming?.transferSize ?? null,
+      mediaEncodedBodySize: mediaResourceTiming?.encodedBodySize ?? null,
       playbackTraceId,
       event: String(eventName || 'unknown').slice(0, 40),
       at: new Date().toISOString(),
@@ -5282,13 +5302,20 @@ export function App() {
     }
     setIsPlaying(false)
     setCurrentMediaSrc('')
+    mediaTicketDiagnosticRef.current = null
     showMediaLoadingNotice(
       episode.type === 'video'
         ? 'This video will load in a few seconds depending on your network.'
         : 'This episode will load in a few seconds depending on your network.'
     )
     try {
-      const mediaSrc = await resolveMediaSource(episode)
+      const mediaSrc = await resolveMediaSource(episode, {
+        onDiagnostic: (diagnostic) => {
+          if (runId === mediaResolveRunRef.current) {
+            mediaTicketDiagnosticRef.current = diagnostic
+          }
+        },
+      })
       if (runId !== mediaResolveRunRef.current) return
       if (!mediaSrc) throw new Error('No playable media source was returned.')
       const guardedMediaSrc = withPlaybackTraceIdentity(withMediaListenerIdentity(mediaSrc))
@@ -5304,6 +5331,7 @@ export function App() {
       if (runId !== mediaResolveRunRef.current) return
       console.error('Media access failed:', error)
       emitPlaybackDiagnostic('source_resolve_failed', getMediaElement(), {
+        mediaTicket: mediaTicketDiagnosticRef.current,
         errorName: String(error?.name || 'Error').slice(0, 80),
         errorMessage: String(error?.message || error || 'Media source could not be resolved').slice(0, 240),
       })
