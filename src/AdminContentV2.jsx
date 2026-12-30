@@ -1,4 +1,5 @@
 import { getFreshEpisodeImportState, getFreshVideoEpisodeImportState, buildTelegramMediaTitle, sortTelegramMessagesOldestFirst } from './lib/telegramImport.js'
+import { shouldRefreshTelegramCatalog } from './lib/telegramImportRefresh.js'
 import { useMemo, useState } from 'react'
 import FileUploadField from './components/FileUploadField'
 import { resolveAccessType } from './lib/accessControl'
@@ -169,6 +170,7 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
     let linked = 0
     let failed = 0
     let duplicates = 0
+    let catalogRefreshFailed = false
 
     try {
       if (category === 'books') {
@@ -364,11 +366,12 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
         }
       }
 
-      if (linked > 0 && typeof onRefreshContent === 'function') {
+      if (shouldRefreshTelegramCatalog({ imported, linked }) && typeof onRefreshContent === 'function') {
         try {
           await onRefreshContent({ fresh: true })
         } catch (refreshError) {
-          console.warn('Legacy episodes linked; fresh catalog refresh deferred:', refreshError)
+          catalogRefreshFailed = true
+          console.warn('Telegram import saved; fresh catalog refresh deferred:', refreshError)
         }
       }
 
@@ -377,8 +380,9 @@ function TelegramImport({ category, stories, books, videoStories, onAddEpisode, 
         imported + ' imported' +
         (linked ? ', ' + linked + ' existing episodes linked' : '') +
         (duplicates ? ', ' + duplicates + ' duplicates skipped' : '') +
-        (failed ? ', ' + failed + ' failed.' : '.'),
-        failed ? 'error' : 'success'
+        (failed ? ', ' + failed + ' failed' : '') +
+        (catalogRefreshFailed ? '. Episodes are saved, but catalog refresh failed; use Refresh Content before checking the website.' : '.'),
+        failed || catalogRefreshFailed ? 'error' : 'success'
       )
     } catch (e) {
       console.error('Telegram bulk import failed', e)
