@@ -40,6 +40,18 @@ test('episode playback ignores queued events from detached or replaced media sou
 })
 
 
+test('manual play promise settlements from a replaced episode cannot mutate active playback state', () => {
+  const app = read('src/App.jsx')
+  const start = app.indexOf('const playMedia =')
+  const end = app.indexOf('const togglePlay', start)
+  const playMedia = app.slice(start, end)
+  assert.match(playMedia, /const playbackSource = currentMediaSrc/)
+  assert.match(playMedia, /const playbackEpisode = currentEpisode/)
+  assert.match(playMedia, /const isPlaybackRequestCurrent = \(\) =>/)
+  assert.match(playMedia, /if \(!isPlaybackRequestCurrent\(\)\) return\s+setIsPlaying\(true\)/)
+  assert.match(playMedia, /catch \(error\) \{\s+if \(!isPlaybackRequestCurrent\(\)\) return\s+emitPlaybackDiagnostic\('play_rejected'/)
+})
+
 test('top-level tabs and browser Back minimize the player without closing playback', () => {
   const app = read('src/App.jsx')
   const navigationStart = app.indexOf('const navigateTopLevel =')
