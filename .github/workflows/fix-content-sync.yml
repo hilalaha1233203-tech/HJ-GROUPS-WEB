@@ -82,6 +82,9 @@ jobs:
           p.write_text(s, encoding='utf-8')
           PY
 
+      - name: Verify player regression guard after patchers
+        run: node --test tests/unit/player-ui.test.mjs
+
       - name: Commit patched files
         run: |
           git config user.name 'github-actions[bot]'
