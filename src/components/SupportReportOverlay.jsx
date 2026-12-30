@@ -33,10 +33,10 @@ function sanitizeDiagnostic(value) {
     'sourceMimeType', 'sourceFileName', 'sourceFileUniqueId', 'sourceMappingStatus',
     'sourceMappingUpdatedAt', 'sourceMappingError', 'mediaType', 'accessType',
     'mediaPath', 'mediaErrorMessage', 'errorName', 'errorMessage', 'requestId',
-    'visibility', 'playbackTraceId', 'mediaTicket.contentType', 'mediaTicket.requestId',
+    'visibility', 'playbackTraceId',
   ]
   const numberFields = [
-    'mediaErrorCode', 'sourceFileSize', 'networkState', 'readyState', 'currentTime', 'duration', 'mediaResponseStatus', 'mediaTransferSize', 'mediaEncodedBodySize', 'mediaTicket.status',
+    'mediaErrorCode', 'sourceFileSize', 'networkState', 'readyState', 'currentTime', 'duration', 'mediaResponseStatus', 'mediaTransferSize', 'mediaEncodedBodySize',
   ]
   const result = {}
   for (const key of textFields) {
