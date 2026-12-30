@@ -172,10 +172,3 @@ export const getTelegramPagination = (response) => ({
   nextOffsetId: Number(response?.headers?.get('X-HJ-Telegram-Next-Offset') || 0) || null,
   hasMore: String(response?.headers?.get('X-HJ-Telegram-Has-More') || '').toLowerCase() === 'true',
 })
-
-
-// A successful bulk import or legacy link changes the public catalog and must
-// invalidate the five-minute edge snapshot before the UI reports completion.
-export function shouldRefreshTelegramCatalog({ imported = 0, linked = 0 } = {}) {
-  return Number(imported) > 0 || Number(linked) > 0
-}
