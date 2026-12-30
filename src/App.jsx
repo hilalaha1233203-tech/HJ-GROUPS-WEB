@@ -10975,6 +10975,10 @@ export function App() {
                         handleEnded
                       }
                       onError={handleMediaError}
+                      onError={() => {
+                        console.error('Media playback failed:', currentEpisode?.src)
+                        setIsPlaying(false)
+                      }}
                     />
                   ) : (
                     <CoverImage
