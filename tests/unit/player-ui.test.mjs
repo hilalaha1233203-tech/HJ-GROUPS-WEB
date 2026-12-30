@@ -72,6 +72,15 @@ test('player session restores the selected episode and playhead after refresh wi
 })
 
 
+test('video player routes media errors through the shared diagnostic and reconnect handler exactly once', () => {
+  const app = read('src/App.jsx')
+  const start = app.indexOf('className="main-video"')
+  assert.notEqual(start, -1)
+  const video = app.slice(start, start + 1100)
+  assert.equal((video.match(/onError=/g) || []).length, 1)
+  assert.match(video, /onError=\{handleMediaError\}/)
+})
+
 test('video playback keeps one media element mounted between full and mini player modes', () => {
   const app = read('src/App.jsx')
   const css = read('src/App.css')
