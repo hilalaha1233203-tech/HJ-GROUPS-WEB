@@ -5,7 +5,7 @@ import ePub from 'epubjs'
 
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
-import { isCurrentMediaSource, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
+import { isCurrentMediaSource, shouldAutoRecoverOfflinePlayback, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
@@ -5228,9 +5228,16 @@ export function App() {
     const onOnline = () => {
       const media = getMediaElement()
       const recovery = mediaRecoveryRef.current
-      if (!media || !currentMediaSrc || recovery.source !== currentMediaSrc ||
-        !recovery.offlineFailure || !recovery.wasPlaying || mediaUserPausedRef.current ||
-        recovery.attempts >= 1 || media.ended || media.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA ||
+      if (!media || !currentMediaSrc || recovery.source !== currentMediaSrc || media.ended ||
+        !shouldAutoRecoverOfflinePlayback({
+          online: typeof navigator !== 'undefined' ? navigator.onLine : null,
+          offlineFailure: recovery.offlineFailure,
+          wasPlaying: recovery.wasPlaying,
+          userPaused: mediaUserPausedRef.current,
+          attempts: recovery.attempts,
+          readyState: media.readyState,
+          haveFutureData: HTMLMediaElement.HAVE_FUTURE_DATA,
+        }) ||
         !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
 
       const source = currentMediaSrc
