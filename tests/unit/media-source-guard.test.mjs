@@ -38,3 +38,15 @@ test('stale or failed network streams reconnect once on explicit resume', async 
   assert.equal(shouldReconnectMediaStream(4, 120_000, 0), false)
   assert.equal(shouldReconnectMediaStream(2, 120_000, 1), false)
 })
+
+
+test('offline playback recovery is limited to a previously active stream with no future data', async () => {
+  const { shouldAutoRecoverOfflinePlayback } = await import('../../src/lib/mediaSourceGuard.js')
+  assert.equal(shouldAutoRecoverOfflinePlayback({ online: true, offlineFailure: true, wasPlaying: true, userPaused: false, attempts: 0, readyState: 2 }), true)
+  assert.equal(shouldAutoRecoverOfflinePlayback({ online: false, offlineFailure: true, wasPlaying: true, userPaused: false, attempts: 0, readyState: 2 }), false)
+  assert.equal(shouldAutoRecoverOfflinePlayback({ online: true, offlineFailure: false, wasPlaying: true, userPaused: false, attempts: 0, readyState: 2 }), false)
+  assert.equal(shouldAutoRecoverOfflinePlayback({ online: true, offlineFailure: true, wasPlaying: false, userPaused: false, attempts: 0, readyState: 2 }), false)
+  assert.equal(shouldAutoRecoverOfflinePlayback({ online: true, offlineFailure: true, wasPlaying: true, userPaused: true, attempts: 0, readyState: 2 }), false)
+  assert.equal(shouldAutoRecoverOfflinePlayback({ online: true, offlineFailure: true, wasPlaying: true, userPaused: false, attempts: 1, readyState: 2 }), false)
+  assert.equal(shouldAutoRecoverOfflinePlayback({ online: true, offlineFailure: true, wasPlaying: true, userPaused: false, attempts: 0, readyState: 3 }), false)
+})
