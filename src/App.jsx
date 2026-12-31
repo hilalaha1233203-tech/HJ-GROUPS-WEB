@@ -7,6 +7,7 @@ import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
 import { isCurrentMediaSource, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
+import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
 import { getAuthRedirectUrl } from './lib/authRedirect'
 import { PASSWORD_RESET_PATH, getAuthRecoveryParams, cleanAuthCallbackUrl } from './lib/authRecovery'
@@ -5626,14 +5627,17 @@ export function App() {
     handleMediaDiagnostic(event)
     console.error('Media playback failed:', currentEpisode?.src)
     clearMediaLoadingNotice()
-    if (media.error?.code === 2) {
-      showMediaLoadingNotice('Connection interrupted. Tap Play to reconnect from your last position.')
-    } else if (media.error?.code === 4) {
-      showMediaLoadingNotice(
-        'Playback could not start because the media source was rejected. Please send a playback report.',
-        { persistent: true }
-      )
-    }
+    const mediaResourceTiming = getMediaResourceDiagnostics(
+      typeof performance !== 'undefined' && media.currentSrc
+        ? performance.getEntriesByName(media.currentSrc)
+        : []
+    )
+    const failure = classifyPlaybackFailure({
+      online: typeof navigator !== 'undefined' ? navigator.onLine : null,
+      mediaErrorCode: media.error?.code,
+      mediaResponseStatus: mediaResourceTiming?.responseStatus,
+    })
+    showMediaLoadingNotice(failure.message, { persistent: true })
     setIsPlaying(false)
   }
 
