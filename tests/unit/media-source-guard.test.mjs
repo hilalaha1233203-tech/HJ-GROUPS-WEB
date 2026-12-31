@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isCurrentMediaSource } from '../../src/lib/mediaSourceGuard.js'
+import { isCurrentMediaSource, shouldReconnectAfterOfflineFailure } from '../../src/lib/mediaSourceGuard.js'
 
 test('current media source guard accepts the exact active source', () => {
   const media = {
@@ -37,4 +37,12 @@ test('stale or failed network streams reconnect once on explicit resume', async 
   assert.equal(shouldReconnectMediaStream(0, 30_000, 0), false)
   assert.equal(shouldReconnectMediaStream(4, 120_000, 0), false)
   assert.equal(shouldReconnectMediaStream(2, 120_000, 1), false)
+})
+
+test('MediaError code 4 reconnects only after a recorded offline failure and restored connectivity', () => {
+  assert.equal(shouldReconnectAfterOfflineFailure({ online: true, offlineFailure: true, errorCode: 4, attempts: 0 }), true)
+  assert.equal(shouldReconnectAfterOfflineFailure({ online: false, offlineFailure: true, errorCode: 4, attempts: 0 }), false)
+  assert.equal(shouldReconnectAfterOfflineFailure({ online: true, offlineFailure: false, errorCode: 4, attempts: 0 }), false)
+  assert.equal(shouldReconnectAfterOfflineFailure({ online: true, offlineFailure: true, errorCode: 4, attempts: 1 }), false)
+  assert.equal(shouldReconnectAfterOfflineFailure({ online: true, offlineFailure: true, errorCode: 2, attempts: 0 }), false)
 })
