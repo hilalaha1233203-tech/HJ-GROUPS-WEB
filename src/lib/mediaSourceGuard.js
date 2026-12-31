@@ -31,3 +31,13 @@ export function shouldAutoRecoverOfflinePlayback({ online, offlineFailure, wasPl
 export function shouldReconnectAfterOfflineFailure({ online, offlineFailure, errorCode, attempts = 0 } = {}) {
   return online === true && offlineFailure === true && Number(errorCode) === 4 && Number(attempts) === 0
 }
+
+
+export function shouldShowOfflineBufferNotice({ online, wasPlaying, userPaused, readyState, haveFutureData = 3, currentTime, previousTime } = {}) {
+  const current = Number(currentTime)
+  const previous = Number(previousTime)
+  return online === false && wasPlaying === true && userPaused !== true &&
+    Number(readyState) < Number(haveFutureData) &&
+    Number.isFinite(current) && Number.isFinite(previous) &&
+    Math.abs(current - previous) < 0.25
+}
