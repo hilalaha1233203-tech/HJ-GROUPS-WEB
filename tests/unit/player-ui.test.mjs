@@ -155,3 +155,32 @@ test('protected media ticket diagnostics expose only safe response metadata', ()
   assert.match(app, /if \(runId === mediaResolveRunRef\.current\)/)
   assert.doesNotMatch(app, /mediaTicketDiagnosticRef\.current\s*=\s*\{[^}]*url/i)
 })
+
+import { getMediaResourceDiagnostics } from '../../src/lib/mediaResourceDiagnostics.js'
+
+test('media diagnostics retain the latest correlated error across later range entries', () => {
+  const diagnostics = getMediaResourceDiagnostics([
+    { entryType: 'resource', responseStatus: 416, transferSize: 180, encodedBodySize: 90, serverTiming: [{ name: 'hj', description: 'failed-request-id' }] },
+    { entryType: 'resource', responseStatus: 206, transferSize: 4096, encodedBodySize: 3900, serverTiming: [] },
+  ])
+  assert.deepEqual(diagnostics, {
+    requestId: 'failed-request-id',
+    responseStatus: 416,
+    transferSize: 180,
+    encodedBodySize: 90,
+  })
+})
+
+test('media diagnostics fall back to the latest resource when no correlation exists', () => {
+  const diagnostics = getMediaResourceDiagnostics([
+    { entryType: 'resource', responseStatus: 200, transferSize: 1200, encodedBodySize: 1000, serverTiming: [] },
+    { entryType: 'resource', responseStatus: 206, transferSize: 700, encodedBodySize: 500, serverTiming: [] },
+  ])
+  assert.deepEqual(diagnostics, {
+    requestId: null,
+    responseStatus: 206,
+    transferSize: 700,
+    encodedBodySize: 500,
+  })
+  assert.equal(getMediaResourceDiagnostics([]), null)
+})
