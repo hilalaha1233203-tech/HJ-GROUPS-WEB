@@ -5,7 +5,7 @@ import ePub from 'epubjs'
 
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
-import { isCurrentMediaSource, shouldAutoRecoverOfflinePlayback, shouldReconnectAfterOfflineFailure, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
+import { isCurrentMediaSource, shouldAutoRecoverOfflinePlayback, shouldReconnectAfterOfflineFailure, shouldReconnectMediaStream, shouldShowOfflineBufferNotice } from './lib/mediaSourceGuard.js'
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
@@ -4850,12 +4850,21 @@ export function App() {
       const recovery = mediaRecoveryRef.current
       const offlinePlaybackWasActive = recovery.source === currentMediaSrc &&
         recovery.offlineFailure === true && recovery.wasPlaying === true
+      const currentTime = Number(media.currentTime) || 0
       const stillStalled = (latest.wasPlaying || offlinePlaybackWasActive) &&
         !mediaUserPausedRef.current &&
         media.readyState < HTMLMediaElement.HAVE_FUTURE_DATA &&
-        Math.abs((Number(media.currentTime) || 0) - latest.currentTime) < 0.25
+        Math.abs(currentTime - latest.currentTime) < 0.25
       if (!stillStalled) return
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (shouldShowOfflineBufferNotice({
+        online: typeof navigator !== 'undefined' ? navigator.onLine : null,
+        wasPlaying: latest.wasPlaying || offlinePlaybackWasActive,
+        userPaused: mediaUserPausedRef.current,
+        readyState: media.readyState,
+        haveFutureData: HTMLMediaElement.HAVE_FUTURE_DATA,
+        currentTime,
+        previousTime: latest.currentTime,
+      })) {
         const currentRecovery = mediaRecoveryRef.current.source === currentMediaSrc
           ? mediaRecoveryRef.current
           : { source: currentMediaSrc, attempts: 0 }
