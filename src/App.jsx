@@ -4847,7 +4847,10 @@ export function App() {
       mediaStallTimerRef.current = null
       const latest = mediaStallSnapshotRef.current
       if (!latest || latest.media !== getMediaElement() || latest.episodeId !== (currentEpisode?.id ?? currentEpisode?.number ?? null)) return
-      const stillStalled = latest.wasPlaying &&
+      const recovery = mediaRecoveryRef.current
+      const offlinePlaybackWasActive = recovery.source === currentMediaSrc &&
+        recovery.offlineFailure === true && recovery.wasPlaying === true
+      const stillStalled = (latest.wasPlaying || offlinePlaybackWasActive) &&
         !mediaUserPausedRef.current &&
         media.readyState < HTMLMediaElement.HAVE_FUTURE_DATA &&
         Math.abs((Number(media.currentTime) || 0) - latest.currentTime) < 0.25
