@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isCurrentMediaSource } from '../../src/lib/mediaSourceGuard.js'
+import { isCurrentMediaSource, shouldReconnectAfterOfflineFailure } from '../../src/lib/mediaSourceGuard.js'
 
 test('current media source guard accepts the exact active source', () => {
   const media = {
@@ -49,4 +49,13 @@ test('offline playback recovery is limited to a previously active stream with no
   assert.equal(shouldAutoRecoverOfflinePlayback({ online: true, offlineFailure: true, wasPlaying: true, userPaused: true, attempts: 0, readyState: 2 }), false)
   assert.equal(shouldAutoRecoverOfflinePlayback({ online: true, offlineFailure: true, wasPlaying: true, userPaused: false, attempts: 1, readyState: 2 }), false)
   assert.equal(shouldAutoRecoverOfflinePlayback({ online: true, offlineFailure: true, wasPlaying: true, userPaused: false, attempts: 0, readyState: 3 }), false)
+})
+
+
+test('ambiguous MediaError code 4 reconnects only after an observed offline failure and restored connection', () => {
+  assert.equal(shouldReconnectAfterOfflineFailure({ online: true, offlineFailure: true, errorCode: 4, attempts: 0 }), true)
+  assert.equal(shouldReconnectAfterOfflineFailure({ online: false, offlineFailure: true, errorCode: 4, attempts: 0 }), false)
+  assert.equal(shouldReconnectAfterOfflineFailure({ online: true, offlineFailure: false, errorCode: 4, attempts: 0 }), false)
+  assert.equal(shouldReconnectAfterOfflineFailure({ online: true, offlineFailure: true, errorCode: 4, attempts: 1 }), false)
+  assert.equal(shouldReconnectAfterOfflineFailure({ online: true, offlineFailure: true, errorCode: 2, attempts: 0 }), false)
 })
