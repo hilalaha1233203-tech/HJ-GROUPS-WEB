@@ -1262,6 +1262,7 @@ export function App() {
       mediaLoadingNoticeTimerRef.current = null
     }
     setMediaLoadingNotice(String(message || ''))
+    if (escalation?.persistent) return
     if (!escalation?.message) {
       const timerId = window.setTimeout(() => {
         if (mediaLoadingNoticeTimerRef.current !== timerId) return
@@ -5631,7 +5632,10 @@ export function App() {
     if (media.error?.code === 2) {
       showMediaLoadingNotice('Connection interrupted. Tap Play to reconnect from your last position.')
     } else if (media.error?.code === 4) {
-      showMediaLoadingNotice('This media source could not be decoded. Please send a playback report.')
+      showMediaLoadingNotice(
+        'Playback could not start because the media source was rejected. Please send a playback report.',
+        { persistent: true }
+      )
     }
     setIsPlaying(false)
   }
