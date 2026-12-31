@@ -172,6 +172,10 @@ test('playback failure classification never labels an online unknown failure as 
     'media_delivery_server_error'
   )
   assert.equal(
+    classifyPlaybackFailure({ online: false, mediaErrorCode: 2, mediaResponseStatus: 503 }).kind,
+    'media_delivery_server_error'
+  )
+  assert.equal(
     classifyPlaybackFailure({ online: true, mediaErrorCode: 4 }).kind,
     'media_source_error'
   )
