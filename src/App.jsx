@@ -4705,23 +4705,21 @@ export function App() {
       }
     } catch {}
 
-    const requestId = (() => {
-      try {
-        if (typeof performance === 'undefined') return null
-        const entries = performance.getEntriesByName(mediaUrl).filter((entry) => entry.entryType === 'resource')
-        const latestEntry = entries[entries.length - 1]
-        return latestEntry?.serverTiming?.find((item) => item.name === 'hj')?.description || null
-      } catch {
-        return null
-      }
-    })()
     const mediaResourceTiming = (() => {
       try {
         if (typeof performance === 'undefined') return null
         const entries = performance.getEntriesByName(mediaUrl).filter((entry) => entry.entryType === 'resource')
-        const entry = entries[entries.length - 1]
-        if (!entry) return null
+        if (!entries.length) return null
+        // Media may issue several range requests for one URL. The final entry
+        // can be a successful range fetch without Server-Timing even when an
+        // earlier response failed. Prefer the newest correlated error entry.
+        const correlatedEntry = [...entries].reverse().find((entry) =>
+          entry?.serverTiming?.some((item) => item.name === 'hj' && item.description)
+        )
+        const entry = correlatedEntry || entries[entries.length - 1]
+        const requestId = correlatedEntry?.serverTiming?.find((item) => item.name === 'hj')?.description || null
         return {
+          requestId,
           responseStatus: Number.isFinite(Number(entry.responseStatus)) && Number(entry.responseStatus) > 0 ? Number(entry.responseStatus) : null,
           transferSize: Number.isFinite(Number(entry.transferSize)) ? Number(entry.transferSize) : null,
           encodedBodySize: Number.isFinite(Number(entry.encodedBodySize)) ? Number(entry.encodedBodySize) : null,
@@ -4730,6 +4728,7 @@ export function App() {
         return null
       }
     })()
+    const requestId = mediaResourceTiming?.requestId || null
     const playbackTraceId = (() => {
       try {
         return new URL(mediaUrl, window.location.href).searchParams.get('hj_trace_id') || null
