@@ -25,12 +25,27 @@ async function adminUserById(id) {
 
 async function listUsers() {
   const all = [];
-  for (let page = 1; page <= 1000; page += 1) {
-    const batch = await supabaseJson('/auth/v1/admin/users', { params: { page, per_page: 1000 } });
+  const pageSize = 1000;
+  const maxAccounts = 5000;
+  const maxPages = maxAccounts / pageSize;
+
+  // Keep the admin directory bounded. A single extra page distinguishes an
+  // exactly-full 5,000-user directory from one that exceeds the safety cap.
+  for (let page = 1; page <= maxPages + 1; page += 1) {
+    const batch = await supabaseJson('/auth/v1/admin/users', { params: { page, per_page: pageSize } });
     const users = Array.isArray(batch?.users) ? batch.users : [];
+
+    if (page > maxPages && users.length > 0) {
+      throw Object.assign(
+        new Error('VIP admin user listing is unavailable because the directory exceeds the 5,000-account safety limit.'),
+        { status: 503 },
+      );
+    }
+
     all.push(...users);
-    if (users.length < 1000) break;
+    if (users.length < pageSize) break;
   }
+
   return all
     .filter((user) => user?.is_anonymous !== true && !user?.deleted_at)
     .map((user) => ({
