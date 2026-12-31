@@ -4812,7 +4812,12 @@ export function App() {
     const eventName = event?.type || 'media_event'
     // Ignore queued events from a source that has already been detached or replaced.
     if (!isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
-    emitPlaybackDiagnostic(eventName, media)
+    // The browser's `waiting`/`stalled` events are transient buffering signals, not errors.
+    // Keep them out of support error snapshots; genuine media errors are handled
+    // separately by handleMediaError with the browser's MediaError code.
+    if (eventName !== 'stalled' && eventName !== 'waiting') {
+      emitPlaybackDiagnostic(eventName, media)
+    }
 
     if (eventName === 'playing') {
       mediaPauseStartedAtRef.current = 0
@@ -4842,10 +4847,6 @@ export function App() {
         Math.abs((Number(media.currentTime) || 0) - latest.currentTime) < 0.25
       if (!stillStalled) return
       showMediaLoadingNotice('Connection is slow. Buffering audio…')
-      emitPlaybackDiagnostic('stalled_timeout', media, {
-        stallDurationMs: 12000,
-        recovery: 'waiting_for_media_buffer',
-      })
       // Ask the current media element to resume when data becomes available;
       // do not reload the Telegram stream or discard its current Range position.
       if (media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
@@ -5321,11 +5322,7 @@ export function App() {
         afterMs: 20000,
         message: 'Still loading… This is taking longer than expected. Please wait. It usually loads within about 30 seconds.',
         waitMs: 30000,
-        timeoutMessage: 'Playback is taking longer than expected. Please send a playback report so we can check the connection or media source.',
-        onTimeout: () => emitPlaybackDiagnostic('media_load_wait_timeout', getMediaElement(), {
-          waitDurationMs: 50000,
-          recovery: 'source_load_wait_timeout',
-        }),
+        timeoutMessage: 'Still taking longer than expected. Please keep waiting or check your network connection. A playback report will be requested only if a real media error occurs.',
       }
     )
     try {
