@@ -22,8 +22,8 @@ test('player diagnostics include story, episode, Telegram source and media state
   }
   assert.match(helper, /new CustomEvent\('hj-playback-diagnostic'/)
   assert.match(helper, /mediaUrl\.split\('\?'\)/)
-  assert.match(helper, /performance\.getEntriesByName\(mediaUrl\)/)
-  assert.match(helper, /serverTiming\?\.find\(\(item\) => item\.name === 'hj'\)/)
+  assert.match(helper, /getMediaResourceDiagnostics\(performance\.getEntriesByName\(mediaUrl\)\)/)
+  assert.match(app, /import \{ getMediaResourceDiagnostics \} from '\.\/lib\/mediaResourceDiagnostics\.js'/)
   const detailStart = helper.indexOf('const detail = {')
   const detailEnd = helper.indexOf('\n    }', detailStart)
   assert.ok(detailStart >= 0 && detailEnd > detailStart, 'diagnostic detail object must exist')
