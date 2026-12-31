@@ -5321,8 +5321,8 @@ export function App() {
         : 'This episode will load in a few seconds depending on your network.',
       {
         afterMs: 20000,
-        message: 'Still loading… This is taking longer than expected. Please wait. It usually loads within about 30 seconds.',
-        waitMs: 30000,
+        message: 'Still loading… This episode is taking longer than usual. Please wait; it may take around 30 seconds in total.',
+        waitMs: 10000,
         timeoutMessage: 'Still taking longer than expected. Please keep waiting or check your network connection. A playback report will be requested only if a real media error occurs.',
       }
     )
