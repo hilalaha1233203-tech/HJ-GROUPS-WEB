@@ -7,6 +7,7 @@ import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
 import { isCurrentMediaSource, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
+import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
 import { getAuthRedirectUrl } from './lib/authRedirect'
 import { PASSWORD_RESET_PATH, getAuthRecoveryParams, cleanAuthCallbackUrl } from './lib/authRecovery'
@@ -1256,18 +1257,42 @@ export function App() {
     setMediaLoadingNotice('')
   }
 
-  const showMediaLoadingNotice = (message) => {
+  const showMediaLoadingNotice = (message, escalation = null) => {
     if (mediaLoadingNoticeTimerRef.current) {
       window.clearTimeout(mediaLoadingNoticeTimerRef.current)
       mediaLoadingNoticeTimerRef.current = null
     }
     setMediaLoadingNotice(String(message || ''))
-    const timerId = window.setTimeout(() => {
-      if (mediaLoadingNoticeTimerRef.current !== timerId) return
-      mediaLoadingNoticeTimerRef.current = null
-      setMediaLoadingNotice('')
-    }, 20000)
-    mediaLoadingNoticeTimerRef.current = timerId
+    if (escalation?.persistent) return
+    if (!escalation?.message) {
+      const timerId = window.setTimeout(() => {
+        if (mediaLoadingNoticeTimerRef.current !== timerId) return
+        mediaLoadingNoticeTimerRef.current = null
+        setMediaLoadingNotice('')
+      }, 20000)
+      mediaLoadingNoticeTimerRef.current = timerId
+      return
+    }
+
+    // Keep the first, reassuring message visible briefly. If the source is
+    // still unresolved, replace it with a clear wait state instead of letting
+    // the toast silently disappear. The final state is deliberately persistent
+    // until media readiness or a real media error clears/replaces it.
+    const firstTimerId = window.setTimeout(() => {
+      if (mediaLoadingNoticeTimerRef.current !== firstTimerId) return
+      setMediaLoadingNotice(String(escalation.message))
+      const finalTimerId = window.setTimeout(() => {
+        if (mediaLoadingNoticeTimerRef.current !== finalTimerId) return
+        mediaLoadingNoticeTimerRef.current = null
+        escalation.onTimeout?.()
+        setMediaLoadingNotice(String(
+          escalation.timeoutMessage ||
+          'Playback is taking longer than expected. Please send a playback report so we can investigate.'
+        ))
+      }, Math.max(1000, Number(escalation.waitMs) || 30000))
+      mediaLoadingNoticeTimerRef.current = finalTimerId
+    }, Math.max(1000, Number(escalation.afterMs) || 20000))
+    mediaLoadingNoticeTimerRef.current = firstTimerId
   }
 
   useEffect(() => {
@@ -4788,7 +4813,12 @@ export function App() {
     const eventName = event?.type || 'media_event'
     // Ignore queued events from a source that has already been detached or replaced.
     if (!isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
-    emitPlaybackDiagnostic(eventName, media)
+    // The browser's `waiting`/`stalled` events are transient buffering signals, not errors.
+    // Keep them out of support error snapshots; genuine media errors are handled
+    // separately by handleMediaError with the browser's MediaError code.
+    if (eventName !== 'stalled' && eventName !== 'waiting') {
+      emitPlaybackDiagnostic(eventName, media)
+    }
 
     if (eventName === 'playing') {
       mediaPauseStartedAtRef.current = 0
@@ -4818,10 +4848,6 @@ export function App() {
         Math.abs((Number(media.currentTime) || 0) - latest.currentTime) < 0.25
       if (!stillStalled) return
       showMediaLoadingNotice('Connection is slow. Buffering audio…')
-      emitPlaybackDiagnostic('stalled_timeout', media, {
-        stallDurationMs: 12000,
-        recovery: 'waiting_for_media_buffer',
-      })
       // Ask the current media element to resume when data becomes available;
       // do not reload the Telegram stream or discard its current Range position.
       if (media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
@@ -5292,7 +5318,13 @@ export function App() {
     showMediaLoadingNotice(
       episode.type === 'video'
         ? 'This video will load in a few seconds depending on your network.'
-        : 'This episode will load in a few seconds depending on your network.'
+        : 'This episode will load in a few seconds depending on your network.',
+      {
+        afterMs: 20000,
+        message: 'Still loading… This episode is taking longer than usual. Please wait; it may take around 30 seconds in total.',
+        waitMs: 10000,
+        timeoutMessage: 'Still taking longer than expected. Please keep waiting or check your network connection. A playback report will be requested only if a real media error occurs.',
+      }
     )
     try {
       const mediaSrc = await resolveMediaSource(episode, {
@@ -5595,11 +5627,17 @@ export function App() {
     handleMediaDiagnostic(event)
     console.error('Media playback failed:', currentEpisode?.src)
     clearMediaLoadingNotice()
-    if (media.error?.code === 2) {
-      showMediaLoadingNotice('Connection interrupted. Tap Play to reconnect from your last position.')
-    } else if (media.error?.code === 4) {
-      showMediaLoadingNotice('This media source could not be decoded. Please send a playback report.')
-    }
+    const mediaResourceTiming = getMediaResourceDiagnostics(
+      typeof performance !== 'undefined' && media.currentSrc
+        ? performance.getEntriesByName(media.currentSrc)
+        : []
+    )
+    const failure = classifyPlaybackFailure({
+      online: typeof navigator !== 'undefined' ? navigator.onLine : null,
+      mediaErrorCode: media.error?.code,
+      mediaResponseStatus: mediaResourceTiming?.responseStatus,
+    })
+    showMediaLoadingNotice(failure.message, { persistent: true })
     setIsPlaying(false)
   }
 
