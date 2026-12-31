@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { classifyPlaybackFailure } from '../../src/lib/playbackFailureClassification.js'
 
 const app = fs.readFileSync('src/App.jsx', 'utf8')
 const support = fs.readFileSync('src/components/SupportReportOverlay.jsx', 'utf8')
@@ -143,9 +144,41 @@ test('media speed is isolated from Read Aloud TTS speed', () => {
 test('stalled media is monitored and recovered without reloading the streaming source', () => {
   assert.match(app, /eventName !== 'stalled' && eventName !== 'waiting'/)
   assert.match(app, /}, 12000\)/)
-  assert.match(app, /emitPlaybackDiagnostic\('stalled_timeout'/)
+  assert.doesNotMatch(app, /emitPlaybackDiagnostic\('stalled_timeout'/)
   assert.match(app, /media\.play\?\.\(\)\.catch\?\.\(\(\)\s*=>\s*\{\}\)/)
   assert.doesNotMatch(app.slice(app.indexOf('const handleMediaDiagnostic'), app.indexOf('const getMediaListenerIdentity')), /media\.load\(\)/)
+})
+
+test('playback failure classification never labels an online unknown failure as a network outage', () => {
+  assert.deepEqual(
+    classifyPlaybackFailure({ online: false, mediaErrorCode: 2 }),
+    {
+      kind: 'browser_offline',
+      confidence: 'browser_signal',
+      reportable: false,
+      message: 'Your device reports that it is offline. Please reconnect to the internet and try again.',
+    }
+  )
+  assert.equal(
+    classifyPlaybackFailure({ online: true, mediaErrorCode: 2 }).kind,
+    'media_transport_error'
+  )
+  assert.equal(
+    classifyPlaybackFailure({ online: true, mediaErrorCode: 2 }).confidence,
+    'browser_media_error'
+  )
+  assert.equal(
+    classifyPlaybackFailure({ online: true, mediaErrorCode: 2, mediaResponseStatus: 503 }).kind,
+    'media_delivery_server_error'
+  )
+  assert.equal(
+    classifyPlaybackFailure({ online: true, mediaErrorCode: 4 }).kind,
+    'media_source_error'
+  )
+  assert.equal(
+    classifyPlaybackFailure({ online: true, mediaErrorCode: 0 }).confidence,
+    'insufficient_evidence'
+  )
 })
 
 test('support report whitelists sanitized ticket and media response metadata', () => {
