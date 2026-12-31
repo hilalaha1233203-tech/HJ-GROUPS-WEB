@@ -20,3 +20,10 @@ export function shouldReconnectMediaStream(errorCode, pausedForMs, attempts = 0)
   if (Number(attempts) > 0 || Number(errorCode) === 4) return false
   return Number(errorCode) === 2 || Number(pausedForMs) >= MEDIA_STREAM_RECONNECT_AFTER_MS
 }
+
+export function shouldReconnectAfterOfflineFailure({ online, offlineFailure, errorCode, attempts = 0 } = {}) {
+  // MediaError code 4 is normally ambiguous. Retry it only when this exact
+  // source previously failed while the browser explicitly reported offline,
+  // connectivity is now restored, and no reconnect attempt has been used.
+  return online === true && offlineFailure === true && Number(errorCode) === 4 && Number(attempts) === 0
+}
