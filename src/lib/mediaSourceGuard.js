@@ -20,3 +20,9 @@ export function shouldReconnectMediaStream(errorCode, pausedForMs, attempts = 0)
   if (Number(attempts) > 0 || Number(errorCode) === 4) return false
   return Number(errorCode) === 2 || Number(pausedForMs) >= MEDIA_STREAM_RECONNECT_AFTER_MS
 }
+
+
+export function shouldAutoRecoverOfflinePlayback({ online, offlineFailure, wasPlaying, userPaused, attempts = 0, readyState, haveFutureData = 3 } = {}) {
+  return online === true && offlineFailure === true && wasPlaying === true && userPaused !== true &&
+    Number(attempts) === 0 && Number(readyState) < Number(haveFutureData)
+}
