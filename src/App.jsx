@@ -7,6 +7,7 @@ import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
 import { isCurrentMediaSource, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
+import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
 import { getAuthRedirectUrl } from './lib/authRedirect'
 import { PASSWORD_RESET_PATH, getAuthRecoveryParams, cleanAuthCallbackUrl } from './lib/authRecovery'
 import Auth from './Auth'
@@ -5672,9 +5673,11 @@ export function App() {
         }
       } catch {}
 
-      const shouldAutoplayNext = currentEpisode?.type === 'video'
-        ? accountSettings.videoAutoplay
-        : false
+      const shouldAutoplayNext = shouldAutoPlayNext({
+        mediaType: currentEpisode?.type,
+        audioAutoplay: accountSettings.audioAutoplay,
+        videoAutoplay: accountSettings.videoAutoplay,
+      })
 
       if (shouldAutoplayNext) {
         nextEpisode()
