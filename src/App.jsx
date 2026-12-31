@@ -6,6 +6,7 @@ import ePub from 'epubjs'
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
 import { isCurrentMediaSource, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
+import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { getAuthRedirectUrl } from './lib/authRedirect'
 import { PASSWORD_RESET_PATH, getAuthRecoveryParams, cleanAuthCallbackUrl } from './lib/authRecovery'
 import Auth from './Auth'
@@ -4708,22 +4709,7 @@ export function App() {
     const mediaResourceTiming = (() => {
       try {
         if (typeof performance === 'undefined') return null
-        const entries = performance.getEntriesByName(mediaUrl).filter((entry) => entry.entryType === 'resource')
-        if (!entries.length) return null
-        // Media may issue several range requests for one URL. The final entry
-        // can be a successful range fetch without Server-Timing even when an
-        // earlier response failed. Prefer the newest correlated error entry.
-        const correlatedEntry = [...entries].reverse().find((entry) =>
-          entry?.serverTiming?.some((item) => item.name === 'hj' && item.description)
-        )
-        const entry = correlatedEntry || entries[entries.length - 1]
-        const requestId = correlatedEntry?.serverTiming?.find((item) => item.name === 'hj')?.description || null
-        return {
-          requestId,
-          responseStatus: Number.isFinite(Number(entry.responseStatus)) && Number(entry.responseStatus) > 0 ? Number(entry.responseStatus) : null,
-          transferSize: Number.isFinite(Number(entry.transferSize)) ? Number(entry.transferSize) : null,
-          encodedBodySize: Number.isFinite(Number(entry.encodedBodySize)) ? Number(entry.encodedBodySize) : null,
-        }
+        return getMediaResourceDiagnostics(performance.getEntriesByName(mediaUrl))
       } catch {
         return null
       }
