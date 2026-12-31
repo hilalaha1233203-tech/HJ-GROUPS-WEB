@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import test from 'node:test'
+import assert from 'node:assert/strict'
 import { getMediaTicketDiagnostics } from '../../src/lib/mediaTicketDiagnostics.js'
 
-describe('media ticket diagnostics', () => {
-  it('prefers the Worker request ID header and keeps response metadata bounded', () => {
+test('prefers the Worker request ID header and keeps response metadata bounded', () => {
     const response = {
       status: 200,
       ok: true,
@@ -13,7 +13,7 @@ describe('media ticket diagnostics', () => {
       }),
     }
 
-    expect(getMediaTicketDiagnostics(response)).toEqual({
+    assert.deepEqual(getMediaTicketDiagnostics(response), {
       status: 200,
       ok: true,
       contentType: 'application/json; charset=utf-8',
@@ -21,23 +21,22 @@ describe('media ticket diagnostics', () => {
     })
   })
 
-  it('uses existing correlation fallbacks when the Worker header is absent', () => {
+test('uses existing correlation fallbacks when the Worker header is absent', () => {
     const response = {
       status: 503,
       ok: false,
       headers: new Headers({ 'cf-ray': 'ray-123', 'content-type': 'application/json' }),
     }
 
-    expect(getMediaTicketDiagnostics(response).requestId).toBe('ray-123')
-    expect(getMediaTicketDiagnostics(response).status).toBe(503)
+    assert.equal(getMediaTicketDiagnostics(response).requestId, 'ray-123')
+    assert.equal(getMediaTicketDiagnostics(response).status, 503)
   })
 
-  it('returns safe empty metadata when response headers are unavailable', () => {
-    expect(getMediaTicketDiagnostics(null)).toEqual({
+test('returns safe empty metadata when response headers are unavailable', () => {
+    assert.deepEqual(getMediaTicketDiagnostics(null), {
       status: null,
       ok: false,
       contentType: null,
       requestId: null,
     })
-  })
 })
