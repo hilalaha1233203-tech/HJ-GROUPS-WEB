@@ -1256,18 +1256,41 @@ export function App() {
     setMediaLoadingNotice('')
   }
 
-  const showMediaLoadingNotice = (message) => {
+  const showMediaLoadingNotice = (message, escalation = null) => {
     if (mediaLoadingNoticeTimerRef.current) {
       window.clearTimeout(mediaLoadingNoticeTimerRef.current)
       mediaLoadingNoticeTimerRef.current = null
     }
     setMediaLoadingNotice(String(message || ''))
-    const timerId = window.setTimeout(() => {
-      if (mediaLoadingNoticeTimerRef.current !== timerId) return
-      mediaLoadingNoticeTimerRef.current = null
-      setMediaLoadingNotice('')
-    }, 20000)
-    mediaLoadingNoticeTimerRef.current = timerId
+    if (!escalation?.message) {
+      const timerId = window.setTimeout(() => {
+        if (mediaLoadingNoticeTimerRef.current !== timerId) return
+        mediaLoadingNoticeTimerRef.current = null
+        setMediaLoadingNotice('')
+      }, 20000)
+      mediaLoadingNoticeTimerRef.current = timerId
+      return
+    }
+
+    // Keep the first, reassuring message visible briefly. If the source is
+    // still unresolved, replace it with a clear wait state instead of letting
+    // the toast silently disappear. The final state is deliberately persistent
+    // until media readiness or a real media error clears/replaces it.
+    const firstTimerId = window.setTimeout(() => {
+      if (mediaLoadingNoticeTimerRef.current !== firstTimerId) return
+      setMediaLoadingNotice(String(escalation.message))
+      const finalTimerId = window.setTimeout(() => {
+        if (mediaLoadingNoticeTimerRef.current !== finalTimerId) return
+        mediaLoadingNoticeTimerRef.current = null
+        escalation.onTimeout?.()
+        setMediaLoadingNotice(String(
+          escalation.timeoutMessage ||
+          'Playback is taking longer than expected. Please send a playback report so we can investigate.'
+        ))
+      }, Math.max(1000, Number(escalation.waitMs) || 30000))
+      mediaLoadingNoticeTimerRef.current = finalTimerId
+    }, Math.max(1000, Number(escalation.afterMs) || 20000))
+    mediaLoadingNoticeTimerRef.current = firstTimerId
   }
 
   useEffect(() => {
@@ -5292,7 +5315,17 @@ export function App() {
     showMediaLoadingNotice(
       episode.type === 'video'
         ? 'This video will load in a few seconds depending on your network.'
-        : 'This episode will load in a few seconds depending on your network.'
+        : 'This episode will load in a few seconds depending on your network.',
+      {
+        afterMs: 20000,
+        message: 'Still loading… This is taking longer than expected. Please wait. It usually loads within about 30 seconds.',
+        waitMs: 30000,
+        timeoutMessage: 'Playback is taking longer than expected. Please send a playback report so we can check the connection or media source.',
+        onTimeout: () => emitPlaybackDiagnostic('media_load_wait_timeout', getMediaElement(), {
+          waitDurationMs: 50000,
+          recovery: 'source_load_wait_timeout',
+        }),
+      }
     )
     try {
       const mediaSrc = await resolveMediaSource(episode, {
