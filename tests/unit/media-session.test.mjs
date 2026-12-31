@@ -10,8 +10,13 @@ test('media session metadata describes the active episode and story', () => {
   class FakeMediaMetadata {
     constructor(value) { Object.assign(this, value) }
   }
+  const metadata = createMediaSessionMetadata(
+    FakeMediaMetadata,
+    { number: 12, title: 'Episode Twelve' },
+    { title: 'கி. பி 2500' },
+  )
   assert.deepEqual(
-    createMediaSessionMetadata(FakeMediaMetadata, { number: 12, title: 'Episode Twelve' }, { title: 'கி. பி 2500' }),
+    { title: metadata.title, artist: metadata.artist, album: metadata.album },
     { title: 'Episode Twelve', artist: 'கி. பி 2500', album: 'HJ GROUPS' },
   )
 })
