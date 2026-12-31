@@ -26,3 +26,8 @@ export function shouldAutoRecoverOfflinePlayback({ online, offlineFailure, wasPl
   return online === true && offlineFailure === true && wasPlaying === true && userPaused !== true &&
     Number(attempts) === 0 && Number(readyState) < Number(haveFutureData)
 }
+
+
+export function shouldReconnectAfterOfflineFailure({ online, offlineFailure, errorCode, attempts = 0 } = {}) {
+  return online === true && offlineFailure === true && Number(errorCode) === 4 && Number(attempts) === 0
+}
