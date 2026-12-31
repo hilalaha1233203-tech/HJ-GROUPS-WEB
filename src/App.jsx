@@ -5,7 +5,7 @@ import ePub from 'epubjs'
 
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
-import { isCurrentMediaSource, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
+import { isCurrentMediaSource, shouldReconnectAfterOfflineFailure, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
