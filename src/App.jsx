@@ -6,6 +6,7 @@ import ePub from 'epubjs'
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
 import { isCurrentMediaSource, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
+import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { getAuthRedirectUrl } from './lib/authRedirect'
 import { PASSWORD_RESET_PATH, getAuthRecoveryParams, cleanAuthCallbackUrl } from './lib/authRecovery'
 import Auth from './Auth'
@@ -4705,31 +4706,15 @@ export function App() {
       }
     } catch {}
 
-    const requestId = (() => {
-      try {
-        if (typeof performance === 'undefined') return null
-        const entries = performance.getEntriesByName(mediaUrl).filter((entry) => entry.entryType === 'resource')
-        const latestEntry = entries[entries.length - 1]
-        return latestEntry?.serverTiming?.find((item) => item.name === 'hj')?.description || null
-      } catch {
-        return null
-      }
-    })()
     const mediaResourceTiming = (() => {
       try {
         if (typeof performance === 'undefined') return null
-        const entries = performance.getEntriesByName(mediaUrl).filter((entry) => entry.entryType === 'resource')
-        const entry = entries[entries.length - 1]
-        if (!entry) return null
-        return {
-          responseStatus: Number.isFinite(Number(entry.responseStatus)) && Number(entry.responseStatus) > 0 ? Number(entry.responseStatus) : null,
-          transferSize: Number.isFinite(Number(entry.transferSize)) ? Number(entry.transferSize) : null,
-          encodedBodySize: Number.isFinite(Number(entry.encodedBodySize)) ? Number(entry.encodedBodySize) : null,
-        }
+        return getMediaResourceDiagnostics(performance.getEntriesByName(mediaUrl))
       } catch {
         return null
       }
     })()
+    const requestId = mediaResourceTiming?.requestId || null
     const playbackTraceId = (() => {
       try {
         return new URL(mediaUrl, window.location.href).searchParams.get('hj_trace_id') || null
