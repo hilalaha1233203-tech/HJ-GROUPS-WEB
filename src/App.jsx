@@ -5,7 +5,7 @@ import ePub from 'epubjs'
 
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
-import { isCurrentMediaSource, shouldAutoRecoverOfflinePlayback, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
+import { isCurrentMediaSource, shouldAutoRecoverOfflinePlayback, shouldReconnectAfterOfflineFailure, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
@@ -4792,6 +4792,7 @@ export function App() {
       duration: Number.isFinite(Number(media?.duration)) ? Number(media.duration.toFixed(2)) : null,
       buffered,
       online: typeof navigator !== 'undefined' ? navigator.onLine : null,
+      offlineFailureObserved: mediaRecoveryRef.current.source === currentMediaSrc && mediaRecoveryRef.current.offlineFailure === true,
       visibility: typeof document !== 'undefined' ? document.visibilityState : null,
     }
     window.dispatchEvent(new CustomEvent('hj-playback-diagnostic', { detail }))
@@ -5107,10 +5108,28 @@ export function App() {
         ? Math.max(0, getPlaybackClockNow() - mediaPauseStartedAtRef.current)
         : 0
       const errorCode = Number(media.error?.code || 0)
-      if (shouldReconnectMediaStream(errorCode, pausedForMs, mediaRecoveryRef.current.source === currentMediaSrc ? mediaRecoveryRef.current.attempts : 0)) {
+      const recoveryForSource = mediaRecoveryRef.current.source === currentMediaSrc
+        ? mediaRecoveryRef.current
+        : { source: currentMediaSrc, attempts: 0, offlineFailure: false }
+      const recoveryAttempts = Number(recoveryForSource.attempts) || 0
+      const onlineNow = typeof navigator !== 'undefined' ? navigator.onLine : null
+      if (recoveryForSource.offlineFailure && onlineNow === false && errorCode === 4) {
+        showMediaLoadingNotice('Your device is offline. Reconnect to the internet, then press Play to resume this episode.', { persistent: true })
+        return
+      }
+      if (recoveryForSource.offlineFailure && errorCode === 4 && recoveryAttempts > 0) {
+        showMediaLoadingNotice('The stream could not reconnect. Reopen this episode and try again.', { persistent: true })
+        return
+      }
+      if (shouldReconnectMediaStream(errorCode, pausedForMs, recoveryAttempts) || shouldReconnectAfterOfflineFailure({
+        online: onlineNow,
+        offlineFailure: recoveryForSource.offlineFailure === true,
+        errorCode,
+        attempts: recoveryAttempts,
+      })) {
         const source = currentMediaSrc
         if (mediaRecoveryRef.current.source !== source) {
-          mediaRecoveryRef.current = { source, attempts: 0 }
+          mediaRecoveryRef.current = { source, attempts: 0, offlineFailure: false, resumeAt: 0, wasPlaying: false }
         }
         if (mediaRecoveryRef.current.attempts >= 1) {
           showMediaLoadingNotice('The stream could not reconnect. Reopen this episode and try again.')
@@ -5704,6 +5723,12 @@ export function App() {
   const handleMediaError = (event) => {
     const media = event?.currentTarget || getMediaElement()
     if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const currentRecovery = mediaRecoveryRef.current.source === currentMediaSrc
+        ? mediaRecoveryRef.current
+        : { source: currentMediaSrc, attempts: 0 }
+      mediaRecoveryRef.current = { ...currentRecovery, offlineFailure: true, resumeAt: Number(media.currentTime) || 0, wasPlaying: !mediaUserPausedRef.current }
+    }
     handleMediaDiagnostic(event)
     console.error('Media playback failed:', currentEpisode?.src)
     clearMediaLoadingNotice()
