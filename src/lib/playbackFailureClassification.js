@@ -2,6 +2,18 @@ export function classifyPlaybackFailure({ online, mediaErrorCode, mediaResponseS
   const errorCode = Number(mediaErrorCode)
   const responseStatus = Number(mediaResponseStatus)
 
+  // A failed HTTP response from the actual media resource is stronger evidence
+  // than either the browser connectivity hint or the generic MediaError. It
+  // identifies the delivery path, not necessarily which upstream component caused it.
+  if (Number.isFinite(responseStatus) && responseStatus >= 500 && responseStatus <= 599) {
+    return {
+      kind: 'media_delivery_server_error',
+      confidence: 'http_response',
+      reportable: true,
+      message: 'We’re having trouble delivering this episode right now. Please send a playback report so our team can investigate.',
+    }
+  }
+
   // navigator.onLine is only a browser connectivity signal. Do not infer an
   // application/server failure from MediaError code 2 or a stalled event.
   if (online === false) {
@@ -10,18 +22,6 @@ export function classifyPlaybackFailure({ online, mediaErrorCode, mediaResponseS
       confidence: 'browser_signal',
       reportable: false,
       message: 'Your device reports that it is offline. Please reconnect to the internet and try again.',
-    }
-  }
-
-  // A failed HTTP response from the actual media resource is stronger evidence
-  // than the generic browser MediaError. It identifies the delivery path, not
-  // necessarily which upstream component caused the response.
-  if (Number.isFinite(responseStatus) && responseStatus >= 500 && responseStatus <= 599) {
-    return {
-      kind: 'media_delivery_server_error',
-      confidence: 'http_response',
-      reportable: true,
-      message: 'We’re having trouble delivering this episode right now. Please send a playback report so our team can investigate.',
     }
   }
 
