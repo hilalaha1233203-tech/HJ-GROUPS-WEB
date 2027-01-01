@@ -8,14 +8,14 @@ const audioStoryGrant = {
   content_type: 'audio',
   story_id: 42,
   starts_at: '2026-01-01T00:00:00.000Z',
-  expires_at: '2027-01-01T00:00:00.000Z',
+  expires_at: '2030-01-01T00:00:00.000Z',
 }
 const episodeGrant = {
   scope_type: 'episodes',
   content_type: 'audio',
   story_id: 42,
   starts_at: '2026-01-01T00:00:00.000Z',
-  expires_at: '2027-01-01T00:00:00.000Z',
+  expires_at: '2030-01-01T00:00:00.000Z',
   episode_numbers: [3, 7],
 }
 const options = (temporaryContentGrants, contentType, storyId = 42) => ({
@@ -27,7 +27,7 @@ const options = (temporaryContentGrants, contentType, storyId = 42) => ({
 })
 
 test('all-content temporary grant unlocks Audio, Video and Books', () => {
-  const grant = { scope_type: 'all', starts_at: '2026-01-01T00:00:00.000Z', expires_at: '2027-01-01T00:00:00.000Z' }
+  const grant = { scope_type: 'all', starts_at: '2026-01-01T00:00:00.000Z', expires_at: '2030-01-01T00:00:00.000Z' }
   assert.equal(canAccess({ accessType: 'premium', available: true }, options([grant], 'audio')), true)
   assert.equal(canAccess({ accessType: 'vip', available: true }, options([grant], 'video')), true)
   assert.equal(canAccess({ accessType: 'premium', available: true, type: 'pdf' }, options([grant], 'book')), true)
@@ -53,7 +53,7 @@ test('selected episode grant unlocks only the listed episodes', () => {
 test('same numeric Audio and Video story IDs remain isolated', () => {
   const audio = { accessType: 'premium', available: true, story_id: 12, number: 1 }
   const video = { accessType: 'premium', available: true, video_story_id: 12, number: 1, type: 'video' }
-  const grant = { scope_type: 'story', content_type: 'video', story_id: 12, starts_at: '2026-01-01T00:00:00.000Z', expires_at: '2027-01-01T00:00:00.000Z' }
+  const grant = { scope_type: 'story', content_type: 'video', story_id: 12, starts_at: '2026-01-01T00:00:00.000Z', expires_at: '2030-01-01T00:00:00.000Z' }
   assert.equal(canAccess(audio, options([grant], 'audio', 12)), false)
   assert.equal(canAccess(video, options([grant], 'video', 12)), true)
 })
@@ -79,7 +79,7 @@ test('episode range grant unlocks only matching episodes in its story', () => {
     episode_start_number: 4,
     episode_end_number: 8,
     starts_at: '2026-01-01T00:00:00.000Z',
-    expires_at: '2027-01-01T00:00:00.000Z',
+    expires_at: '2030-01-01T00:00:00.000Z',
   }
   const inside = { accessType: 'premium', available: true, story_id: 42, number: 6 }
   const below = { ...inside, number: 3 }
@@ -96,7 +96,7 @@ test('category-wide grants unlock only the selected content category', () => {
     scope_type: 'type',
     content_type: 'video',
     starts_at: '2026-01-01T00:00:00.000Z',
-    expires_at: '2027-01-01T00:00:00.000Z',
+    expires_at: '2030-01-01T00:00:00.000Z',
   }
   assert.equal(canAccess({ accessType: 'premium', available: true }, options([grant], 'video')), true)
   assert.equal(canAccess({ accessType: 'premium', available: true }, options([grant], 'audio')), false)
@@ -109,7 +109,7 @@ test('single-book grant is restricted to the selected book', () => {
     content_type: 'book',
     story_id: 55,
     starts_at: '2026-01-01T00:00:00.000Z',
-    expires_at: '2027-01-01T00:00:00.000Z',
+    expires_at: '2030-01-01T00:00:00.000Z',
   }
   const selectedBook = { id: 55, type: 'pdf', accessType: 'premium', available: true }
   const otherBook = { ...selectedBook, id: 56 }
@@ -124,14 +124,14 @@ test('scoped grants match namespaced public catalog IDs for Audio, Video and Boo
     content_type: 'video',
     story_id: 42,
     starts_at: '2026-01-01T00:00:00.000Z',
-    expires_at: '2027-01-01T00:00:00.000Z',
+    expires_at: '2030-01-01T00:00:00.000Z',
   }
   const bookGrant = {
     scope_type: 'story',
     content_type: 'book',
     story_id: 55,
     starts_at: '2026-01-01T00:00:00.000Z',
-    expires_at: '2027-01-01T00:00:00.000Z',
+    expires_at: '2030-01-01T00:00:00.000Z',
   }
 
   assert.equal(canAccess({ accessType: 'premium', available: true, number: 3 }, options([audioStoryGrant], 'audio', 'tg-story-42')), true)
