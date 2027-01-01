@@ -9,7 +9,7 @@ import { isCurrentMediaSource, shouldReconnectMediaStream, shouldRefreshPrevious
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
-import { createMediaSessionMetadata, getMediaSessionPositionState, getMediaSessionSeekTarget, isFrozenPagePlayInterruption, syncMediaSessionPositionState } from './lib/mediaSession.js'
+import { createMediaSessionMetadata, getMediaSessionSeekTarget, isFrozenPagePlayInterruption, syncMediaSessionPositionState } from './lib/mediaSession.js'
 import { getAuthRedirectUrl } from './lib/authRedirect'
 import { PASSWORD_RESET_PATH, getAuthRecoveryParams, cleanAuthCallbackUrl } from './lib/authRecovery'
 import Auth from './Auth'
@@ -5203,6 +5203,7 @@ export function App() {
 
       if (isPlaying) {
         mediaUserPausedRef.current = true
+        pendingMediaStartRef.current = null
         media.pause()
         setIsPlaying(false)
       } else {
@@ -5210,6 +5211,31 @@ export function App() {
         playMedia()
       }
     }
+
+  const retryPendingMediaStart = () => {
+    const pending = pendingMediaStartRef.current
+    if (!pending) return
+    if (
+      pending.runId !== mediaResolveRunRef.current ||
+      mediaUserPausedRef.current ||
+      audioRef.current !== pending.media
+    ) {
+      pendingMediaStartRef.current = null
+      return
+    }
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+    try {
+      Promise.resolve(pending.media.play()).then(() => {
+        if (pendingMediaStartRef.current !== pending) return
+        pendingMediaStartRef.current = null
+        setIsPlaying(true)
+      }).catch(() => {
+        // Keep the pending intent. A later visibility/pageshow/focus event retries it.
+      })
+    } catch {
+      // Keep the pending intent for the next foreground lifecycle event.
+    }
+  }
 
   const loadAndPlay = (episode, story = currentStory, runId = mediaResolveRunRef.current, { autoplay = true, restorePosition = 0 } = {}) => {
     if (mediaLoadTimerRef.current) {
@@ -5296,6 +5322,11 @@ export function App() {
           if (runId === mediaResolveRunRef.current) setIsPlaying(true)
         }).catch((error) => {
           if (runId !== mediaResolveRunRef.current) return
+          if (isFrozenPagePlayInterruption(error) && episode.type === 'audio') {
+            pendingMediaStartRef.current = { runId, media }
+            retryPendingMediaStart()
+            return
+          }
           console.error('Media play failed:', error)
           emitPlaybackDiagnostic('play_rejected', media, {
             errorName: String(error?.name || 'Error').slice(0, 80),
@@ -5319,7 +5350,20 @@ export function App() {
     mediaLoadTimerRef.current = timerId
   }
 
+  useEffect(() => {
+    const resumePending = () => retryPendingMediaStart()
+    document.addEventListener('visibilitychange', resumePending)
+    window.addEventListener('pageshow', resumePending)
+    window.addEventListener('focus', resumePending)
+    return () => {
+      document.removeEventListener('visibilitychange', resumePending)
+      window.removeEventListener('pageshow', resumePending)
+      window.removeEventListener('focus', resumePending)
+    }
+  }, [])
+
   const prepareEpisodePlayback = async (episode, story, { autoplay = true, restorePosition = 0, recoveryAttempt = false } = {}) => {
+    pendingMediaStartRef.current = null
     // Clear the previous episode's Pause intent only for a new user selection.
     if (!recoveryAttempt) mediaUserPausedRef.current = false
     const runId = ++mediaResolveRunRef.current
@@ -9278,6 +9322,7 @@ export function App() {
             onLoadedMetadata={
               handleLoadedMetadata
             }
+            onDurationChange={handleLoadedMetadata}
             onLoadStart={handleMediaDiagnostic}
             onCanPlay={handleMediaDiagnostic}
             onPlaying={handleMediaDiagnostic}
