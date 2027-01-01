@@ -38,3 +38,16 @@ test('stale or failed network streams reconnect once on explicit resume', async 
   assert.equal(shouldReconnectMediaStream(4, 120_000, 0), false)
   assert.equal(shouldReconnectMediaStream(2, 120_000, 1), false)
 })
+
+
+test('code-4 source refresh is limited to a previously playable online episode and one attempt', async () => {
+  const { shouldRefreshPreviouslyPlayableSource } = await import('../../src/lib/mediaSourceGuard.js')
+  const valid = { errorCode: 4, online: true, previouslyPlayable: true, attempts: 0, userPaused: false, playerOpen: true }
+  assert.equal(shouldRefreshPreviouslyPlayableSource(valid), true)
+  assert.equal(shouldRefreshPreviouslyPlayableSource({ ...valid, errorCode: 2 }), false)
+  assert.equal(shouldRefreshPreviouslyPlayableSource({ ...valid, online: false }), false)
+  assert.equal(shouldRefreshPreviouslyPlayableSource({ ...valid, previouslyPlayable: false }), false)
+  assert.equal(shouldRefreshPreviouslyPlayableSource({ ...valid, attempts: 1 }), false)
+  assert.equal(shouldRefreshPreviouslyPlayableSource({ ...valid, userPaused: true }), false)
+  assert.equal(shouldRefreshPreviouslyPlayableSource({ ...valid, playerOpen: false }), false)
+})
