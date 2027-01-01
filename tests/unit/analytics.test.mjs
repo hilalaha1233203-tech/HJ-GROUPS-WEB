@@ -88,7 +88,7 @@ test('admin analytics explicitly separates rewarded Ads from Shortener unlocks',
 
 test('admin analytics counts persisted Shortener unlocks even when the deployed RPC omits that field', () => {
   const handler = fs.readFileSync('functions/_lib/analytics.js', 'utf8')
-  assert.match(handler, /rest\\/v1\\/shortener_unlocks/)
+  assert.ok(handler.includes('/rest/v1/shortener_unlocks'))
   assert.match(handler, /Prefer: 'count=exact'/)
   assert.match(handler, /Range: '0-0'/)
   assert.match(handler, /content-range/)
