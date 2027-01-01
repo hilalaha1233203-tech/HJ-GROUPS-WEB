@@ -9,7 +9,7 @@ import { isCurrentMediaSource, shouldReconnectMediaStream, shouldRefreshPrevious
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
-import { createMediaSessionMetadata, getMediaSessionPositionState, getMediaSessionSeekTarget } from './lib/mediaSession.js'
+import { createMediaSessionMetadata, getMediaSessionPositionState, getMediaSessionSeekTarget, isFrozenPagePlayInterruption, syncMediaSessionPositionState } from './lib/mediaSession.js'
 import { getAuthRedirectUrl } from './lib/authRedirect'
 import { PASSWORD_RESET_PATH, getAuthRecoveryParams, cleanAuthCallbackUrl } from './lib/authRecovery'
 import Auth from './Auth'
@@ -1215,6 +1215,7 @@ export function App() {
   const mediaRecoveryRef = useRef({ source: '', attempts: 0, episodeKey: '', previouslyPlayable: false })
   // Shared intent marker: in-page and notification Pause are explicit user pauses.
   const mediaUserPausedRef = useRef(false)
+  const pendingMediaStartRef = useRef(null)
 
   const [activePlayerKind, setActivePlayerKind] =
     useState(null)
@@ -5591,6 +5592,9 @@ export function App() {
       if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
 
       const nextTime = media.currentTime || 0
+      if (currentEpisode?.type === 'audio' && typeof navigator !== 'undefined') {
+        syncMediaSessionPositionState(navigator.mediaSession, media)
+      }
       setCurrentTime(nextTime)
       if (currentStory && currentEpisode && Math.floor(nextTime) !== lastPlayerSessionPersistSecondRef.current) {
         lastPlayerSessionPersistSecondRef.current = Math.floor(nextTime)
@@ -5618,6 +5622,7 @@ export function App() {
   const handleMediaPlay = (event) => {
     const media = event?.currentTarget || getMediaElement()
     if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+    if (pendingMediaStartRef.current?.media === media) pendingMediaStartRef.current = null
     emitPlaybackDiagnostic('play', media)
     const analyticsMedia = analyticsCurrentMediaRef.current
     const episode = analyticsMedia?.episode || currentEpisode
@@ -5706,13 +5711,11 @@ export function App() {
       clearMediaLoadingNotice()
       emitPlaybackDiagnostic('loadedmetadata', media)
 
-      setDuration(
-        Number.isFinite(
-          media.duration
-        )
-          ? media.duration
-          : 0
-      )
+      const mediaDuration = Number.isFinite(media.duration) ? media.duration : 0
+      setDuration(mediaDuration)
+      if (currentEpisode?.type === 'audio' && typeof navigator !== 'undefined') {
+        syncMediaSessionPositionState(navigator.mediaSession, media)
+      }
     }
 
   const handleEnded =
@@ -5805,12 +5808,14 @@ export function App() {
       if (!activeAudio || target === null) return
       try {
         activeAudio.currentTime = target
+        syncMediaSessionPositionState(mediaSession, activeAudio)
         setCurrentTime(target)
       } catch {}
     }
 
     registerAction('play', () => {
       mediaUserPausedRef.current = false
+      pendingMediaStartRef.current = null
       const activeAudio = audioRef.current
       if (!activeAudio) return
       try {
@@ -5821,6 +5826,7 @@ export function App() {
     })
     registerAction('pause', () => {
       mediaUserPausedRef.current = true
+      pendingMediaStartRef.current = null
       const activeAudio = audioRef.current
       if (!activeAudio) return
       try { activeAudio.pause() } catch {}
@@ -5864,13 +5870,8 @@ export function App() {
         : 'paused'
     } catch {}
 
-    const positionState = getMediaSessionPositionState({
-      duration: Number.isFinite(Number(media?.duration)) ? Number(media.duration) : duration,
-      position: Number.isFinite(Number(media?.currentTime)) ? Number(media.currentTime) : currentTime,
-      playbackRate: Number.isFinite(Number(media?.playbackRate)) ? Number(media.playbackRate) : 1,
-    })
-    if (positionState && typeof mediaSession.setPositionState === 'function') {
-      try { mediaSession.setPositionState(positionState) } catch {}
+    if (media) {
+      syncMediaSessionPositionState(mediaSession, media)
     }
   }, [currentEpisode?.type, currentMediaSrc, isPlaying, currentTime, duration])
 
