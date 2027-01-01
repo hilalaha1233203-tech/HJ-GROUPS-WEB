@@ -1,10 +1,16 @@
 export function createMediaSessionMetadata(MediaMetadataConstructor, episode, story) {
   if (typeof MediaMetadataConstructor !== 'function') return null
   const episodeNumber = episode?.number ?? episode?.episode_number ?? episode?.episodeNumber
-  const title = String(
+  const episodeTitle = String(
     episode?.title ||
     episode?.episode_title ||
     (episodeNumber != null ? `Episode ${episodeNumber}` : 'HJ GROUPS Audio')
+  ).trim()
+  const hasEpisodeNumber = episodeNumber != null && episodeTitle.includes(String(episodeNumber))
+  const title = String(
+    episodeNumber != null && !hasEpisodeNumber
+      ? `${episodeTitle} · EP ${episodeNumber}`
+      : episodeTitle
   ).slice(0, 200)
   const artist = String(story?.title || story?.name || 'HJ GROUPS').slice(0, 200)
   try {
