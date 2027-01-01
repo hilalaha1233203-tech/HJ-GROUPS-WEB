@@ -5320,7 +5320,14 @@ export function App() {
     const onWaitingForRecovery = () => tryOfflineRecovery()
     const onPlayingAfterOffline = () => {
       const recovery = mediaRecoveryRef.current
-      if (recovery.source === currentMediaSrc && recovery.offlineFailure !== true) removeWaitingRecovery()
+      // Connectivity may return before the existing buffer drains. If playback
+      // resumes naturally, retire the deferred recovery listeners and clear the
+      // stale interruption marker so a later unrelated stall cannot trigger a
+      // reload for this already-recovered interruption.
+      if (recovery.source === currentMediaSrc && Number(recovery.attempts) === 0) {
+        removeWaitingRecovery()
+        mediaRecoveryRef.current = { ...recovery, offlineFailure: false, wasPlaying: false }
+      }
     }
 
     const onOnline = () => {
