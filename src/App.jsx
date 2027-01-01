@@ -5809,36 +5809,28 @@ export function App() {
         try { mediaSession.setActionHandler(action, null) } catch {}
       }
     }
-  }, [currentEpisode?.type
+  }, [currentEpisode?.type])
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || currentEpisode?.type !== 'audio') return
     const mediaSession = navigator.mediaSession
-    const media = audioRef.current
     if (!mediaSession) return
-
-    try {
-      mediaSession.playbackState = currentMediaSrc
-        ? (isPlaying ? 'playing' : 'paused')
-        : 'none'
-    } catch {}
-
-    const positionState = getMediaSessionPositionState({
-      duration: Number.isFinite(Number(media?.duration)) ? Number(media.duration) : duration,
-      position: Number.isFinite(Number(media?.currentTime)) ? Number(media.currentTime) : currentTime,
-      playbackRate: Number.isFinite(Number(media?.playbackRate)) ? Number(media.playbackRate) : 1,
-    })
-    if (positionState && typeof mediaSession.setPositionState === 'function') {
-      try { mediaSession.setPositionState(positionState) } catch {}
+    const metadata = createMediaSessionMetadata(
+      typeof window !== 'undefined' ? window.MediaMetadata : null,
+      currentEpisode,
+      currentStory,
+    )
+    if (metadata) {
+      try { mediaSession.metadata = metadata } catch {}
     }
-  }, [currentEpisode?.type, currentMediaSrc, isPlaying, currentTime, duration])
-  useEffect(() => {
-    if (currentEpisode?.type === 'audio' || typeof navigator === 'undefined') return
-    const mediaSession = navigator.mediaSession
-    if (!mediaSession) return
-    try { mediaSession.metadata = null } catch {}
-    try { mediaSession.playbackState = 'none' } catch {}
-  }, [currentEpisode?.type])
+  }, [
+    currentEpisode?.id,
+    currentEpisode?.number,
+    currentEpisode?.title,
+    currentEpisode?.type,
+    currentStory?.id,
+    currentStory?.title,
+  ])
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || currentEpisode?.type !== 'audio') return
@@ -5861,6 +5853,14 @@ export function App() {
       try { mediaSession.setPositionState(positionState) } catch {}
     }
   }, [currentEpisode?.type, currentMediaSrc, isPlaying, currentTime, duration])
+
+  useEffect(() => {
+    if (currentEpisode?.type === 'audio' || typeof navigator === 'undefined') return
+    const mediaSession = navigator.mediaSession
+    if (!mediaSession) return
+    try { mediaSession.metadata = null } catch {}
+    try { mediaSession.playbackState = 'none' } catch {}
+  }, [currentEpisode?.type])
 
   const changeProgress =
     (event) => {
