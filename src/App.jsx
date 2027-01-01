@@ -5729,11 +5729,9 @@ export function App() {
     }
 
   useEffect(() => {
-    if (typeof navigator === 'undefined') return undefined
+    if (typeof navigator === 'undefined' || currentEpisode?.type !== 'audio') return
     const mediaSession = navigator.mediaSession
-    const media = audioRef.current
-    if (!mediaSession || currentEpisode?.type !== 'audio' || !media) return undefined
-
+    if (!mediaSession) return
     const metadata = createMediaSessionMetadata(
       typeof window !== 'undefined' ? window.MediaMetadata : null,
       currentEpisode,
@@ -5742,6 +5740,20 @@ export function App() {
     if (metadata) {
       try { mediaSession.metadata = metadata } catch {}
     }
+  }, [
+    currentEpisode?.id,
+    currentEpisode?.number,
+    currentEpisode?.title,
+    currentEpisode?.type,
+    currentStory?.id,
+    currentStory?.title,
+  ])
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined') return undefined
+    const mediaSession = navigator.mediaSession
+    const media = audioRef.current
+    if (!mediaSession || currentEpisode?.type !== 'audio' || !media) return undefined
 
     const registeredActions = []
     const registerAction = (action, handler) => {
@@ -5796,19 +5808,8 @@ export function App() {
       for (const action of registeredActions) {
         try { mediaSession.setActionHandler(action, null) } catch {}
       }
-      try {
-        if (!metadata || mediaSession.metadata === metadata) mediaSession.metadata = null
-      } catch {}
-      try { mediaSession.playbackState = 'none' } catch {}
     }
-  }, [
-    currentEpisode?.id,
-    currentEpisode?.number,
-    currentEpisode?.title,
-    currentEpisode?.type,
-    currentStory?.id,
-    currentStory?.title,
-  ])
+  }, [currentEpisode?.type
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || currentEpisode?.type !== 'audio') return
@@ -5820,6 +5821,35 @@ export function App() {
       mediaSession.playbackState = currentMediaSrc
         ? (isPlaying ? 'playing' : 'paused')
         : 'none'
+    } catch {}
+
+    const positionState = getMediaSessionPositionState({
+      duration: Number.isFinite(Number(media?.duration)) ? Number(media.duration) : duration,
+      position: Number.isFinite(Number(media?.currentTime)) ? Number(media.currentTime) : currentTime,
+      playbackRate: Number.isFinite(Number(media?.playbackRate)) ? Number(media.playbackRate) : 1,
+    })
+    if (positionState && typeof mediaSession.setPositionState === 'function') {
+      try { mediaSession.setPositionState(positionState) } catch {}
+    }
+  }, [currentEpisode?.type, currentMediaSrc, isPlaying, currentTime, duration])
+  useEffect(() => {
+    if (currentEpisode?.type === 'audio' || typeof navigator === 'undefined') return
+    const mediaSession = navigator.mediaSession
+    if (!mediaSession) return
+    try { mediaSession.metadata = null } catch {}
+    try { mediaSession.playbackState = 'none' } catch {}
+  }, [currentEpisode?.type])
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || currentEpisode?.type !== 'audio') return
+    const mediaSession = navigator.mediaSession
+    const media = audioRef.current
+    if (!mediaSession) return
+
+    try {
+      mediaSession.playbackState = currentMediaSrc
+        ? (isPlaying ? 'playing' : 'paused')
+        : 'paused'
     } catch {}
 
     const positionState = getMediaSessionPositionState({
