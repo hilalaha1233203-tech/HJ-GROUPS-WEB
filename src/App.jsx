@@ -4831,7 +4831,6 @@ export function App() {
         episodeKey,
         previouslyPlayable: true,
       }
-      mediaUserPausedRef.current = false
     }
     if (eventName === 'playing' || eventName === 'canplay' || eventName === 'timeupdate') {
       clearMediaStallWatch()
