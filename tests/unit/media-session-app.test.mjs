@@ -33,3 +33,20 @@ test('notification Pause marks explicit user intent and Play clears it', () => {
   assert.match(playAction, /mediaUserPausedRef\.current = false/)
   assert.match(app, /const mediaUserPausedRef = useRef\(false\)/)
 })
+
+
+test('notification timeline is synced directly from metadata and timeupdate events', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  assert.match(app, /syncMediaSessionPositionState\(navigator\.mediaSession, media\)/)
+  assert.match(app, /onDurationChange=\{handleLoadedMetadata\}/)
+})
+
+test('frozen-page next-track play is retained and retried after foregrounding', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  assert.match(app, /isFrozenPagePlayInterruption\(error\)/)
+  assert.match(app, /pendingMediaStartRef\.current = \{ runId, media \}/)
+  assert.match(app, /document\.addEventListener\('visibilitychange', resumePending\)/)
+  assert.match(app, /window\.addEventListener\('pageshow', resumePending\)/)
+  assert.match(app, /window\.addEventListener\('focus', resumePending\)/)
+  assert.match(app, /mediaUserPausedRef\.current \|\|/)
+})
