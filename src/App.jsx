@@ -5,7 +5,7 @@ import ePub from 'epubjs'
 
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
-import { isCurrentMediaSource, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
+import { isCurrentMediaSource, shouldReconnectAfterOfflineFailure, shouldReconnectMediaStream, shouldWaitForOfflineRecovery, shouldShowOfflineBufferNotice } from './lib/mediaSourceGuard.js'
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
@@ -1211,7 +1211,8 @@ export function App() {
   const playerSessionRestoreAttemptedRef = useRef(false)
   const lastPlayerSessionPersistSecondRef = useRef(-1)
   const mediaPauseStartedAtRef = useRef(0)
-  const mediaRecoveryRef = useRef({ source: '', attempts: 0 })
+  const mediaRecoveryRef = useRef({ source: '', attempts: 0, offlineFailure: false, resumeAt: 0, wasPlaying: false })
+  const mediaUserPausedRef = useRef(false)
 
   const [activePlayerKind, setActivePlayerKind] =
     useState(null)
@@ -4791,6 +4792,7 @@ export function App() {
       duration: Number.isFinite(Number(media?.duration)) ? Number(media.duration.toFixed(2)) : null,
       buffered,
       online: typeof navigator !== 'undefined' ? navigator.onLine : null,
+      offlineFailureObserved: mediaRecoveryRef.current.source === currentMediaSrc && mediaRecoveryRef.current.offlineFailure === true,
       visibility: typeof document !== 'undefined' ? document.visibilityState : null,
     }
     window.dispatchEvent(new CustomEvent('hj-playback-diagnostic', { detail }))
@@ -4822,7 +4824,8 @@ export function App() {
 
     if (eventName === 'playing') {
       mediaPauseStartedAtRef.current = 0
-      mediaRecoveryRef.current = { source: currentMediaSrc, attempts: 0 }
+      mediaRecoveryRef.current = { source: currentMediaSrc, attempts: 0, offlineFailure: false, resumeAt: 0, wasPlaying: false }
+      mediaUserPausedRef.current = false
     }
     if (eventName === 'playing' || eventName === 'canplay' || eventName === 'timeupdate') {
       clearMediaStallWatch()
@@ -4835,6 +4838,7 @@ export function App() {
     const snapshot = {
       media,
       currentTime: Number(media.currentTime) || 0,
+      wasPlaying: !media.paused,
       episodeId: currentEpisode?.id ?? currentEpisode?.number ?? null,
     }
     mediaStallSnapshotRef.current = snapshot
@@ -4843,10 +4847,32 @@ export function App() {
       mediaStallTimerRef.current = null
       const latest = mediaStallSnapshotRef.current
       if (!latest || latest.media !== getMediaElement() || latest.episodeId !== (currentEpisode?.id ?? currentEpisode?.number ?? null)) return
-      const stillStalled = !media.paused &&
+      const recovery = mediaRecoveryRef.current
+      const offlinePlaybackWasActive = recovery.source === currentMediaSrc &&
+        recovery.offlineFailure === true && recovery.wasPlaying === true
+      const currentTime = Number(media.currentTime) || 0
+      const stillStalled = (latest.wasPlaying || offlinePlaybackWasActive) &&
+        !mediaUserPausedRef.current &&
         media.readyState < HTMLMediaElement.HAVE_FUTURE_DATA &&
-        Math.abs((Number(media.currentTime) || 0) - latest.currentTime) < 0.25
+        Math.abs(currentTime - latest.currentTime) < 0.25
       if (!stillStalled) return
+      if (shouldShowOfflineBufferNotice({
+        online: typeof navigator !== 'undefined' ? navigator.onLine : null,
+        wasPlaying: latest.wasPlaying || offlinePlaybackWasActive,
+        userPaused: mediaUserPausedRef.current,
+        readyState: media.readyState,
+        haveFutureData: HTMLMediaElement.HAVE_FUTURE_DATA,
+        currentTime,
+        previousTime: latest.currentTime,
+      })) {
+        const currentRecovery = mediaRecoveryRef.current.source === currentMediaSrc
+          ? mediaRecoveryRef.current
+          : { source: currentMediaSrc, attempts: 0 }
+        mediaRecoveryRef.current = { ...currentRecovery, offlineFailure: true, resumeAt: latest.currentTime, wasPlaying: true }
+        setIsPlaying(false)
+        showMediaLoadingNotice('Internet connection lost. Audio is waiting for your connection to return.', { persistent: true })
+        return
+      }
       showMediaLoadingNotice('Connection is slow. Buffering audio…')
       // Ask the current media element to resume when data becomes available;
       // do not reload the Telegram stream or discard its current Range position.
@@ -5094,10 +5120,28 @@ export function App() {
         ? Math.max(0, getPlaybackClockNow() - mediaPauseStartedAtRef.current)
         : 0
       const errorCode = Number(media.error?.code || 0)
-      if (shouldReconnectMediaStream(errorCode, pausedForMs, mediaRecoveryRef.current.source === currentMediaSrc ? mediaRecoveryRef.current.attempts : 0)) {
+      const recoveryForSource = mediaRecoveryRef.current.source === currentMediaSrc
+        ? mediaRecoveryRef.current
+        : { source: currentMediaSrc, attempts: 0, offlineFailure: false }
+      const recoveryAttempts = Number(recoveryForSource.attempts) || 0
+      const onlineNow = typeof navigator !== 'undefined' ? navigator.onLine : null
+      if (recoveryForSource.offlineFailure && onlineNow === false && errorCode === 4) {
+        showMediaLoadingNotice('Your device is offline. Reconnect to the internet, then press Play to resume this episode.', { persistent: true })
+        return
+      }
+      if (recoveryForSource.offlineFailure && errorCode === 4 && recoveryAttempts > 0) {
+        showMediaLoadingNotice('The stream could not reconnect. Reopen this episode and try again.', { persistent: true })
+        return
+      }
+      if (shouldReconnectMediaStream(errorCode, pausedForMs, recoveryAttempts) || shouldReconnectAfterOfflineFailure({
+        online: onlineNow,
+        offlineFailure: recoveryForSource.offlineFailure === true,
+        errorCode,
+        attempts: recoveryAttempts,
+      })) {
         const source = currentMediaSrc
         if (mediaRecoveryRef.current.source !== source) {
-          mediaRecoveryRef.current = { source, attempts: 0 }
+          mediaRecoveryRef.current = { source, attempts: 0, offlineFailure: false, resumeAt: 0, wasPlaying: false }
         }
         if (mediaRecoveryRef.current.attempts >= 1) {
           showMediaLoadingNotice('The stream could not reconnect. Reopen this episode and try again.')
@@ -5191,12 +5235,124 @@ export function App() {
       if (!media) return
 
       if (isPlaying) {
+        mediaUserPausedRef.current = true
+        const recovery = mediaRecoveryRef.current
+        if (recovery.source === currentMediaSrc) mediaRecoveryRef.current = { ...recovery, wasPlaying: false }
         media.pause()
         setIsPlaying(false)
       } else {
+        mediaUserPausedRef.current = false
         playMedia()
       }
     }
+
+  useEffect(() => {
+    const onOffline = () => {
+      const media = getMediaElement()
+      if (!media || media.paused || !currentMediaSrc || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+      const recovery = mediaRecoveryRef.current.source === currentMediaSrc
+        ? mediaRecoveryRef.current
+        : { source: currentMediaSrc, attempts: 0 }
+      mediaRecoveryRef.current = { ...recovery, offlineFailure: true, resumeAt: Number(media.currentTime) || 0, wasPlaying: true }
+    }
+
+    const removeWaitingRecovery = () => {
+      mediaForRecovery?.removeEventListener('waiting', onWaitingForRecovery)
+      mediaForRecovery?.removeEventListener('playing', onPlayingAfterOffline)
+    }
+    let mediaForRecovery = null
+
+    const tryOfflineRecovery = () => {
+      const media = getMediaElement()
+      const recovery = mediaRecoveryRef.current
+      const canRecover = media && currentMediaSrc && recovery.source === currentMediaSrc &&
+        recovery.offlineFailure === true && recovery.wasPlaying === true &&
+        !mediaUserPausedRef.current && Number(recovery.attempts) === 0 &&
+        !media.ended && typeof navigator !== 'undefined' && navigator.onLine === true &&
+        isCurrentMediaSource(media, currentMediaSrc, window.location.href)
+      if (!canRecover) {
+        removeWaitingRecovery()
+        return
+      }
+      // If the browser restored connectivity while buffered audio was still
+      // available, wait for the actual buffer-drain "waiting" event. Do not
+      // reload a healthy stream or seek back to the time of the offline event.
+      if (shouldWaitForOfflineRecovery({
+        online: navigator.onLine,
+        offlineFailure: recovery.offlineFailure,
+        wasPlaying: recovery.wasPlaying,
+        userPaused: mediaUserPausedRef.current,
+        attempts: recovery.attempts,
+        readyState: media.readyState,
+        haveFutureData: HTMLMediaElement.HAVE_FUTURE_DATA,
+      })) return
+
+      const source = currentMediaSrc
+      const resumeAt = Math.max(Number(recovery.resumeAt) || 0, Number(media.currentTime) || 0)
+      removeWaitingRecovery()
+      mediaRecoveryRef.current = { ...recovery, attempts: recovery.attempts + 1, resumeAt }
+      showMediaLoadingNotice('Internet restored. Reconnecting audio…', { persistent: true })
+      const restorePlayback = () => {
+        if (source !== currentMediaSrc || media !== getMediaElement() || mediaUserPausedRef.current) return
+        const mediaDuration = Number(media.duration)
+        if (resumeAt > 0 && (!Number.isFinite(mediaDuration) || resumeAt < mediaDuration)) {
+          try { media.currentTime = resumeAt } catch {}
+        }
+        Promise.resolve(media.play()).then(() => {
+          if (source !== currentMediaSrc || media !== getMediaElement()) return
+          setIsPlaying(true)
+          clearMediaLoadingNotice()
+        }).catch(() => {
+          if (source !== currentMediaSrc) return
+          setIsPlaying(false)
+          showMediaLoadingNotice('Internet is back, but audio could not reconnect. Tap Play to retry.', { persistent: true })
+        })
+      }
+      media.addEventListener('loadedmetadata', restorePlayback, { once: true })
+      try {
+        media.load()
+      } catch {
+        media.removeEventListener('loadedmetadata', restorePlayback)
+        showMediaLoadingNotice('Internet is back, but audio could not restart. Tap Play to retry.', { persistent: true })
+      }
+    }
+
+    const onWaitingForRecovery = () => tryOfflineRecovery()
+    const onPlayingAfterOffline = () => {
+      const recovery = mediaRecoveryRef.current
+      // Connectivity may return before the existing buffer drains. If playback
+      // resumes naturally, retire the deferred recovery listeners and clear the
+      // stale interruption marker so a later unrelated stall cannot trigger a
+      // reload for this already-recovered interruption.
+      if (recovery.source === currentMediaSrc && Number(recovery.attempts) === 0) {
+        removeWaitingRecovery()
+        mediaRecoveryRef.current = { ...recovery, offlineFailure: false, wasPlaying: false }
+      }
+    }
+
+    const onOnline = () => {
+      const media = getMediaElement()
+      const recovery = mediaRecoveryRef.current
+      if (!media || !currentMediaSrc || recovery.source !== currentMediaSrc ||
+        recovery.offlineFailure !== true || recovery.wasPlaying !== true ||
+        mediaUserPausedRef.current || Number(recovery.attempts) !== 0 || media.ended ||
+        !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+
+      showMediaLoadingNotice('Internet restored. Playback will resume automatically…', { persistent: true })
+      mediaForRecovery = media
+      media.addEventListener('waiting', onWaitingForRecovery)
+      media.addEventListener('playing', onPlayingAfterOffline)
+      tryOfflineRecovery()
+    }
+
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('online', onOnline)
+    return () => {
+      removeWaitingRecovery()
+      window.removeEventListener('offline', onOffline)
+      window.removeEventListener('online', onOnline)
+    }
+  }, [currentMediaSrc, currentEpisode])
 
   const loadAndPlay = (episode, story = currentStory, runId = mediaResolveRunRef.current, { autoplay = true, restorePosition = 0 } = {}) => {
     if (mediaLoadTimerRef.current) {
@@ -5337,7 +5493,8 @@ export function App() {
       if (runId !== mediaResolveRunRef.current) return
       if (!mediaSrc) throw new Error('No playable media source was returned.')
       const guardedMediaSrc = withPlaybackTraceIdentity(withMediaListenerIdentity(mediaSrc))
-      mediaRecoveryRef.current = { source: guardedMediaSrc, attempts: 0 }
+      mediaRecoveryRef.current = { source: guardedMediaSrc, attempts: 0, offlineFailure: false, resumeAt: 0, wasPlaying: false }
+      mediaUserPausedRef.current = false
       mediaPauseStartedAtRef.current = 0
       setCurrentMediaSrc(guardedMediaSrc)
       if (autoplay && !restorePosition) {
@@ -5624,6 +5781,12 @@ export function App() {
   const handleMediaError = (event) => {
     const media = event?.currentTarget || getMediaElement()
     if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const currentRecovery = mediaRecoveryRef.current.source === currentMediaSrc
+        ? mediaRecoveryRef.current
+        : { source: currentMediaSrc, attempts: 0 }
+      mediaRecoveryRef.current = { ...currentRecovery, offlineFailure: true, resumeAt: Number(media.currentTime) || 0, wasPlaying: !mediaUserPausedRef.current }
+    }
     handleMediaDiagnostic(event)
     console.error('Media playback failed:', currentEpisode?.src)
     clearMediaLoadingNotice()
@@ -5632,8 +5795,10 @@ export function App() {
         ? performance.getEntriesByName(media.currentSrc)
         : []
     )
+    const recovery = mediaRecoveryRef.current
     const failure = classifyPlaybackFailure({
       online: typeof navigator !== 'undefined' ? navigator.onLine : null,
+      offlineInterruption: recovery.source === currentMediaSrc && recovery.offlineFailure === true,
       mediaErrorCode: media.error?.code,
       mediaResponseStatus: mediaResourceTiming?.responseStatus,
     })
