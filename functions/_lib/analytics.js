@@ -70,7 +70,36 @@ export async function handleAdminAnalytics(request) {
       method: 'POST',
       body: { p_start_at: start, p_end_at: end, p_grouping: grouping },
     });
-    return jsonResponse(request, 200, data || {});
+
+    // Keep Shortener unlock totals sourced from the entitlement ledger. Older
+    // deployed analytics RPC definitions can omit this field even though the
+    // unlock itself was successfully persisted and granted.
+    const unlockCountResponse = await supabaseRequest('/rest/v1/shortener_unlocks', {
+      method: 'GET',
+      params: {
+        select: 'id',
+        ...(start ? { created_at: 'gte.' + start } : {}),
+        ...(end ? { and: '(created_at.lt.' + end + ')' } : {}),
+        limit: 1,
+      },
+      headers: {
+        Prefer: 'count=exact',
+        Range: '0-0',
+        'Range-Unit': 'items',
+      },
+    });
+    if (!unlockCountResponse.ok) throw new Error('Shortener unlock analytics query failed.');
+    const contentRange = unlockCountResponse.headers.get('content-range') || '';
+    const totalMatch = contentRange.match(/\/(\d+)$/);
+    const actualShortenerUnlocks = totalMatch ? Number(totalMatch[1]) : null;
+    const responseData = data && typeof data === 'object' ? { ...data } : {};
+    if (actualShortenerUnlocks !== null && Number.isSafeInteger(actualShortenerUnlocks)) {
+      responseData.overview = {
+        ...(responseData.overview || {}),
+        actual_shortener_unlocks: actualShortenerUnlocks,
+      };
+    }
+    return jsonResponse(request, 200, responseData);
   } catch {
     return jsonResponse(request, 500, { error: 'Analytics unavailable' });
   }
