@@ -5338,6 +5338,7 @@ export function App() {
         mediaUserPausedRef.current || Number(recovery.attempts) !== 0 || media.ended ||
         !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
 
+      showMediaLoadingNotice('Internet restored. Playback will resume automatically…', { persistent: true })
       mediaForRecovery = media
       media.addEventListener('waiting', onWaitingForRecovery)
       media.addEventListener('playing', onPlayingAfterOffline)
@@ -5794,8 +5795,10 @@ export function App() {
         ? performance.getEntriesByName(media.currentSrc)
         : []
     )
+    const recovery = mediaRecoveryRef.current
     const failure = classifyPlaybackFailure({
       online: typeof navigator !== 'undefined' ? navigator.onLine : null,
+      offlineInterruption: recovery.source === currentMediaSrc && recovery.offlineFailure === true,
       mediaErrorCode: media.error?.code,
       mediaResponseStatus: mediaResourceTiming?.responseStatus,
     })
