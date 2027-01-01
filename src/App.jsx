@@ -5319,7 +5319,10 @@ export function App() {
         // source; calling load() here would restart an in-flight mobile request.
         const startPromise = media.play()
         startPromise?.then(() => {
-          if (runId === mediaResolveRunRef.current) setIsPlaying(true)
+          if (runId === mediaResolveRunRef.current) {
+            if (pendingMediaStartRef.current?.runId === runId) pendingMediaStartRef.current = null
+            setIsPlaying(true)
+          }
         }).catch((error) => {
           if (runId !== mediaResolveRunRef.current) return
           if (isFrozenPagePlayInterruption(error) && episode.type === 'audio') {
@@ -5666,7 +5669,6 @@ export function App() {
   const handleMediaPlay = (event) => {
     const media = event?.currentTarget || getMediaElement()
     if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
-    if (pendingMediaStartRef.current?.media === media) pendingMediaStartRef.current = null
     emitPlaybackDiagnostic('play', media)
     const analyticsMedia = analyticsCurrentMediaRef.current
     const episode = analyticsMedia?.episode || currentEpisode
