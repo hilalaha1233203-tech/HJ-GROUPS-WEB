@@ -1213,6 +1213,8 @@ export function App() {
   const lastPlayerSessionPersistSecondRef = useRef(-1)
   const mediaPauseStartedAtRef = useRef(0)
   const mediaRecoveryRef = useRef({ source: '', attempts: 0 })
+  // Shared intent marker: notification Pause is an explicit user pause, not an automatic background pause.
+  const mediaUserPausedRef = useRef(false)
 
   const [activePlayerKind, setActivePlayerKind] =
     useState(null)
@@ -5192,9 +5194,11 @@ export function App() {
       if (!media) return
 
       if (isPlaying) {
+        mediaUserPausedRef.current = true
         media.pause()
         setIsPlaying(false)
       } else {
+        mediaUserPausedRef.current = false
         playMedia()
       }
     }
@@ -5773,6 +5777,7 @@ export function App() {
     }
 
     registerAction('play', () => {
+      mediaUserPausedRef.current = false
       const activeAudio = audioRef.current
       if (!activeAudio) return
       try {
@@ -5782,6 +5787,7 @@ export function App() {
       }
     })
     registerAction('pause', () => {
+      mediaUserPausedRef.current = true
       const activeAudio = audioRef.current
       if (!activeAudio) return
       try { activeAudio.pause() } catch {}
