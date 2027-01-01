@@ -5256,24 +5256,35 @@ export function App() {
       mediaRecoveryRef.current = { ...recovery, offlineFailure: true, resumeAt: Number(media.currentTime) || 0, wasPlaying: true }
     }
 
-    const onOnline = () => {
+    let waitingForOfflineRecovery = false
+    const removeWaitingRecovery = () => {
+      waitingForOfflineRecovery = false
+      mediaForRecovery?.removeEventListener('waiting', onWaitingForRecovery)
+      mediaForRecovery?.removeEventListener('playing', onPlayingAfterOffline)
+    }
+    let mediaForRecovery = null
+
+    const tryOfflineRecovery = () => {
       const media = getMediaElement()
       const recovery = mediaRecoveryRef.current
-      if (!media || !currentMediaSrc || recovery.source !== currentMediaSrc || media.ended ||
-        !shouldAutoRecoverOfflinePlayback({
-          online: typeof navigator !== 'undefined' ? navigator.onLine : null,
-          offlineFailure: recovery.offlineFailure,
-          wasPlaying: recovery.wasPlaying,
-          userPaused: mediaUserPausedRef.current,
-          attempts: recovery.attempts,
-          readyState: media.readyState,
-          haveFutureData: HTMLMediaElement.HAVE_FUTURE_DATA,
-        }) ||
-        !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+      const canRecover = media && currentMediaSrc && recovery.source === currentMediaSrc &&
+        recovery.offlineFailure === true && recovery.wasPlaying === true &&
+        !mediaUserPausedRef.current && Number(recovery.attempts) === 0 &&
+        !media.ended && typeof navigator !== 'undefined' && navigator.onLine === true &&
+        isCurrentMediaSource(media, currentMediaSrc, window.location.href)
+      if (!canRecover) {
+        removeWaitingRecovery()
+        return
+      }
+      // If the browser restored connectivity while buffered audio was still
+      // available, wait for the actual buffer-drain "waiting" event. Do not
+      // reload a healthy stream or seek back to the time of the offline event.
+      if (media.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return
 
       const source = currentMediaSrc
-      const resumeAt = Number(recovery.resumeAt) || Number(media.currentTime) || 0
-      mediaRecoveryRef.current = { ...recovery, attempts: recovery.attempts + 1 }
+      const resumeAt = Math.max(Number(recovery.resumeAt) || 0, Number(media.currentTime) || 0)
+      removeWaitingRecovery()
+      mediaRecoveryRef.current = { ...recovery, attempts: recovery.attempts + 1, resumeAt }
       showMediaLoadingNotice('Internet restored. Reconnecting audio…', { persistent: true })
       const restorePlayback = () => {
         if (source !== currentMediaSrc || media !== getMediaElement() || mediaUserPausedRef.current) return
@@ -5300,9 +5311,31 @@ export function App() {
       }
     }
 
+    const onWaitingForRecovery = () => tryOfflineRecovery()
+    const onPlayingAfterOffline = () => {
+      const recovery = mediaRecoveryRef.current
+      if (recovery.source === currentMediaSrc && recovery.offlineFailure !== true) removeWaitingRecovery()
+    }
+
+    const onOnline = () => {
+      const media = getMediaElement()
+      const recovery = mediaRecoveryRef.current
+      if (!media || !currentMediaSrc || recovery.source !== currentMediaSrc ||
+        recovery.offlineFailure !== true || recovery.wasPlaying !== true ||
+        mediaUserPausedRef.current || Number(recovery.attempts) !== 0 || media.ended ||
+        !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+
+      mediaForRecovery = media
+      waitingForOfflineRecovery = true
+      media.addEventListener('waiting', onWaitingForRecovery)
+      media.addEventListener('playing', onPlayingAfterOffline)
+      tryOfflineRecovery()
+    }
+
     window.addEventListener('offline', onOffline)
     window.addEventListener('online', onOnline)
     return () => {
+      removeWaitingRecovery()
       window.removeEventListener('offline', onOffline)
       window.removeEventListener('online', onOnline)
     }
