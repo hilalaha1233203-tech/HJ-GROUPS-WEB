@@ -22,3 +22,13 @@ test('media notification remains active across audio episode transitions', () =>
   assert.match(app, /: 'paused'/)
   assert.match(app, /currentEpisode\?\.type === 'audio' \|\| typeof navigator === 'undefined'/)
 })
+
+
+test('notification Pause marks explicit user intent and Play clears it', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  const pauseAction = app.slice(app.indexOf("registerAction('pause'"), app.indexOf("registerAction('seekbackward'"))
+  const playAction = app.slice(app.indexOf("registerAction('play'"), app.indexOf("registerAction('pause'"))
+  assert.match(pauseAction, /mediaUserPausedRef\.current = true/)
+  assert.match(playAction, /mediaUserPausedRef\.current = false/)
+  assert.match(app, /const mediaUserPausedRef = useRef\(false\)/)
+})
