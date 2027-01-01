@@ -19,3 +19,13 @@ test('fresh-ticket recovery preserves explicit pause intent until the delayed st
   assert.doesNotMatch(sourceSetup, /mediaUserPausedRef\.current = false/)
   assert.match(app, /shouldStartMediaAutoplay\(\{ autoplay, userPaused: mediaUserPausedRef\.current \}\)/)
 })
+
+
+test('a late playing event cannot clear an explicit Pause intent', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  const playingStart = app.indexOf("if (eventName === 'playing') {")
+  const playingEnd = app.indexOf("if (eventName === 'playing' || eventName === 'canplay'", playingStart)
+  const playingHandler = app.slice(playingStart, playingEnd)
+  assert.doesNotMatch(playingHandler, /mediaUserPausedRef\\.current = false/)
+  assert.match(app, /mediaUserPausedRef\\.current = false[\\s\\S]*playMedia\\(\\)/)
+})
