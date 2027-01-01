@@ -20,3 +20,9 @@ export function shouldReconnectMediaStream(errorCode, pausedForMs, attempts = 0)
   if (Number(attempts) > 0 || Number(errorCode) === 4) return false
   return Number(errorCode) === 2 || Number(pausedForMs) >= MEDIA_STREAM_RECONNECT_AFTER_MS
 }
+
+
+export function shouldRefreshPreviouslyPlayableSource({ errorCode, online, previouslyPlayable, attempts = 0, userPaused, playerOpen } = {}) {
+  return Number(errorCode) === 4 && online === true && previouslyPlayable === true &&
+    Number(attempts) === 0 && userPaused !== true && playerOpen === true
+}
