@@ -26,6 +26,6 @@ test('a late playing event cannot clear an explicit Pause intent', () => {
   const playingStart = app.indexOf("if (eventName === 'playing') {")
   const playingEnd = app.indexOf("if (eventName === 'playing' || eventName === 'canplay'", playingStart)
   const playingHandler = app.slice(playingStart, playingEnd)
-  assert.doesNotMatch(playingHandler, /mediaUserPausedRef\\.current = false/)
-  assert.match(app, /mediaUserPausedRef\\.current = false[\\s\\S]*playMedia\\(\\)/)
+  assert.doesNotMatch(playingHandler, /mediaUserPausedRef\.current = false/)
+  assert.match(app, /mediaUserPausedRef\.current = false[\s\S]*playMedia\(\)/)
 })
