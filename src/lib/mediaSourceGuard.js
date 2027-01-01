@@ -41,3 +41,9 @@ export function shouldShowOfflineBufferNotice({ online, wasPlaying, userPaused, 
     Number.isFinite(current) && Number.isFinite(previous) &&
     Math.abs(current - previous) < 0.25
 }
+
+
+export function shouldWaitForOfflineRecovery({ online, offlineFailure, wasPlaying, userPaused, attempts = 0, readyState, haveFutureData = 3 } = {}) {
+  return online === true && offlineFailure === true && wasPlaying === true && userPaused !== true &&
+    Number(attempts) === 0 && Number(readyState) >= Number(haveFutureData)
+}
