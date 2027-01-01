@@ -26,3 +26,8 @@ export function shouldRefreshPreviouslyPlayableSource({ errorCode, online, previ
   return Number(errorCode) === 4 && online === true && previouslyPlayable === true &&
     Number(attempts) === 0 && userPaused !== true && playerOpen === true && ended !== true
 }
+
+
+export function shouldStartMediaAutoplay({ autoplay, userPaused } = {}) {
+  return autoplay === true && userPaused !== true
+}
