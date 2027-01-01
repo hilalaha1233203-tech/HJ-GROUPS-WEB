@@ -9,6 +9,7 @@ import { isCurrentMediaSource, shouldReconnectMediaStream } from './lib/mediaSou
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
+import { createMediaSessionMetadata, getMediaSessionPositionState, getMediaSessionSeekTarget } from './lib/mediaSession.js'
 import { getAuthRedirectUrl } from './lib/authRedirect'
 import { PASSWORD_RESET_PATH, getAuthRecoveryParams, cleanAuthCallbackUrl } from './lib/authRecovery'
 import Auth from './Auth'
@@ -5536,6 +5537,11 @@ export function App() {
       }
     }
 
+  const mediaSessionActionsRef = useRef({ nextEpisode: null, previousEpisode: null })
+  useEffect(() => {
+    mediaSessionActionsRef.current = { nextEpisode, previousEpisode }
+  })
+
   const seek = (
     seconds
   ) => {
@@ -5721,6 +5727,110 @@ export function App() {
         nextEpisode()
       }
     }
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined') return undefined
+    const mediaSession = navigator.mediaSession
+    const media = audioRef.current
+    if (!mediaSession || currentEpisode?.type !== 'audio' || !media) return undefined
+
+    const metadata = createMediaSessionMetadata(
+      typeof window !== 'undefined' ? window.MediaMetadata : null,
+      currentEpisode,
+      currentStory,
+    )
+    if (metadata) {
+      try { mediaSession.metadata = metadata } catch {}
+    }
+
+    const registeredActions = []
+    const registerAction = (action, handler) => {
+      try {
+        mediaSession.setActionHandler(action, handler)
+        registeredActions.push(action)
+      } catch {}
+    }
+    const seekTo = (requestedTime) => {
+      const activeAudio = audioRef.current
+      const target = getMediaSessionSeekTarget(requestedTime, activeAudio?.duration)
+      if (!activeAudio || target === null) return
+      try {
+        activeAudio.currentTime = target
+        setCurrentTime(target)
+      } catch {}
+    }
+
+    registerAction('play', () => {
+      const activeAudio = audioRef.current
+      if (!activeAudio) return
+      try {
+        Promise.resolve(activeAudio.play()).catch(() => setIsPlaying(false))
+      } catch {
+        setIsPlaying(false)
+      }
+    })
+    registerAction('pause', () => {
+      const activeAudio = audioRef.current
+      if (!activeAudio) return
+      try { activeAudio.pause() } catch {}
+    })
+    registerAction('seekbackward', (details = {}) => {
+      const activeAudio = audioRef.current
+      if (!activeAudio) return
+      const offset = Number.isFinite(Number(details.seekOffset)) ? Number(details.seekOffset) : 10
+      seekTo((Number(activeAudio.currentTime) || 0) - Math.max(0, offset))
+    })
+    registerAction('seekforward', (details = {}) => {
+      const activeAudio = audioRef.current
+      if (!activeAudio) return
+      const offset = Number.isFinite(Number(details.seekOffset)) ? Number(details.seekOffset) : 10
+      seekTo((Number(activeAudio.currentTime) || 0) + Math.max(0, offset))
+    })
+    registerAction('seekto', (details = {}) => {
+      if (Number.isFinite(Number(details.seekTime))) seekTo(Number(details.seekTime))
+    })
+    registerAction('previoustrack', () => mediaSessionActionsRef.current.previousEpisode?.())
+    registerAction('nexttrack', () => mediaSessionActionsRef.current.nextEpisode?.())
+
+    return () => {
+      for (const action of registeredActions) {
+        try { mediaSession.setActionHandler(action, null) } catch {}
+      }
+      try {
+        if (!metadata || mediaSession.metadata === metadata) mediaSession.metadata = null
+      } catch {}
+      try { mediaSession.playbackState = 'none' } catch {}
+    }
+  }, [
+    currentEpisode?.id,
+    currentEpisode?.number,
+    currentEpisode?.title,
+    currentEpisode?.type,
+    currentStory?.id,
+    currentStory?.title,
+  ])
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || currentEpisode?.type !== 'audio') return
+    const mediaSession = navigator.mediaSession
+    const media = audioRef.current
+    if (!mediaSession) return
+
+    try {
+      mediaSession.playbackState = currentMediaSrc
+        ? (isPlaying ? 'playing' : 'paused')
+        : 'none'
+    } catch {}
+
+    const positionState = getMediaSessionPositionState({
+      duration: Number.isFinite(Number(media?.duration)) ? Number(media.duration) : duration,
+      position: Number.isFinite(Number(media?.currentTime)) ? Number(media.currentTime) : currentTime,
+      playbackRate: Number.isFinite(Number(media?.playbackRate)) ? Number(media.playbackRate) : 1,
+    })
+    if (positionState && typeof mediaSession.setPositionState === 'function') {
+      try { mediaSession.setPositionState(positionState) } catch {}
+    }
+  }, [currentEpisode?.type, currentMediaSrc, isPlaying, currentTime, duration])
 
   const changeProgress =
     (event) => {
