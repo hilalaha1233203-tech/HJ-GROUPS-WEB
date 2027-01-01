@@ -5,7 +5,7 @@ import ePub from 'epubjs'
 
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
-import { isCurrentMediaSource, shouldReconnectMediaStream, shouldRefreshPreviouslyPlayableSource } from './lib/mediaSourceGuard.js'
+import { isCurrentMediaSource, shouldReconnectMediaStream, shouldRefreshPreviouslyPlayableSource, shouldStartMediaAutoplay } from './lib/mediaSourceGuard.js'
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
@@ -5283,7 +5283,7 @@ export function App() {
         } else {
           media.addEventListener('loadedmetadata', applySavedPosition, { once: true })
         }
-        if (!autoplay) {
+        if (!shouldStartMediaAutoplay({ autoplay, userPaused: mediaUserPausedRef.current })) {
           setIsPlaying(false)
           return
         }
@@ -5318,6 +5318,9 @@ export function App() {
   }
 
   const prepareEpisodePlayback = async (episode, story, { autoplay = true, restorePosition = 0, recoveryAttempt = false } = {}) => {
+    // A new user-selected episode clears the previous episode's pause intent.
+    // A recovery must preserve it so a Pause pressed while the ticket resolves wins.
+    if (!recoveryAttempt) mediaUserPausedRef.current = false
     const runId = ++mediaResolveRunRef.current
     if (mediaLoadTimerRef.current) {
       window.clearTimeout(mediaLoadTimerRef.current)
@@ -5350,7 +5353,6 @@ export function App() {
       const guardedMediaSrc = withPlaybackTraceIdentity(withMediaListenerIdentity(mediaSrc))
       const episodeKey = `${story?.id ?? ''}:${episode?.id ?? episode?.number ?? ''}`
       mediaRecoveryRef.current = { source: guardedMediaSrc, attempts: recoveryAttempt ? 1 : 0, episodeKey, previouslyPlayable: recoveryAttempt }
-      mediaUserPausedRef.current = false
       mediaPauseStartedAtRef.current = 0
       setCurrentMediaSrc(guardedMediaSrc)
       if (autoplay && !restorePosition) {
