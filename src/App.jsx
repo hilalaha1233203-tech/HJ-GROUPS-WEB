@@ -5212,7 +5212,7 @@ export function App() {
       }
     }
 
-  const retryPendingMediaStart = () => {
+  const retryPendingMediaStart = useCallback(() => {
     const pending = pendingMediaStartRef.current
     if (!pending) return
     if (
@@ -5235,7 +5235,7 @@ export function App() {
     } catch {
       // Keep the pending intent for the next foreground lifecycle event.
     }
-  }
+  }, [])
 
   const loadAndPlay = (episode, story = currentStory, runId = mediaResolveRunRef.current, { autoplay = true, restorePosition = 0 } = {}) => {
     if (mediaLoadTimerRef.current) {
@@ -5360,7 +5360,7 @@ export function App() {
       window.removeEventListener('pageshow', resumePending)
       window.removeEventListener('focus', resumePending)
     }
-  }, [])
+  }, [retryPendingMediaStart])
 
   const prepareEpisodePlayback = async (episode, story, { autoplay = true, restorePosition = 0, recoveryAttempt = false } = {}) => {
     pendingMediaStartRef.current = null
