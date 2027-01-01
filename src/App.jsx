@@ -5647,9 +5647,15 @@ export function App() {
       attempts: recovery.episodeKey === episodeKey ? recovery.attempts : 0,
       userPaused: mediaUserPausedRef.current,
       playerOpen,
+      ended: media.ended,
     })) {
       const resumeAt = Math.max(0, Number(media.currentTime) || 0)
       mediaRecoveryRef.current = { ...recovery, attempts: 1 }
+      emitPlaybackDiagnostic('media_recovery_started', media, {
+        recovery: 'fresh_ticket_after_prior_play',
+        resumeAt: Number(resumeAt.toFixed(2)),
+        attempt: 1,
+      })
       showMediaLoadingNotice('Refreshing the audio connection…', { persistent: true })
       void prepareEpisodePlayback(currentEpisode, currentStory, { autoplay: true, restorePosition: resumeAt, recoveryAttempt: true })
       return
