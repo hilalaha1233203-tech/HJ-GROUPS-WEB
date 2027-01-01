@@ -5,7 +5,7 @@ import ePub from 'epubjs'
 
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
-import { isCurrentMediaSource, shouldAutoRecoverOfflinePlayback, shouldReconnectAfterOfflineFailure, shouldReconnectMediaStream, shouldShowOfflineBufferNotice } from './lib/mediaSourceGuard.js'
+import { isCurrentMediaSource, shouldReconnectAfterOfflineFailure, shouldReconnectMediaStream, shouldShowOfflineBufferNotice } from './lib/mediaSourceGuard.js'
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
@@ -5256,9 +5256,7 @@ export function App() {
       mediaRecoveryRef.current = { ...recovery, offlineFailure: true, resumeAt: Number(media.currentTime) || 0, wasPlaying: true }
     }
 
-    let waitingForOfflineRecovery = false
     const removeWaitingRecovery = () => {
-      waitingForOfflineRecovery = false
       mediaForRecovery?.removeEventListener('waiting', onWaitingForRecovery)
       mediaForRecovery?.removeEventListener('playing', onPlayingAfterOffline)
     }
@@ -5326,7 +5324,6 @@ export function App() {
         !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
 
       mediaForRecovery = media
-      waitingForOfflineRecovery = true
       media.addEventListener('waiting', onWaitingForRecovery)
       media.addEventListener('playing', onPlayingAfterOffline)
       tryOfflineRecovery()
