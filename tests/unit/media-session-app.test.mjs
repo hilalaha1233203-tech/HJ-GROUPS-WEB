@@ -18,7 +18,7 @@ test('media notification remains active across audio episode transitions', () =>
   const actionEffectEnd = app.indexOf("  }, [currentEpisode?.type])", actionEffectStart)
   const transitionRegion = app.slice(actionEffectStart, actionEffectEnd)
   assert.ok(actionEffectEnd > actionEffectStart, 'Media Session action effect should be scoped to audio type')
-  assert.match(transitionRegion, /registerAction\\('nexttrack'/)
+  assert.match(transitionRegion, /registerAction\('nexttrack'/)
   assert.doesNotMatch(transitionRegion, /mediaSession\.metadata = null|playbackState = 'none'/)
   assert.match(app, /: 'paused'/)
   assert.match(app, /currentEpisode\?\.type === 'audio' \|\| typeof navigator === 'undefined'/)
