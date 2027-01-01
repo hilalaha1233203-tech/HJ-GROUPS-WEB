@@ -5817,26 +5817,7 @@ export function App() {
     }
   }, [currentEpisode?.type])
 
-  useEffect(() => {
-    if (typeof navigator === 'undefined' || currentEpisode?.type !== 'audio') return
-    const mediaSession = navigator.mediaSession
-    if (!mediaSession) return
-    const metadata = createMediaSessionMetadata(
-      typeof window !== 'undefined' ? window.MediaMetadata : null,
-      currentEpisode,
-      currentStory,
-    )
-    if (metadata) {
-      try { mediaSession.metadata = metadata } catch {}
-    }
-  }, [
-    currentEpisode?.id,
-    currentEpisode?.number,
-    currentEpisode?.title,
-    currentEpisode?.type,
-    currentStory?.id,
-    currentStory?.title,
-  ])
+
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || currentEpisode?.type !== 'audio') return
