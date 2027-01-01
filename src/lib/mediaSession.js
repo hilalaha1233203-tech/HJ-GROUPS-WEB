@@ -43,3 +43,25 @@ export function getMediaSessionPositionState({ duration, position, playbackRate 
     playbackRate: Number.isFinite(safeRate) && safeRate > 0 ? safeRate : 1,
   }
 }
+
+
+export function isFrozenPagePlayInterruption(error) {
+  const message = String(error?.message || error || '').toLowerCase()
+  return message.includes('containing page was frozen') || message.includes('page was frozen')
+}
+
+export function syncMediaSessionPositionState(mediaSession, media) {
+  if (!mediaSession || typeof mediaSession.setPositionState !== 'function' || !media) return false
+  const positionState = getMediaSessionPositionState({
+    duration: media.duration,
+    position: media.currentTime,
+    playbackRate: media.playbackRate,
+  })
+  if (!positionState) return false
+  try {
+    mediaSession.setPositionState(positionState)
+    return true
+  } catch {
+    return false
+  }
+}
