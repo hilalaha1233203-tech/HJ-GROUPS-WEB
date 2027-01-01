@@ -5,7 +5,7 @@ import ePub from 'epubjs'
 
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
-import { isCurrentMediaSource, shouldReconnectAfterOfflineFailure, shouldReconnectMediaStream, shouldShowOfflineBufferNotice } from './lib/mediaSourceGuard.js'
+import { isCurrentMediaSource, shouldReconnectAfterOfflineFailure, shouldReconnectMediaStream, shouldWaitForOfflineRecovery, shouldShowOfflineBufferNotice } from './lib/mediaSourceGuard.js'
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
@@ -5277,7 +5277,15 @@ export function App() {
       // If the browser restored connectivity while buffered audio was still
       // available, wait for the actual buffer-drain "waiting" event. Do not
       // reload a healthy stream or seek back to the time of the offline event.
-      if (media.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return
+      if (shouldWaitForOfflineRecovery({
+        online: navigator.onLine,
+        offlineFailure: recovery.offlineFailure,
+        wasPlaying: recovery.wasPlaying,
+        userPaused: mediaUserPausedRef.current,
+        attempts: recovery.attempts,
+        readyState: media.readyState,
+        haveFutureData: HTMLMediaElement.HAVE_FUTURE_DATA,
+      })) return
 
       const source = currentMediaSrc
       const resumeAt = Math.max(Number(recovery.resumeAt) || 0, Number(media.currentTime) || 0)
