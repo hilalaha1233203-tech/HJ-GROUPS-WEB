@@ -8,7 +8,7 @@ test('audio player registers Android media-session metadata and transport contro
   for (const action of ['play', 'pause', 'seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack']) {
     assert.ok(app.includes(`registerAction('${action}'`), `Missing media-session action: ${action}`)
   }
-  assert.match(app, /getMediaSessionPositionState/)
+  assert.match(app, /syncMediaSessionPositionState/)
   assert.match(app, /createMediaSessionMetadata/)
 })
 
