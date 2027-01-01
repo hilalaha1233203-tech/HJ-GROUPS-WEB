@@ -1,4 +1,4 @@
-export function classifyPlaybackFailure({ online, mediaErrorCode, mediaResponseStatus } = {}) {
+export function classifyPlaybackFailure({ online, offlineInterruption, mediaErrorCode, mediaResponseStatus } = {}) {
   const errorCode = Number(mediaErrorCode)
   const responseStatus = Number(mediaResponseStatus)
 
@@ -22,6 +22,19 @@ export function classifyPlaybackFailure({ online, mediaErrorCode, mediaResponseS
       confidence: 'browser_signal',
       reportable: false,
       message: 'Your device reports that it is offline. Please reconnect to the internet and try again.',
+    }
+  }
+
+  // Keep a code-2 error tied to a confirmed offline interruption non-reportable
+  // even if navigator.onLine has already changed back to true. A restored
+  // browser connection does not prove that the failed media request was an HJ
+  // delivery failure. Explicit HTTP 5xx evidence above still takes priority.
+  if (offlineInterruption === true && errorCode === 2) {
+    return {
+      kind: 'offline_interruption',
+      confidence: 'browser_signal',
+      reportable: false,
+      message: 'Internet restored. Reconnecting audio…',
     }
   }
 
