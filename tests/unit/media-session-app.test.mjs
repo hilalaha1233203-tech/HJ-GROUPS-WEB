@@ -11,3 +11,14 @@ test('audio player registers Android media-session metadata and transport contro
   assert.match(app, /getMediaSessionPositionState/)
   assert.match(app, /createMediaSessionMetadata/)
 })
+
+test('media notification remains active across audio episode transitions', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  const actionEffectStart = app.indexOf("if (typeof navigator === 'undefined') return undefined")
+  const metadataEffectStart = app.indexOf('createMediaSessionMetadata(', actionEffectStart)
+  const transitionRegion = app.slice(actionEffectStart, metadataEffectStart)
+  assert.match(transitionRegion, /\}, \[currentEpisode\?\.type\]\)/)
+  assert.doesNotMatch(transitionRegion, /mediaSession\.metadata = null|playbackState = 'none'/)
+  assert.match(app, /: 'paused'/)
+  assert.match(app, /currentEpisode\?\.type === 'audio' \|\| typeof navigator === 'undefined'/)
+})
