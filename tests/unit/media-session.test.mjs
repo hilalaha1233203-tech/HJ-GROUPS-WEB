@@ -6,7 +6,7 @@ import {
   getMediaSessionSeekTarget,
 } from '../../src/lib/mediaSession.js'
 
-test('media session metadata describes the active episode and story', () => {
+test('media session metadata identifies the active episode number and story', () => {
   class FakeMediaMetadata {
     constructor(value) { Object.assign(this, value) }
   }
@@ -17,8 +17,21 @@ test('media session metadata describes the active episode and story', () => {
   )
   assert.deepEqual(
     { title: metadata.title, artist: metadata.artist, album: metadata.album },
-    { title: 'Episode Twelve', artist: 'கி. பி 2500', album: 'HJ GROUPS' },
+    { title: 'Episode Twelve · EP 12', artist: 'கி. பி 2500', album: 'HJ GROUPS' },
   )
+})
+
+test('media session metadata does not duplicate an episode number already in its title', () => {
+  class FakeMediaMetadata {
+    constructor(value) { Object.assign(this, value) }
+  }
+  const metadata = createMediaSessionMetadata(
+    FakeMediaMetadata,
+    { episode_number: 1152, episode_title: '@hjgroups_1 கி.பி2500 EP1152' },
+    { name: 'கி. பி 2500' },
+  )
+  assert.equal(metadata.title, '@hjgroups_1 கி.பி2500 EP1152')
+  assert.equal(metadata.artist, 'கி. பி 2500')
 })
 
 test('media session metadata falls back safely when the browser API is unavailable', () => {
