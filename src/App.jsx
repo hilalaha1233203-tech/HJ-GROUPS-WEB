@@ -5742,6 +5742,9 @@ export function App() {
       savePlayerSessionSnapshot({ story: currentStory, episode: currentEpisode, position: media.currentTime || 0 })
     }
     emitPlaybackDiagnostic('pause', media)
+    if (currentEpisode?.type === 'audio' && typeof navigator !== 'undefined') {
+      syncMediaSessionPositionState(navigator.mediaSession, media)
+    }
     // The shared element can dispatch a late pause for its previous source
     // after a newly selected episode has already resumed playback.
     void stopMediaListener()
