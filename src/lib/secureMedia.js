@@ -3,6 +3,7 @@ import { isEpisodePreviewFree, loadCachedContentAccessSettings } from './content
 import { supabase } from '../supabase'
 
 import { STREAMING_SERVER_URL } from './streamingUrl'
+import { getMediaTicketDiagnostics } from './mediaTicketDiagnostics'
 const protectedTypes = new Set(['premium', 'vip', 'ads'])
 
 const isProtected = (item) => {
@@ -125,18 +126,7 @@ export async function resolveMediaSource(item, { onDiagnostic } = {}) {
       cache: 'no-store',
     }
   )
-  const requestId = String(
-    response.headers.get('x-request-id') ||
-    response.headers.get('cf-ray') ||
-    response.headers.get('x-correlation-id') ||
-    ''
-  ).trim().slice(0, 120) || null
-  const ticketDiagnostic = {
-    status: Number(response.status) || null,
-    ok: Boolean(response.ok),
-    contentType: String(response.headers.get('content-type') || '').slice(0, 120) || null,
-    requestId,
-  }
+  const ticketDiagnostic = getMediaTicketDiagnostics(response)
   try { onDiagnostic?.(ticketDiagnostic) } catch {}
   let payload = null
   try { payload = await response.json() } catch {}
