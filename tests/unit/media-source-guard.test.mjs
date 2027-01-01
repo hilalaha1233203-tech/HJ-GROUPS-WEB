@@ -71,3 +71,16 @@ test('offline buffer notice requires an offline, previously active, unpaused-by-
   assert.equal(shouldShowOfflineBufferNotice({ ...base, readyState: 3 }), false)
   assert.equal(shouldShowOfflineBufferNotice({ ...base, currentTime: 176 }), false)
 })
+
+
+test('offline recovery waits for existing buffered data before reloading', async () => {
+  const { shouldWaitForOfflineRecovery } = await import('../../src/lib/mediaSourceGuard.js')
+  const base = { online: true, offlineFailure: true, wasPlaying: true, userPaused: false, attempts: 0, readyState: 3 }
+  assert.equal(shouldWaitForOfflineRecovery(base), true)
+  assert.equal(shouldWaitForOfflineRecovery({ ...base, readyState: 2 }), false)
+  assert.equal(shouldWaitForOfflineRecovery({ ...base, online: false }), false)
+  assert.equal(shouldWaitForOfflineRecovery({ ...base, offlineFailure: false }), false)
+  assert.equal(shouldWaitForOfflineRecovery({ ...base, wasPlaying: false }), false)
+  assert.equal(shouldWaitForOfflineRecovery({ ...base, userPaused: true }), false)
+  assert.equal(shouldWaitForOfflineRecovery({ ...base, attempts: 1 }), false)
+})
