@@ -5,7 +5,7 @@ import ePub from 'epubjs'
 
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
-import { isCurrentMediaSource, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
+import { isCurrentMediaSource, shouldReconnectMediaStream, shouldRefreshPreviouslyPlayableSource } from './lib/mediaSourceGuard.js'
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
@@ -1211,7 +1211,8 @@ export function App() {
   const playerSessionRestoreAttemptedRef = useRef(false)
   const lastPlayerSessionPersistSecondRef = useRef(-1)
   const mediaPauseStartedAtRef = useRef(0)
-  const mediaRecoveryRef = useRef({ source: '', attempts: 0 })
+  const mediaRecoveryRef = useRef({ source: '', attempts: 0, episodeKey: '', previouslyPlayable: false })
+  const mediaUserPausedRef = useRef(false)
 
   const [activePlayerKind, setActivePlayerKind] =
     useState(null)
@@ -4822,7 +4823,15 @@ export function App() {
 
     if (eventName === 'playing') {
       mediaPauseStartedAtRef.current = 0
-      mediaRecoveryRef.current = { source: currentMediaSrc, attempts: 0 }
+      const episodeKey = `${currentStory?.id ?? ''}:${currentEpisode?.id ?? currentEpisode?.number ?? ''}`
+      const priorRecovery = mediaRecoveryRef.current
+      mediaRecoveryRef.current = {
+        source: currentMediaSrc,
+        attempts: priorRecovery.episodeKey === episodeKey ? Number(priorRecovery.attempts) || 0 : 0,
+        episodeKey,
+        previouslyPlayable: true,
+      }
+      mediaUserPausedRef.current = false
     }
     if (eventName === 'playing' || eventName === 'canplay' || eventName === 'timeupdate') {
       clearMediaStallWatch()
@@ -5191,9 +5200,11 @@ export function App() {
       if (!media) return
 
       if (isPlaying) {
+        mediaUserPausedRef.current = true
         media.pause()
         setIsPlaying(false)
       } else {
+        mediaUserPausedRef.current = false
         playMedia()
       }
     }
@@ -5306,7 +5317,7 @@ export function App() {
     mediaLoadTimerRef.current = timerId
   }
 
-  const prepareEpisodePlayback = async (episode, story, { autoplay = true, restorePosition = 0 } = {}) => {
+  const prepareEpisodePlayback = async (episode, story, { autoplay = true, restorePosition = 0, recoveryAttempt = false } = {}) => {
     const runId = ++mediaResolveRunRef.current
     if (mediaLoadTimerRef.current) {
       window.clearTimeout(mediaLoadTimerRef.current)
@@ -5337,7 +5348,9 @@ export function App() {
       if (runId !== mediaResolveRunRef.current) return
       if (!mediaSrc) throw new Error('No playable media source was returned.')
       const guardedMediaSrc = withPlaybackTraceIdentity(withMediaListenerIdentity(mediaSrc))
-      mediaRecoveryRef.current = { source: guardedMediaSrc, attempts: 0 }
+      const episodeKey = `${story?.id ?? ''}:${episode?.id ?? episode?.number ?? ''}`
+      mediaRecoveryRef.current = { source: guardedMediaSrc, attempts: recoveryAttempt ? 1 : 0, episodeKey, previouslyPlayable: recoveryAttempt }
+      mediaUserPausedRef.current = false
       mediaPauseStartedAtRef.current = 0
       setCurrentMediaSrc(guardedMediaSrc)
       if (autoplay && !restorePosition) {
@@ -5624,6 +5637,23 @@ export function App() {
   const handleMediaError = (event) => {
     const media = event?.currentTarget || getMediaElement()
     if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+    const recovery = mediaRecoveryRef.current
+    const episodeKey = `${currentStory?.id ?? ''}:${currentEpisode?.id ?? currentEpisode?.number ?? ''}`
+    const online = typeof navigator !== 'undefined' && navigator.onLine === true
+    if (shouldRefreshPreviouslyPlayableSource({
+      errorCode: media.error?.code,
+      online,
+      previouslyPlayable: recovery.episodeKey === episodeKey && recovery.previouslyPlayable,
+      attempts: recovery.episodeKey === episodeKey ? recovery.attempts : 0,
+      userPaused: mediaUserPausedRef.current,
+      playerOpen,
+    })) {
+      const resumeAt = Math.max(0, Number(media.currentTime) || 0)
+      mediaRecoveryRef.current = { ...recovery, attempts: 1 }
+      showMediaLoadingNotice('Refreshing the audio connection…', { persistent: true })
+      void prepareEpisodePlayback(currentEpisode, currentStory, { autoplay: true, restorePosition: resumeAt, recoveryAttempt: true })
+      return
+    }
     handleMediaDiagnostic(event)
     console.error('Media playback failed:', currentEpisode?.src)
     clearMediaLoadingNotice()
