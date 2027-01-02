@@ -2238,3 +2238,330 @@ Read-only Cloudflare Pages project configuration was inspected for project `hj-g
 No secret values were read, changed, or copied. No production deployment, database write, user export, or Episode Analytics change was performed.
 
 Date: 2026-12-23
+
+
+## 2026-12-27 continuation — VIP episode-range release
+
+This addendum records the release state after PR #75 and supersedes earlier PR #75/deployment statements where they conflict.
+
+### PR #75 — VIP episode-range input
+- PR #75, `fix(admin): accept episode ranges in temporary grants`, is CLOSED/MERGED.
+- Head SHA: `3834ce954542e3a2ae7bd0bae85f8a24e1eef746`.
+- Squash merge commit: `117559fd8c4e6af01fca7ad3e62da27e3471abd7`.
+- The helper accepts comma-separated individual episode numbers and inclusive ranges (for example `1, 4, 1101-1110`), expands ranges, deduplicates and sorts the result, and caps a grant at 200 selected episodes.
+- Validation rejects empty, malformed, descending, non-positive/non-integer, and over-limit input.
+- Quality Check run #2030: SUCCESS. The authenticated Playwright Website Health run #1583 was SKIPPED because admin E2E credentials were not configured; actual authenticated grant/revoke/expiry/re-grant remains owner-side acceptance.
+
+### Cloudflare Pages Production deployment
+- Production deployment ID: `2614ed65-b867-42a7-8ac6-610107da01c6`.
+- Deployment URL: https://2614ed65.hj-groups-web.pages.dev
+- Commit: `117559fd8c4e6af01fca7ad3e62da27e3471abd7`.
+- Build stage: SUCCESS; deploy stage: SUCCESS.
+
+### Main-branch workflow checks for the release commit
+- Quality Check run #2031: SUCCESS.
+- Fix content sync run #1192: SUCCESS.
+- Repair App default export run #1077: SUCCESS.
+- HJ GROUPS Playwright Website Health run #1584 was IN_PROGRESS at the time this addendum was prepared. Do not mark it passed until its final conclusion is SUCCESS.
+
+### Outstanding acceptance — unchanged unless independently verified
+- Admin VIP exact Story/Book selection, range grant, expiry timer, revoke, and re-grant need a real authenticated admin/device test.
+- Authenticated Admin Security Monitor scan and Admin Reports XLSX download remain pending; no admin credentials are stored in repository files or chat.
+- Smooth player transition (Episode 801 → 820), persistent player/back/refresh behavior, production Worker GET/HEAD/Range/seek, and R2 cold-miss/hit remain pending full owner/device acceptance.
+- Real PDF/EPUB and video import/playback remain unverified.
+- Supabase migration-history drift and leaked-password protection warning remain review items; no migration reset, placeholder migration, auth-policy change, or production DDL was performed.
+
+### Preservation
+- Episode Analytics unchanged.
+- No Telegram session regeneration, bulk catalog migration, original Telegram media deletion, Supabase Storage deletion, R2 deletion, or live MTProto/R2 cache-warming test was performed for this release.
+- No Supabase schema/data write was performed.
+
+Date: 2026-12-27
+
+
+### 2026-12-27 workflow completion follow-up
+- Main-branch Playwright Website Health run #1584 (run ID `52009086482`) completed after the preceding checkpoint.
+- Job `e2e`: SUCCESS. Step `Run public website health scan`: SUCCESS.
+- This is a public website health scan only; it does not verify authenticated Admin workflows, protected media playback, range/seek behavior, or real book/video imports.
+
+Date: 2026-12-27
+
+
+## 2026-12-27 continuation — VIP player countdown and Account Inbox request
+
+### PR #77 — VIP countdown in the player
+- PR #77, `feat(player): show remaining VIP access time in audio and video player`, is OPEN/DRAFT and mergeable.
+- Branch: `feat/vip-player-countdown-20261227`.
+- Head SHA: `5d68f7bd9c82364fce2d2052879771a341a0b095`.
+- The mini-player and full player display the effective VIP entitlement timer for the current audio/video item, including global VIP grants, scoped content grants, selected episodes and inclusive episode ranges.
+- Lifetime global VIP grants display `LIFETIME`; timed grants display a live HH:MM:SS countdown. The client turns off a timed global VIP entitlement when its server-provided expiry is reached.
+- Quality Check run #2034: SUCCESS (lint, production build, unit tests, Pages route smoke checks and source sanity checks).
+- Playwright Website Health run #1585: SKIPPED because authenticated E2E secrets are unavailable. Actual timed/lifetime grant display remains pending device acceptance.
+- No production merge or deployment. No Supabase schema/data changes, Telegram/MTProto, R2, or Episode Analytics changes.
+
+### Account Inbox — requested, not implemented yet
+- User requested an Account Inbox for every account, with login-time unread notifications and persistent message history.
+- Admin VIP grant remarks should be visible to the target user as the reason for access; internal admin audit details must remain separate.
+- Current VIP grant tables store admin notes, and the existing Admin Notification Center sends Web Push, but no persistent user inbox table/API/UI was found in the current application paths.
+- Implementation requires a new RLS-protected inbox table, authenticated user read/mark-read endpoints, admin-side grant/announcement delivery, and Account Inbox UI.
+- No schema migration or production database change was attempted. The existing Supabase migration-history drift remains unresolved; do not reset or patch migration history or apply production DDL as a shortcut.
+
+### Preservation
+- PR #76 remains Draft/open; no merge or production deployment is authorized by this documentation update.
+- Episode Analytics unchanged; Telegram session and originals untouched; no bulk episode migration or R2 cache warming.
+
+Date: 2026-12-27
+
+
+## 2026-12-27 continuation — Account Inbox Draft PR
+
+### PR #78 — persistent Account Inbox and VIP grant messages
+- PR #78, `feat(account): add persistent user inbox and VIP grant messages`, is OPEN/DRAFT and mergeable.
+- Branch: `feat/account-inbox-vip-remarks-20261227`.
+- Head SHA: `2f8936aa0c8fa2ed921baa34119b30e489f04463`.
+- Adds a private `user_inbox_messages` table migration with service-role-only access, authenticated user-scoped inbox reads/mark-read, and 50-message pagination.
+- Adds Account Inbox UI, unread login notice, older-message loading, and Admin all-user announcement composer (bounded to 5,000 registered non-anonymous accounts, batched writes).
+- VIP / temporary content grant and revoke actions create user-visible inbox messages. The Admin grant reason field is explicitly labeled as visible to the target user.
+- Quality Check run #2040: SUCCESS (lint, production build, unit tests, Pages route smoke tests and source sanity checks).
+- Playwright Website Health run #1590: SKIPPED because authenticated E2E secrets are unavailable.
+- Migration is Draft-only and has NOT been applied. Production deployment and user-wide announcement sends have NOT been performed.
+- Supabase migration-history drift remains unresolved; map the full remote migration ledger before applying any new migration.
+
+### Outstanding acceptance
+- Authenticated user login notice, Account Inbox read/mark-read, VIP reason delivery, range access/revoke notices, and Admin announcement need real device/admin-session acceptance.
+- Migration apply and production deployment remain blocked pending migration-history reconciliation and explicit owner approval.
+
+Date: 2026-12-27
+
+
+## 2026-12-27 continuation — Episode 1002 playback incident triage
+
+### Exact support report
+- Story: `கி. பி 2500` (`tg-story-3`); episode 1002; Supabase episode row ID 1411.
+- Telegram message ID: 1568; source peer ID: `-1004407564857`; route: `/audio/message/1568`.
+- Browser: Android 14 / Chrome 159; online.
+- Playback failure: seeking at 585.2 seconds; duration 767.77 seconds; buffered to 582.77 seconds.
+- Browser error: `PipelineStatus::PIPELINE_ERROR_READ: FFmpegDemuxer: data source error` (media error code 2).
+- Report timestamp: `2026-12-26T05:02:34.182Z` UTC.
+- Original report did not include Worker request ID, playback trace ID, `hj_trace_id`, response status/headers, or source document/file metadata.
+
+### Deployed Worker source review (read-only)
+- Inspected the currently deployed `hj-telegram-streaming` Worker bundle; no source mutation or deployment was made.
+- The source-pinned direct path resolves the original Telegram message using MTProto, then uses `iterDownload` with a 1 MiB-aligned offset to serve the requested HTTP byte range.
+- It emits `mtproto_direct_stream_started`, `mtproto_direct_stream_completed`, and `mtproto_direct_stream_failed` events. If Telegram's iterator ends before the requested range is complete, the response stream errors; this is consistent with the browser's generic media read error, but is not proof that this happened for message 1568.
+- When complete source-document metadata is present, the Worker uses its MTProto-to-R2 path instead of direct streaming. The support report did not capture enough metadata to identify which branch served the failed request.
+- Worker Observability settings currently show logs enabled, persisted, and 100% head sampling. A narrow historical query around the report timestamp did not return a matching message-1568 Worker event. Therefore no confirmed Worker-side root cause or status can be assigned from the available historical record.
+- A separate same-path request appears in invocation metadata later, but it is not the report-time request and does not prove the original failure was resolved.
+
+### Triage conclusion / safety
+- Root cause remains UNCONFIRMED; no playback fix is claimed.
+- Current application source attaches `hj_trace_id` to the media URL, and the support report allowlist preserves `playbackTraceId` and Worker request ID. The original report predates the diagnostics improvements and lacked those correlation values.
+- No live playback/range request, MTProto download, R2 cache write/warm, Supabase query/write, or production code change was performed during this triage.
+- Next reproduction should capture the Worker request ID and playback trace ID from the support report so the exact invocation can be correlated before changing the streaming implementation.
+
+Date: 2026-12-27
+
+## 2026-12-27 read-only Supabase migration ledger refresh
+
+A fresh read-only Supabase migration-list call against project yajkfglagnyvenddyvok returned **39 remote migration entries**. This confirms the earlier 2026-12-16 audit statement that Phase 3/4 were absent is historical and superseded by the 2026-12-19 correction: the live ledger includes both Phase 3 and Phase 4, plus the later temporary content-access grant migrations.
+
+Remote ledger (version + name):
+- 20260828125241 telegram_content
+- 20260923152212 add_ad_unlock_duration_setting
+- 20260923152814 optimize_admin_rls_policies
+- 20260926145837 remove_anonymous_media_upload_policies
+- 20260929172637 add_cashfree_payment_orders
+- 20260929172719 add_purchase_idempotency_index
+- 20260929173013 lock_purchase_writes_to_payment_server
+- 20261001112750 episode_range_ads_unlock
+- 20261001113000 telegram_episode_idempotency
+- 20261001183626 add_user_activity_analytics
+- 20261001183911 refine_analytics_aggregates
+- 20261001184142 lock_analytics_rpc_to_service_role
+- 20261001184202 add_analytics_content_indexes
+- 20261001184222 finalize_analytics_service_role_rpc
+- 20261001184715 grant_analytics_select_for_rls
+- 20261002023541 analytics_story_aggregation_from_episode_relationship
+- 20261002105751 content_status_for_catalogue_items
+- 20261003043756 separate_rewarded_and_shortener_user_counts
+- 20261003044013 user_activity_actual_unlock_counts
+- 20261003045148 link_analytics_sessions_to_accounts
+- 20261003045204 show_known_account_for_visitor_analytics
+- 20261003062059 harden_admin_role_authorization
+- 20261003062306 lock_analytics_session_link_writes
+- 20261003081544 security_monitoring_v2
+- 20261003082028 analytics_timeline_grouping
+- 20261003231259 exclude_admin_test_analytics
+- 20261004043525 user_vip_grants
+- 20261005122222 grant_analytics_session_link_insert
+- 20261007164551 harden_internal_push_dispatch_rls
+- 20261008105419 create_streaming_media_sources
+- 20261008105514 add_streaming_media_sources_service_role_policy
+- 20261008105641 prepare_streaming_media_sources_for_derivatives
+- 20261008105742 add_streaming_media_sources_assembled_size
+- 20261204031024 streaming_media_upload_idempotency
+- 20261204031511 phase5v_dispatch_state_lockdown
+- 20261217093720 phase3_telegram_source_mapping
+- 20261218124022 phase4_mtproto_r2_metadata
+- 20261225075349 user_content_access_grants
+- 20261225105853 expand_temporary_access_grants
+
+Repository search confirms exact local SQL filenames for several critical entries, including:
+- supabase/migrations/20261217093720_phase3_telegram_source_mapping.sql
+- supabase/migrations/20261218124022_phase4_mtproto_r2_metadata.sql
+- supabase/migrations/20261225075349_user_content_access_grants.sql
+- supabase/migrations/20261225105853_expand_temporary_access_grants.sql
+- supabase/migrations/20261004030000_user_vip_grants.sql (the local filename version differs from the remote ledger version 20261004043525).
+
+The Supabase Preview migration check still reports remote versions not found in the local migrations directory. Therefore the remote ledger is now captured, but full local-file-to-remote-version reconciliation is **NOT COMPLETE**. In particular, historical Analytics and four 20261008 streaming-source versions must each be matched to their exact SQL semantics before any CLI repair or migration operation.
+
+Safety: this was a metadata-only read. No SQL execution, schema/data mutation, migration-history repair, migration apply, reset, placeholder file, or production deployment was performed. The Inbox migration remains Draft-only and is not part of the remote ledger.
+
+
+## 2026-12-27 Inbox unread-count follow-up
+
+- PR #78 remains OPEN/DRAFT; latest branch head is `566ac7c1a44e7281ff6e297088fe37c03b82a318`.
+- Inbox unread count now requests the exact unread count using a bounded PostgREST HEAD/count request; the first 50 visible messages remain the paginated payload.
+- The regression test covers a page with one unread row and a total unread count of seven. Its mocked fetch now accepts the request init argument.
+- Quality Check #2043 failed lint due an over-escaped Content-Range regex; corrected in `d897a96`.
+- Quality Check #2044 then failed one test because the fetch mock omitted its init parameter; corrected in `566ac7c`.
+- Quality Check #2046 for the latest head is currently IN PROGRESS. Do not mark the unread-count fix verified until it completes successfully.
+- Playwright Website Health #1593 was SKIPPED because authenticated E2E credentials are unavailable.
+- No migration apply, production deployment, announcement send, or production schema/data write was performed.
+
+
+### Inbox follow-up CI completion
+- Quality Check #2046 (run ID `52063200199`) on PR #78 head `566ac7c1a44e7281ff6e297088fe37c03b82a318`: **SUCCESS**.
+- Lint, production build, dependency audits, Pages route smoke tests, and source sanity checks passed.
+- Unit tests: **279 passed, 0 failed**; Inbox unread-count regression tests passed.
+- Playwright Website Health #1593: **SKIPPED** because authenticated E2E secrets are unavailable. This does not verify signed-in Inbox/device flows.
+- PR #78 remains Draft. No migration apply, production deploy, or announcement send.
+
+
+## 2026-12-27 continuation — migration file reconciliation and Inbox regression review
+
+### Read-only local migration inventory
+- Read the current main migration directory and confirmed **36 local SQL files** against the **39 remote ledger entries** recorded above.
+- The 20261008 streaming-source end-state is represented locally by one consolidated file, `20261008110000_streaming_media_sources.sql`. It contains the `streaming_media_sources` table, `original_telegram_message_id`, `assembled_file_size`, and service-role-only grants/policy. The remote ledger records four separate versions (`20261008105419`, `20261008105514`, `20261008105641`, `20261008105742`). The local file appears to contain the final combined shape, but the remote migration SQL bodies are not available from the migration-list metadata, so exact per-version equivalence is NOT proven.
+- Analytics local files have timestamp/name drift from the remote ledger. Examples include local `20261002000500_add_user_activity_analytics.sql`, `20261002000600_refine_analytics_aggregates.sql`, `20261002000700_lock_analytics_rpc_to_service_role.sql`, `20261002000800_add_analytics_content_indexes.sql`, `20261002001000_grant_analytics_select_for_rls.sql`, and `20261002001100_fix_story_analytics_episode_relationship.sql`, versus remote versions `20261001183626` through `20261002023541`.
+- Local `20261003112000_lock_analytics_session_link_writes.sql` references `analytics_session_links` and adds the owner-scoped link function/policies, but no local migration file in the current directory visibly creates that table. Remote ledger entries `20261003045148 link_analytics_sessions_to_accounts` and `20261003045204 show_known_account_for_visitor_analytics` have no obvious one-to-one local filename.
+- Remote `20261007164551 harden_internal_push_dispatch_rls` also has no obvious one-to-one local migration filename. The local `20261003190000_web_push_notifications.sql` creates Web Push tables and policies, but its presence alone does not prove equivalence to that later hardening migration.
+- The local VIP grant file is `20261004030000_user_vip_grants.sql`, while the remote ledger records `20261004043525 user_vip_grants`; the later temporary content grant files match their remote versions exactly.
+- Conclusion: local SQL end-state similarities are useful clues, not proof that the migration history is safely repairable. Full mapping remains **NOT COMPLETE**. Do not rename, synthesize, placeholder, squash, repair, reset, or apply migrations until every remote version has exact SQL/history evidence and a reviewed mapping.
+
+### PR #78 review — preserve existing Web Push admin workflow
+- Latest PR #78 head remains `566ac7c1a44e7281ff6e297088fe37c03b82a318`; Quality Check #2046 is SUCCESS (279 passed, 0 failed); Playwright Website Health #1593 is SKIPPED because authenticated E2E secrets are unavailable.
+- A code review found that the new Inbox composer replaces `src/components/AdminNotificationCenter.jsx`'s existing Web Push notification composer and removes its existing targeting controls (notification-enabled users, story library/followers, inactive 30+ days).
+- Posted a PR review comment asking to preserve the existing Web Push composer/endpoint unchanged and add the Inbox announcement composer as a separate Admin section or mode. This is a functional regression to resolve before the PR is considered ready.
+- The GitHub review API rejected a REQUEST_CHANGES review because the connected account owns the PR; a COMMENT review was successfully posted instead.
+- PR #78 remains OPEN/DRAFT. No production migration, merge, deployment, user-wide announcement, or database write has occurred.
+
+### Latest PR workflow snapshot
+- PR #76 documentation branch head `9f1bea7c5ffb748113f14caeb74a5d615dbb03f4`: Quality Check SUCCESS.
+- PR #77 VIP player countdown head `5d68f7bd9c82364fce2d2052879771a341a0b095`: Quality Check SUCCESS; Playwright Website Health SKIPPED (authenticated E2E secrets unavailable).
+- PR #78 Inbox head `566ac7c1a44e7281ff6e297088fe37c03b82a318`: Quality Check SUCCESS; Playwright Website Health SKIPPED (authenticated E2E secrets unavailable).
+- CI success is code/build/unit verification only; it does not establish authenticated Admin, Inbox, VIP countdown, or real-device acceptance.
+
+### Preservation
+- No Supabase SQL, schema/data write, migration apply/history repair/reset, Telegram/MTProto request, R2 operation, production deployment, or Episode Analytics change was performed during this continuation.
+- No user announcement was sent. No Web Push behavior was changed in production.
+- PRs #76, #77, and #78 remain Draft/open; no merge is authorized by this documentation update.
+
+Date: 2026-12-27
+
+
+### PR #78 Web Push preservation fix — latest follow-up
+- The earlier Admin Web Push composer regression is corrected on PR #78 head `641c449c9d70aa2726a5870b5fba2bc6f020c03c`: the original `AdminNotificationCenter` is restored unchanged and a separate `AdminInboxAnnouncementCenter` is rendered beside it.
+- Latest PR #78 Quality Check `verify`: **SUCCESS**, unit tests **279 passed, 0 failed**; dependency audits, lint, production build, route smoke tests, and source sanity checks passed.
+- Latest PR #78 Cloudflare Pages preview: **SUCCESS**. Authenticated Playwright E2E remains **SKIPPED** because admin E2E secrets are unavailable.
+- The review comment documenting the regression has a follow-up comment confirming the correction. PR #78 remains Draft/open pending migration-history reconciliation and authenticated user/Admin acceptance.
+- No production migration, merge, deployment, or Inbox announcement send occurred.
+
+Date: 2026-12-27
+
+
+## 2026-12-27 continuation — latest PR CI and Inbox code review
+
+### Current open Draft PRs (fresh GitHub refresh)
+- PR #76 documentation branch head: d0c4d81c05a4620d376ba61d2051579ba7a1ee1a; Quality Check run #2053: SUCCESS.
+- PR #77 VIP player countdown head: 5d68f7bd9c82364fce2d2052879771a341a0b095; Quality Check run #2034: SUCCESS; Playwright Website Health #1585: SKIPPED (authenticated E2E secrets unavailable).
+- PR #78 persistent Inbox head: 641c449c9d70aa2726a5870b5fba2bc6f020c03c; Quality Check run #2051: SUCCESS; Playwright Website Health #1595: SKIPPED (authenticated E2E secrets unavailable).
+- PRs #76, #77, and #78 remain OPEN/DRAFT. No merge or production deploy is authorized by this status update.
+
+### PR #78 follow-up source review
+- Confirmed the existing Admin Web Push component is restored as a separate component; Inbox announcement composer is mounted alongside it. The prior Web Push replacement regression is corrected in the current PR head.
+- Inbox API reads and marks messages using the authenticated user's ID as a server-side PostgREST filter; PATCH also limits updates to unread rows. Admin announcement delivery is admin-checked, excludes anonymous/deleted accounts, uses a 5,000-account cap and 100-row batches, and constrains destination links to local paths.
+- VIP grant/revoke actions create user-facing Inbox messages after the grant operation; inboxDelivered is returned separately so an Inbox notification failure does not silently claim delivery.
+- The new 20261227090000_user_inbox_messages.sql migration is still Draft-only and unapplied. Authenticated device/admin acceptance remains outstanding. Source review and CI are not substitutes for real account acceptance.
+
+### Current verification boundaries
+- Quality Check success establishes static/unit/build/route-smoke checks only. Authenticated Inbox, VIP timer, Admin grant/revoke, and real-device behavior remain unverified because authenticated Playwright runs were skipped.
+- Supabase remote migration ledger still has 39 entries while the local inventory has 36 SQL files. Exact historical mapping for Analytics, Web Push hardening, VIP grant timestamp drift, and the four split streaming-source versions remains incomplete. Do not repair migration history, apply the Inbox migration, reset, or create placeholder files until exact historical SQL equivalence is established.
+- No Supabase SQL execution, production schema/data write, Telegram/MTProto operation, R2 operation, Episode Analytics change, production deployment, or user announcement send occurred during this continuation.
+
+Date: 2026-12-27
+
+
+### Documentation follow-up CI completion — 2026-12-27
+- The refreshed documentation commit f261008c8e220926f96788729bea7b939e9df15f completed Quality Check run #2054: SUCCESS.
+- PR #76 remains Draft/open and mergeable. This documentation check does not authorize merge or production deployment.
+
+
+## 2026-12-27 historical migration filename investigation (read-only)
+
+The current main branch contains 36 SQL files under supabase/migrations. The production remote ledger snapshot previously recorded 39 versions. A GitHub history lookup by the exact remote-version-derived filenames for the following records returned no commit history; this only proves those guessed exact paths are not present in repository history, not that the SQL never existed under another filename:
+- 20261001183626_add_user_activity_analytics
+- 20261001183911_refine_analytics_aggregates
+- 20261001184142_lock_analytics_rpc_to_service_role
+- 20261001184202_add_analytics_content_indexes
+- 20261001184222_finalize_analytics_service_role_rpc
+- 20261001184715_grant_analytics_select_for_rls
+- 20261002023541_analytics_story_aggregation_from_episode_relationship
+- 20261003045148_link_analytics_sessions_to_accounts
+- 20261003045204_show_known_account_for_visitor_analytics
+- 20261007164551_harden_internal_push_dispatch_rls
+
+Source-level observations from current main (not proof of remote historical SQL equivalence):
+- Analytics migration files dated 20261002000500 through 20261002001100 implement the user_activity table, successive get_hj_admin_analytics function revisions, service-role execute restrictions, indexes, authenticated SELECT grant, and episode-to-story aggregation. Their local timestamps/names differ from the remote ledger versions; one or more remote analytics revisions may have been consolidated or superseded, but exact historical statements are unavailable from the current Git paths.
+- Current 20261003112000_lock_analytics_session_link_writes.sql references public.analytics_session_links and defines the owner-scoped link function/policies, but current main contains no CREATE TABLE statement for analytics_session_links. GitHub code search for CREATE TABLE analytics_session_links returned no current-repository match. The table may have been created by one of the missing remote migrations; its exact DDL must be recovered before history repair.
+- Current 20261003190000_web_push_notifications.sql creates the Web Push tables and RLS policies. It does not, by itself, prove equivalence to remote 20261007164551_harden_internal_push_dispatch_rls. Current source also includes later 20261204031511_phase5v_dispatch_state_lockdown.sql, which is a distinct later hardening step.
+- Current 20261008110000_streaming_media_sources.sql combines the source table, metadata columns (including original_telegram_message_id and assembled_file_size), indexes, RLS and service-role-only policy into one file. Remote ledger records four separate versions on 20261008. Final-state similarity does not establish the exact SQL/order or side effects of each remote version.
+- Current local 20261004030000_user_vip_grants.sql is timestamp/name-drifted from remote 20261004043525_user_vip_grants; semantic identity remains unproven without the historical SQL body.
+
+Disposition: historical migration mapping remains INCOMPLETE. Do not rename files, add empty placeholders, rewrite migration versions, run repair/reset, or apply schema changes based on inferred equivalence. Next safe evidence source must be an authoritative historical SQL export or a reviewed repository artifact that preserves each exact remote migration body. No production database query/write was made during this filename investigation.
+
+## 2026-12-29 continuation — VIP countdown + Account Inbox follow-up
+
+### PR #77 — VERIFIED merged and deployed
+- PR: https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/pull/77
+- Squash merge commit: `aca0b7bb5e068551c265607ff72c35d656c70051`.
+- Quality Check run `52462024727`: SUCCESS (dependency audits, lint, production build, unit tests, route smoke checks, auth/settings sanity, security monitor, Pages limits and cover-asset checks).
+- Cloudflare Pages Production deployment: `b5bfb693-e120-4604-87d3-82438f54deb9`; deployment URL: https://b5bfb693.hj-groups-web.pages.dev; build/deploy SUCCESS.
+- Public Website Health run `52462024660`: SUCCESS; 13 passed, 1 skipped; zero console/page errors, failed requests, or bad responses; public audio byte-range check passed. Cloud TTS was skipped because it remains disabled.
+- This CI/public health evidence is NOT authenticated VIP/Admin acceptance. Moto device verification remains pending for timed VIP countdown, Lifetime label, and expiry/revocation behavior.
+
+### PR #78 — Draft, CI green, NOT merged
+- PR: https://github.com/hilalaha1233203-tech/HJ-GROUPS-WEB/pull/78
+- Latest head: `0f5e86372e6af9c95dda70c09ed5d8f9c9d99525`.
+- Quality Check run `52483142365` / #2063: SUCCESS.
+- Added a two-step announcement review/confirmation before the all-registered-users send request. The review displays the audience scope (registered, non-anonymous accounts; bounded to 5,000) and message preview. It deliberately does not enumerate the Auth user list before send, avoiding an additional Auth pagination pass; exact targeted/sent counts are returned after delivery.
+- Added same-page `hj-inbox-updated` event synchronization so read-state changes refresh the Account Inbox and login notice instances.
+- Authenticated Playwright remains unavailable because authenticated E2E secrets are not configured. User/Admin device acceptance remains pending.
+- PR remains Draft. No merge, production deployment, announcement send, or Supabase migration apply has occurred.
+
+### Supabase migration safety — still NOT READY to apply
+- The Inbox migration `20261227090000_user_inbox_messages.sql` is still only in Draft PR #78 and has NOT been applied.
+- Historical remote/local migration mapping remains incomplete (39 remote ledger entries vs 36 local SQL files at the last audit). Similar end-state SQL is not proof of exact migration-history correspondence.
+- Do not apply, repair, reset, rename, synthesize, or add placeholder migrations until every remote version has an exact reviewed SQL/history mapping and an explicit production-change approval.
+
+### Outstanding manual acceptance
+- VIP: test a timed grant countdown in mini-player and full-player, Lifetime label, expiry and access revocation, then re-grant.
+- Inbox: as a normal user, verify VIP grant/revoke messages, persistent Inbox history, read state and popup unread count synchronization.
+- Admin announcement: verify review/cancel/edit/confirm UI using a safe non-send inspection only. Do NOT send a user-wide announcement as part of acceptance.
+- Player persistence and large-audio seek/reconnect acceptance remain separate pending items.
+
+### Preservation / free-tier statement
+- No user-wide announcement has been sent.
+- No Supabase schema/data migration or migration-history repair has been performed.
+- No Telegram/MTProto egress, R2 cache warming, bulk episode mapping, original Telegram media deletion, or Episode Analytics change was performed for this continuation.
+- Production merge/deploy was limited to the previously approved PR #77. PR #78 and this status-document PR remain Draft.
