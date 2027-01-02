@@ -79,7 +79,7 @@ test('player session restores the selected episode and playhead after refresh wi
   assert.match(app, /savePlayerSessionSnapshot\(\{ story, episode, position: 0 \}\)/)
   assert.match(app, /savePlayerSessionSnapshot\(\{ story: currentStory, episode, position: 0 \}\)/)
   assert.match(app, /autoplay: false,[\s\S]*restorePosition: snapshot\.position/)
-  assert.match(app, /if \(!autoplay\)[\s\S]*setIsPlaying\(false\)[\s\S]*return/)
+  assert.match(app, /shouldStartMediaAutoplay\(\{ autoplay, userPaused: mediaUserPausedRef\.current \}\)[\s\S]*setIsPlaying\(false\)[\s\S]*return/)
   assert.match(app, /clearPlayerSessionSnapshot\(\)/)
 })
 

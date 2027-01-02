@@ -109,7 +109,7 @@ test('support report UI does not show the verbose internal diagnostics disclaime
 })
 
 
-test('outgoing media is detached before the next episode becomes current', () => {
+test('manual episode switches detach outgoing media before state change; next audio waits for resolution', () => {
   const helperStart = app.indexOf('const detachOutgoingMediaForEpisodeSwitch')
   const helperEnd = app.indexOf('const emitPlaybackDiagnostic', helperStart)
   assert.ok(helperStart >= 0 && helperEnd > helperStart, 'episode switch detach helper must exist')
@@ -118,9 +118,13 @@ test('outgoing media is detached before the next episode becomes current', () =>
   assert.match(helper, /outgoing\.currentTime = 0/)
   assert.match(helper, /outgoing\.removeAttribute\('src'\)/)
   const selectStart = app.indexOf('const selectEpisode =')
-  const selectEnd = app.indexOf('const nextEpisode =', selectStart)
+  const selectEnd = app.indexOf('const selectNextAudioEpisode =', selectStart)
   const select = app.slice(selectStart, selectEnd)
-  assert.ok(select.indexOf('detachOutgoingMediaForEpisodeSwitch()') < select.indexOf('setCurrentEpisode(episode)'), 'old media must be detached before changing currentEpisode')
+  assert.ok(select.indexOf('detachOutgoingMediaForEpisodeSwitch({ preserveSource: mediaSessionTransitionRef.current })') < select.indexOf('setCurrentEpisode(episode)'), 'manual selection must detach before changing currentEpisode')
+  const nextStart = app.indexOf('const selectNextAudioEpisode =')
+  const nextEnd = app.indexOf('const nextEpisode =', nextStart)
+  const nextAudio = app.slice(nextStart, nextEnd)
+  assert.ok(nextAudio.indexOf('await resolveMediaSource') < nextAudio.indexOf('detachOutgoingMediaForEpisodeSwitch({ preserveSource: true })'), 'next audio must resolve before preserving the outgoing media source')
 })
 
 

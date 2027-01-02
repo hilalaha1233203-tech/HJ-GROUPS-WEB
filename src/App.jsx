@@ -5,10 +5,11 @@ import ePub from 'epubjs'
 
 import { supabase } from './supabase'
 import { resolveMediaSource, resolveBookSource } from './lib/secureMedia'
-import { isCurrentMediaSource, shouldReconnectMediaStream } from './lib/mediaSourceGuard.js'
+import { isCurrentMediaSource, shouldReconnectMediaStream, shouldRefreshPreviouslyPlayableSource, shouldStartMediaAutoplay } from './lib/mediaSourceGuard.js'
 import { getMediaResourceDiagnostics } from './lib/mediaResourceDiagnostics.js'
 import { classifyPlaybackFailure } from './lib/playbackFailureClassification.js'
 import { shouldAutoPlayNext } from './lib/audioAutoNext.js'
+import { createMediaSessionMetadata, getMediaSessionSeekTarget, isFrozenPagePlayInterruption, syncMediaSessionPositionState } from './lib/mediaSession.js'
 import { getAuthRedirectUrl } from './lib/authRedirect'
 import { PASSWORD_RESET_PATH, getAuthRecoveryParams, cleanAuthCallbackUrl } from './lib/authRecovery'
 import Auth from './Auth'
@@ -1206,12 +1207,18 @@ export function App() {
   const analyticsPlaybackSessionCounterRef = useRef(0)
   const analyticsActiveMediaKeyRef = useRef(null)
   const mediaResolveRunRef = useRef(0)
+  const nextTrackResolveRunRef = useRef(0)
   const mediaTicketDiagnosticRef = useRef(null)
   const mediaLoadTimerRef = useRef(null)
   const playerSessionRestoreAttemptedRef = useRef(false)
   const lastPlayerSessionPersistSecondRef = useRef(-1)
   const mediaPauseStartedAtRef = useRef(0)
-  const mediaRecoveryRef = useRef({ source: '', attempts: 0 })
+  const mediaRecoveryRef = useRef({ source: '', attempts: 0, episodeKey: '', previouslyPlayable: false })
+  // Shared intent marker: in-page and notification Pause are explicit user pauses.
+  const mediaUserPausedRef = useRef(false)
+  // Keep Android's media notification alive only while an accessible audio next-track is resolving.
+  const mediaSessionTransitionRef = useRef(false)
+  const pendingMediaStartRef = useRef(null)
 
   const [activePlayerKind, setActivePlayerKind] =
     useState(null)
@@ -4687,14 +4694,19 @@ export function App() {
   // Detach the outgoing source before changing currentEpisode. Otherwise a
   // queued timeupdate from episode N can be attributed to episode N+1 and
   // persist N's playhead under N+1's resume key during async source resolution.
-  const detachOutgoingMediaForEpisodeSwitch = () => {
+  const detachOutgoingMediaForEpisodeSwitch = ({ preserveSource = false } = {}) => {
     const outgoing = getMediaElement()
     if (outgoing) {
       try {
         outgoing.pause()
         try { outgoing.currentTime = 0 } catch {}
-        outgoing.removeAttribute('src')
-        outgoing.load()
+        // Keep the outgoing media resource attached while an accessible audio
+        // next-track source is resolving. Removing src + load() here tears down
+        // the browser Media Session and Android dismisses its notification.
+        if (!preserveSource) {
+          outgoing.removeAttribute('src')
+          outgoing.load()
+        }
       } catch {}
     }
     setIsPlaying(false)
@@ -4821,8 +4833,16 @@ export function App() {
     }
 
     if (eventName === 'playing') {
+      mediaSessionTransitionRef.current = false
       mediaPauseStartedAtRef.current = 0
-      mediaRecoveryRef.current = { source: currentMediaSrc, attempts: 0 }
+      const episodeKey = `${currentStory?.id ?? ''}:${currentEpisode?.id ?? currentEpisode?.number ?? ''}`
+      const priorRecovery = mediaRecoveryRef.current
+      mediaRecoveryRef.current = {
+        source: currentMediaSrc,
+        attempts: priorRecovery.episodeKey === episodeKey ? Number(priorRecovery.attempts) || 0 : 0,
+        episodeKey,
+        previouslyPlayable: true,
+      }
     }
     if (eventName === 'playing' || eventName === 'canplay' || eventName === 'timeupdate') {
       clearMediaStallWatch()
@@ -5191,12 +5211,41 @@ export function App() {
       if (!media) return
 
       if (isPlaying) {
+        mediaSessionTransitionRef.current = false
+        mediaUserPausedRef.current = true
+        pendingMediaStartRef.current = null
         media.pause()
         setIsPlaying(false)
       } else {
+        mediaUserPausedRef.current = false
         playMedia()
       }
     }
+
+  const retryPendingMediaStart = useCallback(() => {
+    const pending = pendingMediaStartRef.current
+    if (!pending) return
+    if (
+      pending.runId !== mediaResolveRunRef.current ||
+      mediaUserPausedRef.current ||
+      audioRef.current !== pending.media
+    ) {
+      pendingMediaStartRef.current = null
+      return
+    }
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+    try {
+      Promise.resolve(pending.media.play()).then(() => {
+        if (pendingMediaStartRef.current !== pending) return
+        pendingMediaStartRef.current = null
+        setIsPlaying(true)
+      }).catch(() => {
+        // Keep the pending intent. A later visibility/pageshow/focus event retries it.
+      })
+    } catch {
+      // Keep the pending intent for the next foreground lifecycle event.
+    }
+  }, [])
 
   const loadAndPlay = (episode, story = currentStory, runId = mediaResolveRunRef.current, { autoplay = true, restorePosition = 0 } = {}) => {
     if (mediaLoadTimerRef.current) {
@@ -5272,7 +5321,7 @@ export function App() {
         } else {
           media.addEventListener('loadedmetadata', applySavedPosition, { once: true })
         }
-        if (!autoplay) {
+        if (!shouldStartMediaAutoplay({ autoplay, userPaused: mediaUserPausedRef.current })) {
           setIsPlaying(false)
           return
         }
@@ -5280,9 +5329,18 @@ export function App() {
         // source; calling load() here would restart an in-flight mobile request.
         const startPromise = media.play()
         startPromise?.then(() => {
-          if (runId === mediaResolveRunRef.current) setIsPlaying(true)
+          if (runId === mediaResolveRunRef.current) {
+            if (pendingMediaStartRef.current?.runId === runId) pendingMediaStartRef.current = null
+            setIsPlaying(true)
+          }
         }).catch((error) => {
           if (runId !== mediaResolveRunRef.current) return
+          if (isFrozenPagePlayInterruption(error) && episode.type === 'audio') {
+            pendingMediaStartRef.current = { runId, media }
+            retryPendingMediaStart()
+            return
+          }
+          mediaSessionTransitionRef.current = false
           console.error('Media play failed:', error)
           emitPlaybackDiagnostic('play_rejected', media, {
             errorName: String(error?.name || 'Error').slice(0, 80),
@@ -5293,6 +5351,7 @@ export function App() {
         })
       } catch (error) {
         if (runId !== mediaResolveRunRef.current) return
+        mediaSessionTransitionRef.current = false
         console.error('Media load failed:', error)
         emitPlaybackDiagnostic('media_load_failed', media, {
           errorName: String(error?.name || 'Error').slice(0, 80),
@@ -5306,15 +5365,38 @@ export function App() {
     mediaLoadTimerRef.current = timerId
   }
 
-  const prepareEpisodePlayback = async (episode, story, { autoplay = true, restorePosition = 0 } = {}) => {
+  useEffect(() => {
+    const resumePending = () => retryPendingMediaStart()
+    document.addEventListener('visibilitychange', resumePending)
+    window.addEventListener('pageshow', resumePending)
+    window.addEventListener('focus', resumePending)
+    return () => {
+      document.removeEventListener('visibilitychange', resumePending)
+      window.removeEventListener('pageshow', resumePending)
+      window.removeEventListener('focus', resumePending)
+    }
+  }, [retryPendingMediaStart])
+
+  const prepareEpisodePlayback = async (episode, story, { autoplay = true, restorePosition = 0, recoveryAttempt = false, resolvedMediaSrc = null, resolvedMediaDiagnostic = null, preserveUserPause = false } = {}) => {
+    pendingMediaStartRef.current = null
+    // Clear the previous episode's Pause intent only for a new user selection.
+    if (!recoveryAttempt && !preserveUserPause) mediaUserPausedRef.current = false
     const runId = ++mediaResolveRunRef.current
     if (mediaLoadTimerRef.current) {
       window.clearTimeout(mediaLoadTimerRef.current)
       mediaLoadTimerRef.current = null
     }
     setIsPlaying(false)
-    setCurrentMediaSrc('')
-    mediaTicketDiagnosticRef.current = null
+    // During an accessible audio next-track transition, retain the outgoing
+    // source until the replacement URL is ready. This keeps Android's media
+    // notification alive instead of unloading the only active media element.
+    if (!mediaSessionTransitionRef.current) setCurrentMediaSrc('')
+    mediaTicketDiagnosticRef.current = resolvedMediaDiagnostic || null
+    emitPlaybackDiagnostic('source_resolve_started', getMediaElement(), {
+      stage: 'resolve_media_source',
+      resolveRunId: runId,
+      transition: mediaSessionTransitionRef.current ? 'next_audio' : 'standard',
+    })
     showMediaLoadingNotice(
       episode.type === 'video'
         ? 'This video will load in a few seconds depending on your network.'
@@ -5327,7 +5409,7 @@ export function App() {
       }
     )
     try {
-      const mediaSrc = await resolveMediaSource(episode, {
+      const mediaSrc = resolvedMediaSrc || await resolveMediaSource(episode, {
         onDiagnostic: (diagnostic) => {
           if (runId === mediaResolveRunRef.current) {
             mediaTicketDiagnosticRef.current = diagnostic
@@ -5336,8 +5418,15 @@ export function App() {
       })
       if (runId !== mediaResolveRunRef.current) return
       if (!mediaSrc) throw new Error('No playable media source was returned.')
+      emitPlaybackDiagnostic('source_resolved', getMediaElement(), {
+        stage: 'resolve_media_source',
+        resolveRunId: runId,
+        sourceReturned: true,
+        transition: mediaSessionTransitionRef.current ? 'next_audio' : 'standard',
+      })
       const guardedMediaSrc = withPlaybackTraceIdentity(withMediaListenerIdentity(mediaSrc))
-      mediaRecoveryRef.current = { source: guardedMediaSrc, attempts: 0 }
+      const episodeKey = `${story?.id ?? ''}:${episode?.id ?? episode?.number ?? ''}`
+      mediaRecoveryRef.current = { source: guardedMediaSrc, attempts: recoveryAttempt ? 1 : 0, episodeKey, previouslyPlayable: recoveryAttempt }
       mediaPauseStartedAtRef.current = 0
       setCurrentMediaSrc(guardedMediaSrc)
       if (autoplay && !restorePosition) {
@@ -5347,12 +5436,25 @@ export function App() {
       }
     } catch (error) {
       if (runId !== mediaResolveRunRef.current) return
+      mediaSessionTransitionRef.current = false
       console.error('Media access failed:', error)
       emitPlaybackDiagnostic('source_resolve_failed', getMediaElement(), {
         mediaTicket: mediaTicketDiagnosticRef.current,
         errorName: String(error?.name || 'Error').slice(0, 80),
         errorMessage: String(error?.message || error || 'Media source could not be resolved').slice(0, 240),
       })
+      // If a next-track transition kept the outgoing src attached, discard it
+      // after a confirmed replacement-source failure. Never leave EP N loaded
+      // underneath EP N+1's failed UI state.
+      setCurrentMediaSrc('')
+      const failedMedia = getMediaElement()
+      if (failedMedia) {
+        try {
+          failedMedia.removeAttribute('src')
+          failedMedia.load()
+        } catch {}
+      }
+      mediaTicketDiagnosticRef.current = null
       clearMediaLoadingNotice()
       setIsPlaying(false)
       alert(error?.message || 'Unable to start this content. Please sign in or unlock it first.')
@@ -5360,6 +5462,8 @@ export function App() {
   }
 
   const openPlayer = (story, episode) => {
+    nextTrackResolveRunRef.current += 1
+    mediaSessionTransitionRef.current = false
     if (!episode) return
     const mediaKey = `${episode.type === 'video' ? 'video' : 'audio'}:${String(story?.id ?? '')}:${String(episode?.id ?? episode?.number ?? '')}`
     if (playerOpen && analyticsActiveMediaKeyRef.current === mediaKey) {
@@ -5396,6 +5500,8 @@ export function App() {
   }
 
   const selectEpisode = (episode) => {
+    nextTrackResolveRunRef.current += 1
+    mediaSessionTransitionRef.current = false
     if (!currentStory) return
     const mediaKey = `${episode.type === 'video' ? 'video' : 'audio'}:${String(currentStory?.id ?? '')}:${String(episode?.id ?? episode?.number ?? '')}`
     if (playerOpen && analyticsActiveMediaKeyRef.current === mediaKey) {
@@ -5411,7 +5517,7 @@ export function App() {
       }
       analyticsCurrentMediaRef.current = { story: currentStory, episode }
       // Stop/reset the old element before React points timeupdate handlers at the new episode.
-      detachOutgoingMediaForEpisodeSwitch()
+      detachOutgoingMediaForEpisodeSwitch({ preserveSource: mediaSessionTransitionRef.current })
       setCurrentEpisode(episode)
       setCurrentTime(0)
       setDuration(0)
@@ -5466,6 +5572,71 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalogLoaded, adminStories, telegramStories])
 
+  // Resolve an accessible next audio source before touching the active media element.
+  // Android's notification stays backed by a genuinely playing element during resolution.
+  const selectNextAudioEpisode = (episode, story) => {
+    const transitionRunId = ++nextTrackResolveRunRef.current
+    const outgoingEpisodeKey = String(currentEpisode?.id ?? currentEpisode?.number ?? '')
+    const adsKey = adsKeyFor('episode', story.id, episode.number)
+    requestAccess(episode, adsKey, () => {
+      if (transitionRunId !== nextTrackResolveRunRef.current) return
+      void (async () => {
+        let nextMediaTicketDiagnostic = null
+        mediaSessionTransitionRef.current = true
+        emitPlaybackDiagnostic('source_resolve_started', getMediaElement(), {
+          stage: 'resolve_next_audio_before_handoff',
+          targetEpisodeNumber: Number(episode?.number) || null,
+        })
+        try {
+          const mediaSrc = await resolveMediaSource(episode, {
+            onDiagnostic: (diagnostic) => { nextMediaTicketDiagnostic = diagnostic },
+          })
+          if (transitionRunId !== nextTrackResolveRunRef.current) return
+          if (!mediaSrc) throw new Error('No playable media source was returned.')
+          if (!playerOpen || String(currentStory?.id ?? '') !== String(story?.id ?? '') || String(currentEpisode?.id ?? currentEpisode?.number ?? '') !== outgoingEpisodeKey) {
+            mediaSessionTransitionRef.current = false
+            return
+          }
+          const shouldAutoplayIncoming = !mediaUserPausedRef.current
+          // Keep the existing media element/source attached through the handoff.
+          // Clearing src + load() here dismisses Android's notification even though
+          // the incoming source is already resolved; React will replace src below.
+          detachOutgoingMediaForEpisodeSwitch({ preserveSource: true })
+          const nextMediaKey = 'audio:' + String(story?.id ?? '') + ':' + String(episode?.id ?? episode?.number ?? '')
+          if (analyticsActiveMediaKeyRef.current !== nextMediaKey) {
+            analyticsPlaybackSessionCounterRef.current += 1
+            analyticsPlaybackSessionRef.current = String(analyticsPlaybackSessionCounterRef.current)
+            analyticsActiveMediaKeyRef.current = nextMediaKey
+          }
+          analyticsCurrentMediaRef.current = { story, episode }
+          mediaTicketDiagnosticRef.current = nextMediaTicketDiagnostic
+          setCurrentEpisode(episode)
+          setCurrentTime(0)
+          setDuration(0)
+          savePlayerSessionSnapshot({ story, episode, position: 0 })
+          void prepareEpisodePlayback(episode, story, {
+            autoplay: shouldAutoplayIncoming,
+            resolvedMediaSrc: mediaSrc,
+            resolvedMediaDiagnostic: nextMediaTicketDiagnostic,
+            preserveUserPause: true,
+          })
+          if (!shouldAutoplayIncoming) mediaSessionTransitionRef.current = false
+        } catch (error) {
+          if (transitionRunId !== nextTrackResolveRunRef.current) return
+          // A failed next-source lookup must not interrupt the currently playing episode.
+          mediaSessionTransitionRef.current = false
+          emitPlaybackDiagnostic('source_resolve_failed', getMediaElement(), {
+            stage: 'resolve_next_audio_before_handoff',
+            targetEpisodeNumber: Number(episode?.number) || null,
+            mediaTicket: nextMediaTicketDiagnostic,
+            errorName: String(error?.name || 'Error').slice(0, 80),
+            errorMessage: String(error?.message || error || 'Next episode source could not be resolved').slice(0, 240),
+          })
+          alert(error?.message || 'Unable to load the next episode. The current episode is still playing.')
+        }
+      })()
+    }, story.id, 'audio')
+  }
   const nextEpisode =
     () => {
       if (
@@ -5495,9 +5666,19 @@ export function App() {
           : null
 
       if (next) {
-        selectEpisode(
-          next
+        const nextIsAccessibleAudio = next.type === 'audio' && canAccessContent(
+          next,
+          adsKeyFor('episode', currentStory.id, next.number),
+          currentStory.id,
         )
+        mediaSessionTransitionRef.current = currentEpisode.type === 'audio' && nextIsAccessibleAudio
+        if (mediaSessionTransitionRef.current) {
+          selectNextAudioEpisode(next, currentStory)
+        } else {
+          selectEpisode(next)
+        }
+      } else {
+        mediaSessionTransitionRef.current = false
       }
     }
 
@@ -5536,6 +5717,11 @@ export function App() {
       }
     }
 
+  const mediaSessionActionsRef = useRef({ nextEpisode: null, previousEpisode: null })
+  useEffect(() => {
+    mediaSessionActionsRef.current = { nextEpisode, previousEpisode }
+  })
+
   const seek = (
     seconds
   ) => {
@@ -5571,6 +5757,9 @@ export function App() {
       if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
 
       const nextTime = media.currentTime || 0
+      if (currentEpisode?.type === 'audio' && typeof navigator !== 'undefined') {
+        syncMediaSessionPositionState(navigator.mediaSession, media)
+      }
       setCurrentTime(nextTime)
       if (currentStory && currentEpisode && Math.floor(nextTime) !== lastPlayerSessionPersistSecondRef.current) {
         lastPlayerSessionPersistSecondRef.current = Math.floor(nextTime)
@@ -5624,6 +5813,29 @@ export function App() {
   const handleMediaError = (event) => {
     const media = event?.currentTarget || getMediaElement()
     if (!media || media !== getMediaElement() || !isCurrentMediaSource(media, currentMediaSrc, window.location.href)) return
+    const recovery = mediaRecoveryRef.current
+    const episodeKey = `${currentStory?.id ?? ''}:${currentEpisode?.id ?? currentEpisode?.number ?? ''}`
+    const online = typeof navigator !== 'undefined' && navigator.onLine === true
+    if (shouldRefreshPreviouslyPlayableSource({
+      errorCode: media.error?.code,
+      online,
+      previouslyPlayable: recovery.episodeKey === episodeKey && recovery.previouslyPlayable,
+      attempts: recovery.episodeKey === episodeKey ? recovery.attempts : 0,
+      userPaused: mediaUserPausedRef.current,
+      playerOpen,
+      ended: media.ended,
+    })) {
+      const resumeAt = Math.max(0, Number(media.currentTime) || 0)
+      mediaRecoveryRef.current = { ...recovery, attempts: 1 }
+      emitPlaybackDiagnostic('media_recovery_started', media, {
+        recovery: 'fresh_ticket_after_prior_play',
+        resumeAt: Number(resumeAt.toFixed(2)),
+        attempt: 1,
+      })
+      showMediaLoadingNotice('Refreshing the audio connection…', { persistent: true })
+      void prepareEpisodePlayback(currentEpisode, currentStory, { autoplay: true, restorePosition: resumeAt, recoveryAttempt: true })
+      return
+    }
     handleMediaDiagnostic(event)
     console.error('Media playback failed:', currentEpisode?.src)
     clearMediaLoadingNotice()
@@ -5649,7 +5861,29 @@ export function App() {
     if (currentStory && currentEpisode) {
       savePlayerSessionSnapshot({ story: currentStory, episode: currentEpisode, position: media.currentTime || 0 })
     }
+    // The outgoing element must pause briefly while the next source is attached.
+    // During this guarded handoff, keep the Android Media Session alive and retain
+    // the outgoing listener until the incoming episode starts its own listener.
+    // Otherwise Chrome may dismiss the notification before the next track can play.
+    if (mediaSessionTransitionRef.current && currentEpisode?.type === 'audio') {
+      // Chrome may temporarily infer that the page is not playing while the
+      // media element is paused/loading during a track handoff. Reassert the
+      // declared Media Session state so Android keeps the notification alive.
+      try {
+        if (typeof navigator !== 'undefined' && navigator.mediaSession) {
+          navigator.mediaSession.playbackState = 'playing'
+        }
+      } catch {}
+      emitPlaybackDiagnostic('transition_pause_preserved', media, {
+        stage: 'next_audio_handoff',
+        mediaSessionPlaybackState: typeof navigator !== 'undefined' ? navigator.mediaSession?.playbackState || null : null,
+      })
+      return
+    }
     emitPlaybackDiagnostic('pause', media)
+    if (currentEpisode?.type === 'audio' && typeof navigator !== 'undefined') {
+      syncMediaSessionPositionState(navigator.mediaSession, media)
+    }
     // The shared element can dispatch a late pause for its previous source
     // after a newly selected episode has already resumed playback.
     void stopMediaListener()
@@ -5663,13 +5897,11 @@ export function App() {
       clearMediaLoadingNotice()
       emitPlaybackDiagnostic('loadedmetadata', media)
 
-      setDuration(
-        Number.isFinite(
-          media.duration
-        )
-          ? media.duration
-          : 0
-      )
+      const mediaDuration = Number.isFinite(media.duration) ? media.duration : 0
+      setDuration(mediaDuration)
+      if (currentEpisode?.type === 'audio' && typeof navigator !== 'undefined') {
+        syncMediaSessionPositionState(navigator.mediaSession, media)
+      }
     }
 
   const handleEnded =
@@ -5719,8 +5951,128 @@ export function App() {
 
       if (shouldAutoplayNext) {
         nextEpisode()
+      } else {
+        mediaSessionTransitionRef.current = false
       }
     }
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || currentEpisode?.type !== 'audio') return
+    const mediaSession = navigator.mediaSession
+    if (!mediaSession) return
+    const metadata = createMediaSessionMetadata(
+      typeof window !== 'undefined' ? window.MediaMetadata : null,
+      currentEpisode,
+      currentStory,
+    )
+    if (metadata) {
+      try { mediaSession.metadata = metadata } catch {}
+    }
+  }, [
+    currentEpisode?.id,
+    currentEpisode?.number,
+    currentEpisode?.title,
+    currentEpisode?.type,
+    currentStory?.id,
+    currentStory?.title,
+  ])
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined') return undefined
+    const mediaSession = navigator.mediaSession
+    const media = audioRef.current
+    if (!mediaSession || currentEpisode?.type !== 'audio' || !media) return undefined
+
+    const registeredActions = []
+    const registerAction = (action, handler) => {
+      try {
+        mediaSession.setActionHandler(action, handler)
+        registeredActions.push(action)
+      } catch {}
+    }
+    const seekTo = (requestedTime) => {
+      const activeAudio = audioRef.current
+      const target = getMediaSessionSeekTarget(requestedTime, activeAudio?.duration)
+      if (!activeAudio || target === null) return
+      try {
+        activeAudio.currentTime = target
+        syncMediaSessionPositionState(mediaSession, activeAudio)
+        setCurrentTime(target)
+      } catch {}
+    }
+
+    registerAction('play', () => {
+      mediaUserPausedRef.current = false
+      pendingMediaStartRef.current = null
+      const activeAudio = audioRef.current
+      if (!activeAudio) return
+      try {
+        Promise.resolve(activeAudio.play()).catch(() => setIsPlaying(false))
+      } catch {
+        setIsPlaying(false)
+      }
+    })
+    registerAction('pause', () => {
+      mediaSessionTransitionRef.current = false
+      mediaUserPausedRef.current = true
+      pendingMediaStartRef.current = null
+      const activeAudio = audioRef.current
+      if (!activeAudio) return
+      try { activeAudio.pause() } catch {}
+    })
+    registerAction('seekbackward', (details = {}) => {
+      const activeAudio = audioRef.current
+      if (!activeAudio) return
+      const offset = Number.isFinite(Number(details.seekOffset)) ? Number(details.seekOffset) : 10
+      seekTo((Number(activeAudio.currentTime) || 0) - Math.max(0, offset))
+    })
+    registerAction('seekforward', (details = {}) => {
+      const activeAudio = audioRef.current
+      if (!activeAudio) return
+      const offset = Number.isFinite(Number(details.seekOffset)) ? Number(details.seekOffset) : 10
+      seekTo((Number(activeAudio.currentTime) || 0) + Math.max(0, offset))
+    })
+    registerAction('seekto', (details = {}) => {
+      if (Number.isFinite(Number(details.seekTime))) seekTo(Number(details.seekTime))
+    })
+    registerAction('previoustrack', () => mediaSessionActionsRef.current.previousEpisode?.())
+    registerAction('nexttrack', () => mediaSessionActionsRef.current.nextEpisode?.())
+
+    return () => {
+      for (const action of registeredActions) {
+        try { mediaSession.setActionHandler(action, null) } catch {}
+      }
+    }
+  }, [currentEpisode?.type])
+
+
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || currentEpisode?.type !== 'audio') return
+    const mediaSession = navigator.mediaSession
+    const media = audioRef.current
+    if (!mediaSession) return
+
+    try {
+      if (!mediaSessionTransitionRef.current) {
+        mediaSession.playbackState = currentMediaSrc
+          ? (isPlaying ? 'playing' : 'paused')
+          : 'paused'
+      }
+    } catch {}
+
+    if (media) {
+      syncMediaSessionPositionState(mediaSession, media)
+    }
+  }, [currentEpisode?.type, currentMediaSrc, isPlaying, currentTime, duration])
+
+  useEffect(() => {
+    if (currentEpisode?.type === 'audio' || typeof navigator === 'undefined') return
+    const mediaSession = navigator.mediaSession
+    if (!mediaSession) return
+    try { mediaSession.metadata = null } catch {}
+    try { mediaSession.playbackState = 'none' } catch {}
+  }, [currentEpisode?.type])
 
   const changeProgress =
     (event) => {
@@ -5897,6 +6249,8 @@ export function App() {
       analyticsCurrentMediaRef.current = null
       analyticsActiveMediaKeyRef.current = null
       mediaResolveRunRef.current += 1
+      nextTrackResolveRunRef.current += 1
+      mediaSessionTransitionRef.current = false
       if (mediaLoadTimerRef.current) {
         window.clearTimeout(mediaLoadTimerRef.current)
         mediaLoadTimerRef.current = null
@@ -9117,6 +9471,7 @@ export function App() {
             onLoadedMetadata={
               handleLoadedMetadata
             }
+            onDurationChange={handleLoadedMetadata}
             onLoadStart={handleMediaDiagnostic}
             onCanPlay={handleMediaDiagnostic}
             onPlaying={handleMediaDiagnostic}
