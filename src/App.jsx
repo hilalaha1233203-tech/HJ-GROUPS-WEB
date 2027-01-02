@@ -5866,11 +5866,18 @@ export function App() {
     // the outgoing listener until the incoming episode starts its own listener.
     // Otherwise Chrome may dismiss the notification before the next track can play.
     if (mediaSessionTransitionRef.current && currentEpisode?.type === 'audio') {
+      // Chrome may temporarily infer that the page is not playing while the
+      // media element is paused/loading during a track handoff. Reassert the
+      // declared Media Session state so Android keeps the notification alive.
+      try {
+        if (typeof navigator !== 'undefined' && navigator.mediaSession) {
+          navigator.mediaSession.playbackState = 'playing'
+        }
+      } catch {}
       emitPlaybackDiagnostic('transition_pause_preserved', media, {
         stage: 'next_audio_handoff',
+        mediaSessionPlaybackState: typeof navigator !== 'undefined' ? navigator.mediaSession?.playbackState || null : null,
       })
-      // The playbackState effect already preserves 'playing' while this
-      // transition flag is set; avoid mutating the browser-owned session here.
       return
     }
     emitPlaybackDiagnostic('pause', media)
