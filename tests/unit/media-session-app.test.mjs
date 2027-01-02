@@ -84,6 +84,19 @@ test('next-audio transitions retain the current media source until replacement r
   assert.match(app, /if \(!preserveSource\) \{\s+outgoing\.removeAttribute\('src'\)\s+outgoing\.load\(\)/)
 })
 
+test('expected outgoing pause during next-audio handoff preserves Android notification and listener', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  const pauseStart = app.indexOf('const handleMediaPause =')
+  const pauseEnd = app.indexOf('const handleLoadedMetadata', pauseStart)
+  const pauseHandler = app.slice(pauseStart, pauseEnd)
+  const transitionGuard = pauseHandler.indexOf("if (mediaSessionTransitionRef.current && currentEpisode?.type === 'audio')")
+  const listenerStop = pauseHandler.indexOf('void stopMediaListener()')
+  assert.ok(transitionGuard >= 0, 'handoff pause must be explicitly recognized')
+  assert.ok(listenerStop > transitionGuard, 'handoff pause must not stop the outgoing listener')
+  assert.match(pauseHandler, /navigator\.mediaSession\.playbackState = 'playing'/)
+  assert.match(pauseHandler, /transition_pause_preserved/)
+})
+
 test('source resolution emits bounded stage diagnostics for episode transitions', () => {
   const app = fs.readFileSync('src/App.jsx', 'utf8')
   assert.match(app, /emitPlaybackDiagnostic\('source_resolve_started'[\s\S]*stage: 'resolve_media_source'[\s\S]*resolveRunId: runId/)
