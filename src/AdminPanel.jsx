@@ -18,6 +18,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import AdminAnalyticsCharts from './components/AdminAnalyticsCharts'
 import AdminNotificationCenter from './components/AdminNotificationCenter'
+import AdminInboxAnnouncementCenter from './components/AdminInboxAnnouncementCenter'
 import AdminContentV2 from './AdminContentV2'
 import { DEFAULT_APPEARANCE, FONT_OPTIONS, ANIMATION_INTENSITIES, EMOJI_ANIMATIONS, EMOJI_STYLES, normalizeAppearance } from './lib/appearance'
 
@@ -908,7 +909,7 @@ function AdminPanel({
       await refreshVipAccess()
       setVipNote('')
       setVipExpiry('')
-      showToast(vipExpiry ? 'Timed VIP access granted.' : 'Lifetime VIP access granted.')
+      showToast(payload?.inboxDelivered === false ? 'VIP access granted, but the user inbox message could not be delivered.' : (vipExpiry ? 'Timed VIP access granted and inbox message sent.' : 'Lifetime VIP access granted and inbox message sent.'))
     } catch (error) {
       showToast(String(error?.message || 'VIP access could not be granted.'), 'error')
     } finally {
@@ -999,7 +1000,7 @@ function AdminPanel({
       setContentGrantEpisodes('')
       setContentGrantEpisodeStart('')
       setContentGrantEpisodeEnd('')
-      showToast('Temporary content access granted.')
+      showToast(payload?.inboxDelivered === false ? 'Access granted, but the user inbox message could not be delivered.' : 'Temporary content access granted and inbox message sent.')
     } catch (error) {
       showToast(String(error?.message || 'Temporary access could not be granted.'), 'error')
     } finally { setVipSaving(false) }
@@ -3350,7 +3351,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                   <div><small>USER ENTITLEMENTS</small><h3>⭐ Give VIP Access to a User</h3></div>
                   <span>👑</span>
                 </div>
-                <p className="admin-settings-note">Select a registered user and grant VIP access without creating a payment purchase. The grant is stored server-side and enforced by the protected media server. Leave expiry empty for lifetime VIP until manually revoked.</p>
+                <p className="admin-settings-note">Select a registered user and grant VIP access without creating a payment purchase. The reason entered below is delivered to that user's Account Inbox. Leave expiry empty for lifetime VIP until manually revoked.</p>
                 <div className="admin-settings-form-grid">
                   <label className="admin-settings-span-2">
                     Find registered user (name / email)
@@ -3384,8 +3385,8 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                     </div>
                   </div>
                   <label>
-                    Admin note (optional)
-                    <input aria-label="VIP note" value={vipNote} maxLength={500} onChange={(event) => setVipNote(event.target.value)} disabled={vipSaving} placeholder="Reason / reference" />
+                    Reason shown in the user's Inbox (optional)
+                    <input aria-label="VIP note" value={vipNote} maxLength={500} onChange={(event) => setVipNote(event.target.value)} disabled={vipSaving} placeholder="Why is this access being granted?" />
                   </label>
                 </div>
                 <div className="admin-settings-actions">
@@ -3417,7 +3418,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
 
               <div className="admin-settings-card admin-settings-wide">
                 <div className="admin-settings-card-head"><div><small>USER ENTITLEMENTS</small><h3>⏱ Temporary Content Access</h3></div><span>🔓</span></div>
-                <p className="admin-settings-note">Choose a content category first, then grant the whole category, one story/book, individual episodes, or an inclusive episode range. All grants expire automatically and can be revoked with an audit record.</p>
+                <p className="admin-settings-note">Choose a content category first, then grant the whole category, one story/book, individual episodes, or an inclusive episode range. The reason below is delivered to the user's Inbox. All grants expire automatically and can be revoked with an audit record.</p>
                 <div className="admin-settings-form-grid">
                   <label>Content category
                     <select value={contentGrantType} onChange={e=>{const next=e.target.value;setContentGrantType(next);setContentGrantScope(next==='all'?'all':'type');setContentGrantStoryId('');setContentGrantEpisodes('');setContentGrantEpisodeStart('');setContentGrantEpisodeEnd('')}} disabled={vipSaving}>
@@ -3462,8 +3463,8 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                       <button type="button" className="secondary-btn" onClick={() => setContentGrantExpiryMinutes(60)} disabled={vipSaving}>1 hour</button>
                     </div>
                   </div>
-                  <label>Admin note (optional)
-                    <input value={contentGrantNote} onChange={e=>setContentGrantNote(e.target.value)} maxLength={500} placeholder="Reason / reference" disabled={vipSaving}/>
+                  <label>Reason shown in the user's Inbox (optional)
+                    <input value={contentGrantNote} onChange={e=>setContentGrantNote(e.target.value)} maxLength={500} placeholder="Why is this access being granted?" disabled={vipSaving}/>
                   </label>
                 </div>
                 <div className="admin-settings-actions">
@@ -3527,6 +3528,7 @@ const [bookAccessType, setBookAccessType] = useState(() => readAdminSettings().c
                 <small className="admin-settings-note">Only predefined, validated appearance and animation values are saved. No arbitrary CSS/JavaScript is accepted. Reduced-motion preferences are respected by the client.</small>
               </div>
               <AdminNotificationCenter stories={stories} />
+              <AdminInboxAnnouncementCenter />
               <div className="admin-settings-card">
                 <div className="admin-settings-card-head"><div><small>SECURITY MONITORING</small><h3>Daily Security & Health</h3></div><span>🛡</span></div>
                 <p className="admin-settings-note">Daily monitoring is detection + analysis + reporting only. It never changes production code, RLS, authentication, payments, unlocks, environment variables or deployment.</p>

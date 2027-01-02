@@ -19,8 +19,7 @@ export function getVipAccessCountdown({
   const episode = Number(episodeNumber)
   for (const grant of Array.isArray(contentGrants) ? contentGrants : []) {
     const startsAt = Date.parse(grant?.starts_at || '')
-    const expiresAt = Date.parse(grant?.expires_at || '')
-    if (grant?.revoked_at || !Number.isFinite(startsAt) || startsAt > nowMs || !Number.isFinite(expiresAt) || expiresAt <= nowMs) continue
+    if (grant?.revoked_at || !Number.isFinite(startsAt) || startsAt > nowMs) continue
 
     let matches = false
     if (grant.scope_type === 'all') matches = true
@@ -33,7 +32,10 @@ export function getVipAccessCountdown({
         matches = Number.isInteger(episode) && episode >= Number(grant.episode_start_number) && episode <= Number(grant.episode_end_number)
       }
     }
-    if (matches) expiries.push(expiresAt)
+    if (!matches) continue
+    if (grant.expires_at == null || grant.expires_at === '') return { kind: 'lifetime', expiresAt: null }
+    const expiresAt = Date.parse(grant.expires_at)
+    if (Number.isFinite(expiresAt) && expiresAt > nowMs) expiries.push(expiresAt)
   }
 
   if (!expiries.length) return null
