@@ -1215,6 +1215,8 @@ export function App() {
   const mediaRecoveryRef = useRef({ source: '', attempts: 0, episodeKey: '', previouslyPlayable: false })
   // Shared intent marker: in-page and notification Pause are explicit user pauses.
   const mediaUserPausedRef = useRef(false)
+  // Keep Android's media notification alive only while an accessible audio next-track is resolving.
+  const mediaSessionTransitionRef = useRef(false)
   const pendingMediaStartRef = useRef(null)
 
   const [activePlayerKind, setActivePlayerKind] =
@@ -4825,6 +4827,7 @@ export function App() {
     }
 
     if (eventName === 'playing') {
+      mediaSessionTransitionRef.current = false
       mediaPauseStartedAtRef.current = 0
       const episodeKey = `${currentStory?.id ?? ''}:${currentEpisode?.id ?? currentEpisode?.number ?? ''}`
       const priorRecovery = mediaRecoveryRef.current
@@ -5202,6 +5205,7 @@ export function App() {
       if (!media) return
 
       if (isPlaying) {
+        mediaSessionTransitionRef.current = false
         mediaUserPausedRef.current = true
         pendingMediaStartRef.current = null
         media.pause()
@@ -5558,9 +5562,17 @@ export function App() {
           : null
 
       if (next) {
+        const nextIsAccessibleAudio = next.type === 'audio' && canAccessContent(
+          next,
+          adsKeyFor('episode', currentStory.id, next.number),
+          currentStory.id,
+        )
+        mediaSessionTransitionRef.current = currentEpisode.type === 'audio' && nextIsAccessibleAudio
         selectEpisode(
           next
         )
+      } else {
+        mediaSessionTransitionRef.current = false
       }
     }
 
@@ -5814,6 +5826,8 @@ export function App() {
 
       if (shouldAutoplayNext) {
         nextEpisode()
+      } else {
+        mediaSessionTransitionRef.current = false
       }
     }
 
@@ -5914,9 +5928,11 @@ export function App() {
     if (!mediaSession) return
 
     try {
-      mediaSession.playbackState = currentMediaSrc
-        ? (isPlaying ? 'playing' : 'paused')
-        : 'paused'
+      if (!mediaSessionTransitionRef.current) {
+        mediaSession.playbackState = currentMediaSrc
+          ? (isPlaying ? 'playing' : 'paused')
+          : 'paused'
+      }
     } catch {}
 
     if (media) {
