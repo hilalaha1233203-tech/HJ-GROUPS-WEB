@@ -50,3 +50,28 @@ test('frozen-page next-track play is retained and retried after foregrounding', 
   assert.match(app, /window\.addEventListener\('focus', resumePending\)/)
   assert.match(app, /mediaUserPausedRef\.current \|\|/)
 })
+
+
+test('Android notification stays playing only while an accessible audio next episode resolves', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  assert.match(app, /const mediaSessionTransitionRef = useRef\(false\)/)
+  const nextStart = app.indexOf('const nextEpisode =')
+  const nextEnd = app.indexOf('const previousEpisode =', nextStart)
+  const nextHandler = app.slice(nextStart, nextEnd)
+  assert.match(nextHandler, /next\.type === 'audio' && canAccessContent/)
+  assert.match(nextHandler, /mediaSessionTransitionRef\.current = currentEpisode\.type === 'audio' && nextIsAccessibleAudio/)
+  const stateEffectStart = app.indexOf('mediaSession.playbackState = currentMediaSrc')
+  const stateEffect = app.slice(stateEffectStart - 100, stateEffectStart + 300)
+  assert.match(stateEffect, /if \(!mediaSessionTransitionRef\.current\)/)
+  assert.match(app, /if \(eventName === 'playing'\) \{\s*mediaSessionTransitionRef\.current = false/)
+  assert.match(app, /mediaSessionTransitionRef\.current = false\s*console\.error\('Media play failed:'/)
+})
+
+test('locked next episode does not keep a stale Android notification alive', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  const nextStart = app.indexOf('const nextEpisode =')
+  const nextEnd = app.indexOf('const previousEpisode =', nextStart)
+  const nextHandler = app.slice(nextStart, nextEnd)
+  assert.match(nextHandler, /nextIsAccessibleAudio/)
+  assert.match(nextHandler, /else \{\s*mediaSessionTransitionRef\.current = false/)
+})
