@@ -5377,7 +5377,7 @@ export function App() {
     }
   }, [retryPendingMediaStart])
 
-  const prepareEpisodePlayback = async (episode, story, { autoplay = true, restorePosition = 0, recoveryAttempt = false, resolvedMediaSrc = null, preserveUserPause = false } = {}) => {
+  const prepareEpisodePlayback = async (episode, story, { autoplay = true, restorePosition = 0, recoveryAttempt = false, resolvedMediaSrc = null, resolvedMediaDiagnostic = null, preserveUserPause = false } = {}) => {
     pendingMediaStartRef.current = null
     // Clear the previous episode's Pause intent only for a new user selection.
     if (!recoveryAttempt && !preserveUserPause) mediaUserPausedRef.current = false
@@ -5391,7 +5391,7 @@ export function App() {
     // source until the replacement URL is ready. This keeps Android's media
     // notification alive instead of unloading the only active media element.
     if (!mediaSessionTransitionRef.current) setCurrentMediaSrc('')
-    mediaTicketDiagnosticRef.current = null
+    mediaTicketDiagnosticRef.current = resolvedMediaDiagnostic || null
     emitPlaybackDiagnostic('source_resolve_started', getMediaElement(), {
       stage: 'resolve_media_source',
       resolveRunId: runId,
@@ -5462,6 +5462,8 @@ export function App() {
   }
 
   const openPlayer = (story, episode) => {
+    nextTrackResolveRunRef.current += 1
+    mediaSessionTransitionRef.current = false
     if (!episode) return
     const mediaKey = `${episode.type === 'video' ? 'video' : 'audio'}:${String(story?.id ?? '')}:${String(episode?.id ?? episode?.number ?? '')}`
     if (playerOpen && analyticsActiveMediaKeyRef.current === mediaKey) {
@@ -5499,6 +5501,7 @@ export function App() {
 
   const selectEpisode = (episode) => {
     nextTrackResolveRunRef.current += 1
+    mediaSessionTransitionRef.current = false
     if (!currentStory) return
     const mediaKey = `${episode.type === 'video' ? 'video' : 'audio'}:${String(currentStory?.id ?? '')}:${String(episode?.id ?? episode?.number ?? '')}`
     if (playerOpen && analyticsActiveMediaKeyRef.current === mediaKey) {
@@ -5608,6 +5611,7 @@ export function App() {
           void prepareEpisodePlayback(episode, story, {
             autoplay: shouldAutoplayIncoming,
             resolvedMediaSrc: mediaSrc,
+            resolvedMediaDiagnostic: nextMediaTicketDiagnostic,
             preserveUserPause: true,
           })
           if (!shouldAutoplayIncoming) mediaSessionTransitionRef.current = false
