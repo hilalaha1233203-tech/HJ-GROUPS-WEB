@@ -5859,6 +5859,21 @@ export function App() {
     if (currentStory && currentEpisode) {
       savePlayerSessionSnapshot({ story: currentStory, episode: currentEpisode, position: media.currentTime || 0 })
     }
+    // The outgoing element must pause briefly while the next source is attached.
+    // During this guarded handoff, keep the Android Media Session alive and retain
+    // the outgoing listener until the incoming episode starts its own listener.
+    // Otherwise Chrome may dismiss the notification before the next track can play.
+    if (mediaSessionTransitionRef.current && currentEpisode?.type === 'audio') {
+      emitPlaybackDiagnostic('transition_pause_preserved', media, {
+        stage: 'next_audio_handoff',
+      })
+      try {
+        if (typeof navigator !== 'undefined' && navigator.mediaSession) {
+          navigator.mediaSession.playbackState = 'playing'
+        }
+      } catch {}
+      return
+    }
     emitPlaybackDiagnostic('pause', media)
     if (currentEpisode?.type === 'audio' && typeof navigator !== 'undefined') {
       syncMediaSessionPositionState(navigator.mediaSession, media)
