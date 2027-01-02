@@ -9,7 +9,8 @@ const DEFAULTS = Object.freeze({
   sleepTimer: 0,
   audioVolume: 1,
   audioSpeed: 1,
-  audioAutoplay: false,
+  audioAutoplay: true,
+  audioAutoplayPreferenceVersion: 1,
   audioRememberPosition: true,
   videoVolume: 1,
   videoSpeed: 1,
@@ -288,6 +289,16 @@ function AccountSettings({ user, settings, onSettingsChange, onBack, onSleepTime
       </div>
 
       {status && <div className="account-settings-status">{status}</div>}
+      <nav className="account-settings-nav" aria-label="Settings sections">
+        <a href="#settings-profile">Profile</a>
+        <a href="#settings-security">Security</a>
+        <a href="#settings-audio">Audio</a>
+        <a href="#settings-video">Video</a>
+        <a href="#settings-reading">Reading</a>
+        <a href="#settings-device">Device & data</a>
+      </nav>
+
+
       {error && <div className="account-settings-error">{error}</div>}
       <NotificationSettingsCard />
 
@@ -308,7 +319,7 @@ function AccountSettings({ user, settings, onSettingsChange, onBack, onSleepTime
         )}
       </section>
 
-      <section className="account-settings-card">
+      <section id="settings-profile" className="account-settings-card">
         <div className="account-settings-card-head">
           <div><small>ACCOUNT PROFILE</small><h2>Name & Email</h2></div>
           <span className="account-settings-icon">👤</span>
@@ -336,7 +347,7 @@ function AccountSettings({ user, settings, onSettingsChange, onBack, onSleepTime
         )}
       </section>
 
-      <section className="account-settings-card">
+      <section id="settings-security" className="account-settings-card">
         <div className="account-settings-card-head">
           <div><small>RECOVERY & SECURITY</small><h2>Keep Your Paid Content Recoverable</h2></div>
           <span className="account-settings-icon">🛡️</span>
@@ -390,7 +401,7 @@ function AccountSettings({ user, settings, onSettingsChange, onBack, onSleepTime
         </form>
       </section>
 
-      <section className="account-settings-card">
+      <section id="settings-audio" className="account-settings-card">
         <div className="account-settings-card-head">
           <div><small>AUDIO PLAYER</small><h2>Listening Preferences</h2></div>
           <span className="account-settings-icon">🎧</span>
@@ -398,13 +409,13 @@ function AccountSettings({ user, settings, onSettingsChange, onBack, onSleepTime
         <div className="account-settings-grid">
           <label><span>Default volume: {Math.round(mergedSettings.audioVolume * 100)}%</span><input type="range" min="0" max="1" step="0.01" value={mergedSettings.audioVolume} onChange={(event) => setSetting('audioVolume', Number(event.target.value))} /></label>
           <label><span>Default speed</span><select value={mergedSettings.audioSpeed} onChange={(event) => setSetting('audioSpeed', Number(event.target.value))}>{[0.75,1,1.1,1.25,1.5,1.75,2].map((value) => <option key={value} value={value}>{value}x</option>)}</select></label>
-          <label className="settings-check"><input type="checkbox" checked={!!mergedSettings.audioAutoplay} onChange={(event) => setSetting('audioAutoplay', event.target.checked)} /><span>Auto-play next accessible audio episode</span></label>
-          <div className="account-settings-note">If the next episode is locked, HJ GROUPS will show the available unlock choices. It will never start an ad or bypass access controls automatically.</div>
+          <label className="settings-check"><input type="checkbox" checked={!!mergedSettings.audioAutoplay} onChange={(event) => setSetting('audioAutoplay', event.target.checked)} /><span>Automatically play the next audio episode</span></label>
+          <div className="account-settings-note">ON by default for all accounts. Video autoplay stays separate. Locked episodes still require your action to unlock; access rules are never skipped.</div>
           <label className="settings-check"><input type="checkbox" checked={!!mergedSettings.audioRememberPosition} onChange={(event) => setSetting('audioRememberPosition', event.target.checked)} /><span>Remember episode position</span></label>
         </div>
       </section>
 
-      <section className="account-settings-card">
+      <section id="settings-video" className="account-settings-card">
         <div className="account-settings-card-head">
           <div><small>VIDEO PLAYER</small><h2>Video Preferences</h2></div>
           <span className="account-settings-icon">🎬</span>
@@ -431,7 +442,7 @@ function AccountSettings({ user, settings, onSettingsChange, onBack, onSleepTime
         <div className="account-settings-note">The Read Aloud button is directly available in the book reader header and player. Voice selection is a setting; it is not a replacement for the Read Aloud control.</div>
       </section>
 
-      <section className="account-settings-card">
+      <section id="settings-reading" className="account-settings-card">
         <div className="account-settings-card-head">
           <div><small>BOOK READER</small><h2>Reader Appearance</h2></div>
           <span className="account-settings-icon">📖</span>
@@ -451,7 +462,7 @@ function AccountSettings({ user, settings, onSettingsChange, onBack, onSleepTime
         <button className="secondary-btn" type="button" onClick={clearReaderDefaults}>Reset Reader Settings</button>
       </section>
 
-      <section className="account-settings-card">
+      <section id="settings-device" className="account-settings-card">
         <div className="account-settings-card-head">
           <div><small>DEVICE & DATA</small><h2>Privacy, Data Saver & Session Safety</h2></div>
           <span className="account-settings-icon">🔐</span>

@@ -8524,3 +8524,59 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   letter-spacing: .06em;
   text-transform: uppercase;
 }
+
+
+/* Account settings: compact navigation and clearer mobile hierarchy */
+.account-settings-nav{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin:18px 0 22px;
+  padding:10px;
+  border:1px solid rgba(124,131,255,.13);
+  border-radius:14px;
+  background:rgba(10,13,24,.72);
+}
+.account-settings-nav a{
+  display:inline-flex;
+  align-items:center;
+  min-height:36px;
+  padding:0 13px;
+  border-radius:9px;
+  color:#c7cbe0;
+  text-decoration:none;
+  font-size:12px;
+  font-weight:650;
+  background:rgba(255,255,255,.035);
+  border:1px solid rgba(255,255,255,.055);
+}
+.account-settings-nav a:focus-visible,
+.account-settings-nav a:hover{
+  color:#fff;
+  border-color:rgba(124,131,255,.5);
+  background:rgba(124,131,255,.12);
+}
+.account-settings-page .account-settings-card{
+  scroll-margin-top:18px;
+  box-shadow:0 10px 28px rgba(0,0,0,.12);
+}
+.account-settings-page .account-settings-card-head small{
+  font-size:10px;
+  font-weight:750;
+}
+.account-settings-page .account-settings-note{
+  max-width:780px;
+}
+@media(max-width:760px){
+  .account-settings-nav{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;
+    padding:8px;
+  }
+  .account-settings-nav a{
+    justify-content:center;
+    padding:0 8px;
+    font-size:11px;
+  }
+}

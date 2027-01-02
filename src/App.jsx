@@ -201,7 +201,8 @@ const DEFAULT_ACCOUNT_SETTINGS = Object.freeze({
   sleepTimer: 0,
   audioVolume: 1,
   audioSpeed: 1,
-  audioAutoplay: false,
+  audioAutoplay: true,
+  audioAutoplayPreferenceVersion: 1,
   audioRememberPosition: true,
   videoVolume: 1,
   videoSpeed: 1,
@@ -227,7 +228,25 @@ const readAccountSettings = (userId, user = null) => {
     const cloud = user?.user_metadata?.hj_settings
     const localSource = local && typeof local === 'object' ? local : {}
     const cloudSource = cloud && typeof cloud === 'object' ? cloud : {}
-    return { ...fallback, ...localSource, ...cloudSource }
+    const merged = { ...fallback, ...localSource, ...cloudSource }
+    const cloudPreferenceVersion = Number(cloudSource.audioAutoplayPreferenceVersion) || 0
+    const localPreferenceVersion = Number(localSource.audioAutoplayPreferenceVersion) || 0
+    if (cloudPreferenceVersion >= 1) {
+      merged.audioAutoplayPreferenceVersion = 1
+    } else if (localPreferenceVersion >= 1) {
+      // Prefer this device's migrated preference until a versioned cloud
+      // preference is written; old cloud false values were the old default.
+      merged.audioAutoplay = typeof localSource.audioAutoplay === 'boolean'
+        ? localSource.audioAutoplay
+        : true
+      merged.audioAutoplayPreferenceVersion = 1
+    } else {
+      // One-time rollout: old accounts stored false only because auto-next
+      // used to default OFF. Enable audio auto-next for every existing user.
+      merged.audioAutoplay = true
+      merged.audioAutoplayPreferenceVersion = 1
+    }
+    return merged
   } catch {
     return fallback
   }
