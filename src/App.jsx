@@ -5334,6 +5334,7 @@ export function App() {
             retryPendingMediaStart()
             return
           }
+          mediaSessionTransitionRef.current = false
           console.error('Media play failed:', error)
           emitPlaybackDiagnostic('play_rejected', media, {
             errorName: String(error?.name || 'Error').slice(0, 80),
@@ -5344,6 +5345,7 @@ export function App() {
         })
       } catch (error) {
         if (runId !== mediaResolveRunRef.current) return
+        mediaSessionTransitionRef.current = false
         console.error('Media load failed:', error)
         emitPlaybackDiagnostic('media_load_failed', media, {
           errorName: String(error?.name || 'Error').slice(0, 80),
@@ -5414,6 +5416,7 @@ export function App() {
       }
     } catch (error) {
       if (runId !== mediaResolveRunRef.current) return
+      mediaSessionTransitionRef.current = false
       console.error('Media access failed:', error)
       emitPlaybackDiagnostic('source_resolve_failed', getMediaElement(), {
         mediaTicket: mediaTicketDiagnosticRef.current,
@@ -5888,6 +5891,7 @@ export function App() {
       }
     })
     registerAction('pause', () => {
+      mediaSessionTransitionRef.current = false
       mediaUserPausedRef.current = true
       pendingMediaStartRef.current = null
       const activeAudio = audioRef.current
