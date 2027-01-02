@@ -1207,6 +1207,7 @@ export function App() {
   const analyticsPlaybackSessionCounterRef = useRef(0)
   const analyticsActiveMediaKeyRef = useRef(null)
   const mediaResolveRunRef = useRef(0)
+  const nextTrackResolveRunRef = useRef(0)
   const mediaTicketDiagnosticRef = useRef(null)
   const mediaLoadTimerRef = useRef(null)
   const playerSessionRestoreAttemptedRef = useRef(false)
@@ -5376,10 +5377,10 @@ export function App() {
     }
   }, [retryPendingMediaStart])
 
-  const prepareEpisodePlayback = async (episode, story, { autoplay = true, restorePosition = 0, recoveryAttempt = false } = {}) => {
+  const prepareEpisodePlayback = async (episode, story, { autoplay = true, restorePosition = 0, recoveryAttempt = false, resolvedMediaSrc = null, preserveUserPause = false } = {}) => {
     pendingMediaStartRef.current = null
     // Clear the previous episode's Pause intent only for a new user selection.
-    if (!recoveryAttempt) mediaUserPausedRef.current = false
+    if (!recoveryAttempt && !preserveUserPause) mediaUserPausedRef.current = false
     const runId = ++mediaResolveRunRef.current
     if (mediaLoadTimerRef.current) {
       window.clearTimeout(mediaLoadTimerRef.current)
@@ -5408,7 +5409,7 @@ export function App() {
       }
     )
     try {
-      const mediaSrc = await resolveMediaSource(episode, {
+      const mediaSrc = resolvedMediaSrc || await resolveMediaSource(episode, {
         onDiagnostic: (diagnostic) => {
           if (runId === mediaResolveRunRef.current) {
             mediaTicketDiagnosticRef.current = diagnostic
@@ -5497,6 +5498,7 @@ export function App() {
   }
 
   const selectEpisode = (episode) => {
+    nextTrackResolveRunRef.current += 1
     if (!currentStory) return
     const mediaKey = `${episode.type === 'video' ? 'video' : 'audio'}:${String(currentStory?.id ?? '')}:${String(episode?.id ?? episode?.number ?? '')}`
     if (playerOpen && analyticsActiveMediaKeyRef.current === mediaKey) {
@@ -5567,6 +5569,64 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalogLoaded, adminStories, telegramStories])
 
+  // Resolve an accessible next audio source before touching the active media element.
+  // Android's notification stays backed by a genuinely playing element during resolution.
+  const selectNextAudioEpisode = (episode, story) => {
+    const transitionRunId = ++nextTrackResolveRunRef.current
+    const outgoingEpisodeKey = String(currentEpisode?.id ?? currentEpisode?.number ?? '')
+    const adsKey = adsKeyFor('episode', story.id, episode.number)
+    requestAccess(episode, adsKey, () => {
+      void (async () => {
+        let nextMediaTicketDiagnostic = null
+        mediaSessionTransitionRef.current = true
+        emitPlaybackDiagnostic('source_resolve_started', getMediaElement(), {
+          stage: 'resolve_next_audio_before_handoff',
+          targetEpisodeNumber: Number(episode?.number) || null,
+        })
+        try {
+          const mediaSrc = await resolveMediaSource(episode, {
+            onDiagnostic: (diagnostic) => { nextMediaTicketDiagnostic = diagnostic },
+          })
+          if (transitionRunId !== nextTrackResolveRunRef.current) return
+          if (!mediaSrc) throw new Error('No playable media source was returned.')
+          if (!playerOpen || String(currentStory?.id ?? '') !== String(story?.id ?? '') || String(currentEpisode?.id ?? currentEpisode?.number ?? '') !== outgoingEpisodeKey) return
+          const shouldAutoplayIncoming = !mediaUserPausedRef.current
+          // Only after resolution succeeds do we stop the outgoing episode and switch context.
+          detachOutgoingMediaForEpisodeSwitch()
+          const nextMediaKey = 'audio:' + String(story?.id ?? '') + ':' + String(episode?.id ?? episode?.number ?? '')
+          if (analyticsActiveMediaKeyRef.current !== nextMediaKey) {
+            analyticsPlaybackSessionCounterRef.current += 1
+            analyticsPlaybackSessionRef.current = String(analyticsPlaybackSessionCounterRef.current)
+            analyticsActiveMediaKeyRef.current = nextMediaKey
+          }
+          analyticsCurrentMediaRef.current = { story, episode }
+          mediaTicketDiagnosticRef.current = nextMediaTicketDiagnostic
+          setCurrentEpisode(episode)
+          setCurrentTime(0)
+          setDuration(0)
+          savePlayerSessionSnapshot({ story, episode, position: 0 })
+          void prepareEpisodePlayback(episode, story, {
+            autoplay: shouldAutoplayIncoming,
+            resolvedMediaSrc: mediaSrc,
+            preserveUserPause: true,
+          })
+          if (!shouldAutoplayIncoming) mediaSessionTransitionRef.current = false
+        } catch (error) {
+          if (transitionRunId !== nextTrackResolveRunRef.current) return
+          // A failed next-source lookup must not interrupt the currently playing episode.
+          mediaSessionTransitionRef.current = false
+          emitPlaybackDiagnostic('source_resolve_failed', getMediaElement(), {
+            stage: 'resolve_next_audio_before_handoff',
+            targetEpisodeNumber: Number(episode?.number) || null,
+            mediaTicket: nextMediaTicketDiagnostic,
+            errorName: String(error?.name || 'Error').slice(0, 80),
+            errorMessage: String(error?.message || error || 'Next episode source could not be resolved').slice(0, 240),
+          })
+          alert(error?.message || 'Unable to load the next episode. The current episode is still playing.')
+        }
+      })()
+    }, story.id, 'audio')
+  }
   const nextEpisode =
     () => {
       if (
@@ -5602,9 +5662,11 @@ export function App() {
           currentStory.id,
         )
         mediaSessionTransitionRef.current = currentEpisode.type === 'audio' && nextIsAccessibleAudio
-        selectEpisode(
-          next
-        )
+        if (mediaSessionTransitionRef.current) {
+          selectNextAudioEpisode(next, currentStory)
+        } else {
+          selectEpisode(next)
+        }
       } else {
         mediaSessionTransitionRef.current = false
       }
@@ -6158,6 +6220,7 @@ export function App() {
       analyticsCurrentMediaRef.current = null
       analyticsActiveMediaKeyRef.current = null
       mediaResolveRunRef.current += 1
+      nextTrackResolveRunRef.current += 1
       if (mediaLoadTimerRef.current) {
         window.clearTimeout(mediaLoadTimerRef.current)
         mediaLoadTimerRef.current = null
