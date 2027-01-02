@@ -5579,6 +5579,7 @@ export function App() {
     const outgoingEpisodeKey = String(currentEpisode?.id ?? currentEpisode?.number ?? '')
     const adsKey = adsKeyFor('episode', story.id, episode.number)
     requestAccess(episode, adsKey, () => {
+      if (transitionRunId !== nextTrackResolveRunRef.current) return
       void (async () => {
         let nextMediaTicketDiagnostic = null
         mediaSessionTransitionRef.current = true
@@ -5592,7 +5593,10 @@ export function App() {
           })
           if (transitionRunId !== nextTrackResolveRunRef.current) return
           if (!mediaSrc) throw new Error('No playable media source was returned.')
-          if (!playerOpen || String(currentStory?.id ?? '') !== String(story?.id ?? '') || String(currentEpisode?.id ?? currentEpisode?.number ?? '') !== outgoingEpisodeKey) return
+          if (!playerOpen || String(currentStory?.id ?? '') !== String(story?.id ?? '') || String(currentEpisode?.id ?? currentEpisode?.number ?? '') !== outgoingEpisodeKey) {
+            mediaSessionTransitionRef.current = false
+            return
+          }
           const shouldAutoplayIncoming = !mediaUserPausedRef.current
           // Only after resolution succeeds do we stop the outgoing episode and switch context.
           detachOutgoingMediaForEpisodeSwitch()
