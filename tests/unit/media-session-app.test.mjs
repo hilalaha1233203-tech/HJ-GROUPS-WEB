@@ -101,3 +101,28 @@ test('failed next-track source resolution clears the retained outgoing media sou
   assert.match(failureHandler, /failedMedia\.load\(\)/)
   assert.match(failureHandler, /mediaTicketDiagnosticRef\.current = null/)
 })
+
+test('accessible next audio resolves before pausing or switching the active episode', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  const helperStart = app.indexOf('const selectNextAudioEpisode =')
+  const helperEnd = app.indexOf('const nextEpisode =', helperStart)
+  const helper = app.slice(helperStart, helperEnd)
+  assert.ok(helperEnd > helperStart, 'Pre-resolved next-audio handoff should exist')
+  assert.ok(helper.indexOf('await resolveMediaSource') < helper.indexOf('detachOutgoingMediaForEpisodeSwitch()'))
+  assert.ok(helper.indexOf('await resolveMediaSource') < helper.indexOf('setCurrentEpisode(episode)'))
+  assert.match(helper, /currently playing episode/)
+  assert.match(helper, /autoplay: shouldAutoplayIncoming/)
+  assert.match(app, /resolvedMediaSrc = null, preserveUserPause = false/)
+  assert.match(app, /const mediaSrc = resolvedMediaSrc \\|\\| await resolveMediaSource/)
+  const nextStart = app.indexOf('const nextEpisode =')
+  const nextEnd = app.indexOf('const previousEpisode =', nextStart)
+  assert.match(app.slice(nextStart, nextEnd), /selectNextAudioEpisode\\(next, currentStory\\)/)
+})
+
+test('manual episode selection and player close invalidate pending next-audio source resolution', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  assert.match(app, /const selectEpisode = \\(episode\\) => \\{\\s*nextTrackResolveRunRef\\.current \\+= 1/)
+  const closeStart = app.indexOf('const closePlayer =')
+  const closeEnd = app.indexOf('const ', closeStart + 20)
+  assert.match(app.slice(closeStart, closeEnd), /nextTrackResolveRunRef\\.current \\+= 1/)
+})
