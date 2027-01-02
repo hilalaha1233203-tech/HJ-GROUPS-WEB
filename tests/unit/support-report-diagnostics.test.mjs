@@ -124,7 +124,7 @@ test('manual episode switches detach outgoing media before state change; next au
   const nextStart = app.indexOf('const selectNextAudioEpisode =')
   const nextEnd = app.indexOf('const nextEpisode =', nextStart)
   const nextAudio = app.slice(nextStart, nextEnd)
-  assert.ok(nextAudio.indexOf('await resolveMediaSource') < nextAudio.indexOf('detachOutgoingMediaForEpisodeSwitch()'), 'next audio must resolve before detaching outgoing media')
+  assert.ok(nextAudio.indexOf('await resolveMediaSource') < nextAudio.indexOf('detachOutgoingMediaForEpisodeSwitch({ preserveSource: true })'), 'next audio must resolve before preserving the outgoing media source')
 })
 
 
