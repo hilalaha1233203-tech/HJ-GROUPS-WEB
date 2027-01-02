@@ -5867,11 +5867,8 @@ export function App() {
       emitPlaybackDiagnostic('transition_pause_preserved', media, {
         stage: 'next_audio_handoff',
       })
-      try {
-        if (typeof navigator !== 'undefined' && navigator.mediaSession) {
-          navigator.mediaSession.playbackState = 'playing'
-        }
-      } catch {}
+      // The playbackState effect already preserves 'playing' while this
+      // transition flag is set; avoid mutating the browser-owned session here.
       return
     }
     emitPlaybackDiagnostic('pause', media)
