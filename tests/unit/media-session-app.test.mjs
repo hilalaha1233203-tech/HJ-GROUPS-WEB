@@ -93,7 +93,7 @@ test('expected outgoing pause during next-audio handoff preserves Android notifi
   const listenerStop = pauseHandler.indexOf('void stopMediaListener()')
   assert.ok(transitionGuard >= 0, 'handoff pause must be explicitly recognized')
   assert.ok(listenerStop > transitionGuard, 'handoff pause must not stop the outgoing listener')
-  assert.match(pauseHandler, /navigator\.mediaSession\.playbackState = 'playing'/)
+  assert.doesNotMatch(pauseHandler, /navigator\.mediaSession\.playbackState =/)
   assert.match(pauseHandler, /transition_pause_preserved/)
 })
 
