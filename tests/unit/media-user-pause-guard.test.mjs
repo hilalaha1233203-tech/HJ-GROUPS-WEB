@@ -15,7 +15,7 @@ test('fresh-ticket recovery preserves explicit pause intent until the delayed st
   const resolveStart = app.indexOf('await resolveMediaSource(episode', prepareStart)
   const resolveEnd = app.indexOf('if (runId !== mediaResolveRunRef.current) return', resolveStart)
   const sourceSetup = app.slice(resolveEnd, app.indexOf('setCurrentMediaSrc(guardedMediaSrc)', resolveEnd))
-  assert.match(app.slice(prepareStart, resolveStart), /if \(!recoveryAttempt\) mediaUserPausedRef\.current = false/)
+  assert.match(app.slice(prepareStart, resolveStart), /if \(!recoveryAttempt && !preserveUserPause\) mediaUserPausedRef\.current = false/)
   assert.doesNotMatch(sourceSetup, /mediaUserPausedRef\.current = false/)
   assert.match(app, /shouldStartMediaAutoplay\(\{ autoplay, userPaused: mediaUserPausedRef\.current \}\)/)
 })
