@@ -130,7 +130,7 @@ test('accessible next audio resolves before pausing or switching the active epis
   const helperEnd = app.indexOf('const nextEpisode =', helperStart)
   const helper = app.slice(helperStart, helperEnd)
   assert.ok(helperEnd > helperStart, 'Pre-resolved next-audio handoff should exist')
-  assert.ok(helper.indexOf('await resolveMediaSource') < helper.indexOf('detachOutgoingMediaForEpisodeSwitch()'))
+  assert.ok(helper.indexOf('await resolveMediaSource') < helper.indexOf('detachOutgoingMediaForEpisodeSwitch({ preserveSource: true })'))
   assert.ok(helper.indexOf('await resolveMediaSource') < helper.indexOf('setCurrentEpisode(episode)'))
   assert.match(helper, /currently playing episode/)
   assert.match(helper, /autoplay: shouldAutoplayIncoming/)
