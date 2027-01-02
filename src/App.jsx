@@ -5442,6 +5442,18 @@ export function App() {
         errorName: String(error?.name || 'Error').slice(0, 80),
         errorMessage: String(error?.message || error || 'Media source could not be resolved').slice(0, 240),
       })
+      // If a next-track transition kept the outgoing src attached, discard it
+      // after a confirmed replacement-source failure. Never leave EP N loaded
+      // underneath EP N+1's failed UI state.
+      setCurrentMediaSrc('')
+      const failedMedia = getMediaElement()
+      if (failedMedia) {
+        try {
+          failedMedia.removeAttribute('src')
+          failedMedia.load()
+        } catch {}
+      }
+      mediaTicketDiagnosticRef.current = null
       clearMediaLoadingNotice()
       setIsPlaying(false)
       alert(error?.message || 'Unable to start this content. Please sign in or unlock it first.')
