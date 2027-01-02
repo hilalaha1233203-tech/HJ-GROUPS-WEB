@@ -5598,8 +5598,10 @@ export function App() {
             return
           }
           const shouldAutoplayIncoming = !mediaUserPausedRef.current
-          // Only after resolution succeeds do we stop the outgoing episode and switch context.
-          detachOutgoingMediaForEpisodeSwitch()
+          // Keep the existing media element/source attached through the handoff.
+          // Clearing src + load() here dismisses Android's notification even though
+          // the incoming source is already resolved; React will replace src below.
+          detachOutgoingMediaForEpisodeSwitch({ preserveSource: true })
           const nextMediaKey = 'audio:' + String(story?.id ?? '') + ':' + String(episode?.id ?? episode?.number ?? '')
           if (analyticsActiveMediaKeyRef.current !== nextMediaKey) {
             analyticsPlaybackSessionCounterRef.current += 1
