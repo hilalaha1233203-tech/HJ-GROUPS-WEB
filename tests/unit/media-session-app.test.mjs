@@ -81,8 +81,8 @@ test('resolved next-audio handoff keeps the outgoing media source attached until
   const helperStart = app.indexOf('const selectNextAudioEpisode =')
   const helperEnd = app.indexOf('const nextEpisode =', helperStart)
   const helper = app.slice(helperStart, helperEnd)
-  assert.match(helper, /detachOutgoingMediaForEpisodeSwitch\\(\\{ preserveSource: true \\}\\)/)
-  assert.doesNotMatch(helper, /detachOutgoingMediaForEpisodeSwitch\\(\\)/)
+  assert.ok(helper.includes('detachOutgoingMediaForEpisodeSwitch({ preserveSource: true })'))
+  assert.ok(!helper.includes('detachOutgoingMediaForEpisodeSwitch()'))
 })
 
 test('next-audio transitions retain the current media source until replacement resolves', () => {
