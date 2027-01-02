@@ -76,6 +76,15 @@ test('locked next episode does not keep a stale Android notification alive', () 
   assert.match(nextHandler, /else \{\s*mediaSessionTransitionRef\.current = false/)
 })
 
+test('resolved next-audio handoff keeps the outgoing media source attached until React replaces it', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  const helperStart = app.indexOf('const selectNextAudioEpisode =')
+  const helperEnd = app.indexOf('const nextEpisode =', helperStart)
+  const helper = app.slice(helperStart, helperEnd)
+  assert.match(helper, /detachOutgoingMediaForEpisodeSwitch\\(\\{ preserveSource: true \\}\\)/)
+  assert.doesNotMatch(helper, /detachOutgoingMediaForEpisodeSwitch\\(\\)/)
+})
+
 test('next-audio transitions retain the current media source until replacement resolves', () => {
   const app = fs.readFileSync('src/App.jsx', 'utf8')
   assert.match(app, /detachOutgoingMediaForEpisodeSwitch = \(\{ preserveSource = false \} = \{\}\)/)
