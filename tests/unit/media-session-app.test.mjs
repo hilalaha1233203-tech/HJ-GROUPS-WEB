@@ -126,3 +126,13 @@ test('manual episode selection and player close invalidate pending next-audio so
   assert.ok(closeStart >= 0)
   assert.match(app.slice(closeStart, closeStart + 1800), /nextTrackResolveRunRef\.current \+= 1/)
 })
+test('stale next-audio access callbacks cannot restart a cancelled transition', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  const start = app.indexOf('const selectNextAudioEpisode =')
+  const end = app.indexOf('const nextEpisode =', start)
+  const helper = app.slice(start, end)
+  const callbackStart = helper.indexOf('requestAccess(episode, adsKey, () => {')
+  const callbackGuard = helper.indexOf('if (transitionRunId !== nextTrackResolveRunRef.current) return', callbackStart)
+  const transitionStart = helper.indexOf('mediaSessionTransitionRef.current = true', callbackStart)
+  assert.ok(callbackStart >= 0 && callbackGuard > callbackStart && transitionStart > callbackGuard)
+})
