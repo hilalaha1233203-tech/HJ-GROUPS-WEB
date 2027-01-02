@@ -4693,14 +4693,19 @@ export function App() {
   // Detach the outgoing source before changing currentEpisode. Otherwise a
   // queued timeupdate from episode N can be attributed to episode N+1 and
   // persist N's playhead under N+1's resume key during async source resolution.
-  const detachOutgoingMediaForEpisodeSwitch = () => {
+  const detachOutgoingMediaForEpisodeSwitch = ({ preserveSource = false } = {}) => {
     const outgoing = getMediaElement()
     if (outgoing) {
       try {
         outgoing.pause()
         try { outgoing.currentTime = 0 } catch {}
-        outgoing.removeAttribute('src')
-        outgoing.load()
+        // Keep the outgoing media resource attached while an accessible audio
+        // next-track source is resolving. Removing src + load() here tears down
+        // the browser Media Session and Android dismisses its notification.
+        if (!preserveSource) {
+          outgoing.removeAttribute('src')
+          outgoing.load()
+        }
       } catch {}
     }
     setIsPlaying(false)
@@ -5381,8 +5386,16 @@ export function App() {
       mediaLoadTimerRef.current = null
     }
     setIsPlaying(false)
-    setCurrentMediaSrc('')
+    // During an accessible audio next-track transition, retain the outgoing
+    // source until the replacement URL is ready. This keeps Android's media
+    // notification alive instead of unloading the only active media element.
+    if (!mediaSessionTransitionRef.current) setCurrentMediaSrc('')
     mediaTicketDiagnosticRef.current = null
+    emitPlaybackDiagnostic('source_resolve_started', getMediaElement(), {
+      stage: 'resolve_media_source',
+      resolveRunId: runId,
+      transition: mediaSessionTransitionRef.current ? 'next_audio' : 'standard',
+    })
     showMediaLoadingNotice(
       episode.type === 'video'
         ? 'This video will load in a few seconds depending on your network.'
@@ -5404,6 +5417,12 @@ export function App() {
       })
       if (runId !== mediaResolveRunRef.current) return
       if (!mediaSrc) throw new Error('No playable media source was returned.')
+      emitPlaybackDiagnostic('source_resolved', getMediaElement(), {
+        stage: 'resolve_media_source',
+        resolveRunId: runId,
+        sourceReturned: true,
+        transition: mediaSessionTransitionRef.current ? 'next_audio' : 'standard',
+      })
       const guardedMediaSrc = withPlaybackTraceIdentity(withMediaListenerIdentity(mediaSrc))
       const episodeKey = `${story?.id ?? ''}:${episode?.id ?? episode?.number ?? ''}`
       mediaRecoveryRef.current = { source: guardedMediaSrc, attempts: recoveryAttempt ? 1 : 0, episodeKey, previouslyPlayable: recoveryAttempt }
@@ -5481,7 +5500,7 @@ export function App() {
       }
       analyticsCurrentMediaRef.current = { story: currentStory, episode }
       // Stop/reset the old element before React points timeupdate handlers at the new episode.
-      detachOutgoingMediaForEpisodeSwitch()
+      detachOutgoingMediaForEpisodeSwitch({ preserveSource: mediaSessionTransitionRef.current })
       setCurrentEpisode(episode)
       setCurrentTime(0)
       setDuration(0)
