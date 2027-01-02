@@ -123,7 +123,7 @@ test('manual episode selection and player close invalidate pending next-audio so
   const app = fs.readFileSync('src/App.jsx', 'utf8')
   assert.match(app, /const selectEpisode = \(episode\) => \{\s*nextTrackResolveRunRef\.current \+= 1/)
   const closeStart = app.indexOf('const closePlayer =')
-  const closeEnd = app.indexOf('/* =======================================================\\n     STORY / LIBRARY', closeStart)
+  const closeEnd = app.indexOf('/* =======================================================\n     STORY / LIBRARY', closeStart)
   assert.ok(closeEnd > closeStart)
   assert.match(app.slice(closeStart, closeEnd), /nextTrackResolveRunRef\.current \+= 1/)
 })
