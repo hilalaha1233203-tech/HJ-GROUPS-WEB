@@ -104,6 +104,7 @@ test('expected outgoing pause during next-audio handoff preserves Android notifi
   assert.ok(listenerStop > transitionGuard, 'handoff pause must not stop the outgoing listener')
   assert.doesNotMatch(pauseHandler, /navigator\.mediaSession\.playbackState =/)
   assert.match(pauseHandler, /transition_pause_preserved/)
+  assert.match(pauseHandler, /navigator\.mediaSession\.playbackState = 'playing'/)
 })
 
 test('source resolution emits bounded stage diagnostics for episode transitions', () => {
