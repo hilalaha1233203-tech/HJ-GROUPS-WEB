@@ -6225,6 +6225,7 @@ export function App() {
       analyticsActiveMediaKeyRef.current = null
       mediaResolveRunRef.current += 1
       nextTrackResolveRunRef.current += 1
+      mediaSessionTransitionRef.current = false
       if (mediaLoadTimerRef.current) {
         window.clearTimeout(mediaLoadTimerRef.current)
         mediaLoadTimerRef.current = null
