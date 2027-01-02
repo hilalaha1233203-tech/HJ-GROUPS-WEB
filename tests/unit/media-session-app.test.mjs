@@ -75,3 +75,17 @@ test('locked next episode does not keep a stale Android notification alive', () 
   assert.match(nextHandler, /nextIsAccessibleAudio/)
   assert.match(nextHandler, /else \{\s*mediaSessionTransitionRef\.current = false/)
 })
+
+test('next-audio transitions retain the current media source until replacement resolves', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  assert.match(app, /detachOutgoingMediaForEpisodeSwitch = \(\{ preserveSource = false \} = \{\}\)/)
+  assert.match(app, /detachOutgoingMediaForEpisodeSwitch\(\{ preserveSource: mediaSessionTransitionRef\.current \}\)/)
+  assert.match(app, /if \(!mediaSessionTransitionRef\.current\) setCurrentMediaSrc\(''\)/)
+  assert.match(app, /if \(!preserveSource\) \{\s+outgoing\.removeAttribute\('src'\)\s+outgoing\.load\(\)/)
+})
+
+test('source resolution emits bounded stage diagnostics for episode transitions', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  assert.match(app, /emitPlaybackDiagnostic\('source_resolve_started'[\s\S]*stage: 'resolve_media_source'[\s\S]*resolveRunId: runId/)
+  assert.match(app, /emitPlaybackDiagnostic\('source_resolved'[\s\S]*sourceReturned: true/)
+})
