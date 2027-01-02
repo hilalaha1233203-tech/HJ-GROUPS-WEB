@@ -89,3 +89,15 @@ test('source resolution emits bounded stage diagnostics for episode transitions'
   assert.match(app, /emitPlaybackDiagnostic\('source_resolve_started'[\s\S]*stage: 'resolve_media_source'[\s\S]*resolveRunId: runId/)
   assert.match(app, /emitPlaybackDiagnostic\('source_resolved'[\s\S]*sourceReturned: true/)
 })
+
+test('failed next-track source resolution clears the retained outgoing media source', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8')
+  const failureStart = app.indexOf("emitPlaybackDiagnostic('source_resolve_failed'")
+  const failureEnd = app.indexOf("alert(error?.message", failureStart)
+  const failureHandler = app.slice(failureStart, failureEnd)
+  assert.ok(failureEnd > failureStart, 'Source-resolution failure handler should be present')
+  assert.match(failureHandler, /setCurrentMediaSrc\(''\)/)
+  assert.match(failureHandler, /failedMedia\.removeAttribute\('src'\)/)
+  assert.match(failureHandler, /failedMedia\.load\(\)/)
+  assert.match(failureHandler, /mediaTicketDiagnosticRef\.current = null/)
+})
